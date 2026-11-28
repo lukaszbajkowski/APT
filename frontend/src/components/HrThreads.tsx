@@ -97,10 +97,10 @@ type Ghost = { text: string; label: string };
 
 type RcptState = "sending" | "sent" | "read";
 /** Stan wiadomości jak w komunikatorach: zegar – wysyłanie, ✓ – wysłano, ✓✓ – przeczytano. Znaczek „wskakuje” przy zmianie. */
-function Receipt({ state, pop, seenAt }: { state: RcptState; pop?: boolean; seenAt?: string | null }) {
+function Receipt({ state, pop, seenAt, group }: { state: RcptState; pop?: boolean; seenAt?: string | null; group?: boolean }) {
   const T = useT();
   const first = useRef(state);
-  const label = state === "sending" ? T("Wysyłanie…") : state === "sent" ? T("Wysłano") : seenAt ? `${T("Przeczytano")} · ${T("rozmowa otwarta")} ${hm(seenAt)}` : T("Przeczytano");
+  const label = state === "sending" ? T("Wysyłanie…") : state === "sent" ? (group ? T("Wysłano – nie wszyscy jeszcze przeczytali") : T("Wysłano")) : group ? T("Przeczytali wszyscy") : seenAt ? `${T("Przeczytano")} · ${T("rozmowa otwarta")} ${hm(seenAt)}` : T("Przeczytano");
   return (
     <span className="ui-rcpt" data-s={state} data-pop={pop || state !== first.current || undefined} title={label} aria-label={label} role="img">
       {state === "sending" ? <IconClock key="c" size={14} stroke={2} /> : state === "sent" ? <IconCheck key="s" size={14} stroke={2.2} /> : <IconChecks key="r" size={14} stroke={2.2} />}
@@ -775,7 +775,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                   </span>
                   <span className="ui-bub-time">
                     {hm(m.created_at)}
-                    {mine && <Receipt state={read(m) ? "read" : "sent"} pop={fresh(m.id)} seenAt={t?.other_seen_at} />}
+                    {mine && <Receipt state={read(m) ? "read" : "sent"} pop={fresh(m.id)} seenAt={t?.other_seen_at} group={t?.is_group} />}
                   </span>
                 </div>
               </div>
@@ -988,7 +988,7 @@ function MobileChat(props: {
               </div>}
               {showMeta && <span className="ui-chat-meta">
                 {meta}
-                {mine && <Receipt state={read(m) ? "read" : "sent"} pop={props.fresh(m.id)} seenAt={t?.other_seen_at} />}
+                {mine && <Receipt state={read(m) ? "read" : "sent"} pop={props.fresh(m.id)} seenAt={t?.other_seen_at} group={t?.is_group} />}
                 {canTr && (
                   <>
                     {" · "}

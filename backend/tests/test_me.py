@@ -398,6 +398,11 @@ def test_message_to_several_group(me, hr, emp):  # noqa: F811
     t = r.json()
     assert t["is_group"] and len(t["members"]) == 2 and t["employee_id"] is None
     tid = t["id"]
+    # ✓✓ dla kadr dopiero, gdy przeczytają wszyscy uczestnicy
+    me.get(f"/api/me/messages/{tid}")
+    assert hr.get(f"/api/hr-messages/{tid}").json()["other_seen_at"] is None
+    other.get(f"/api/me/messages/{tid}")
+    assert hr.get(f"/api/hr-messages/{tid}").json()["other_seen_at"]
     me.post(f"/api/me/messages/{tid}/messages", json={"body": "Dziękuję"})
     seen = other.get(f"/api/me/messages/{tid}").json()
     msgs = [m for m in seen["messages"] if m["kind"] == "message"]

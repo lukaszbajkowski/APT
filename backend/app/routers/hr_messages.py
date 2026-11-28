@@ -164,13 +164,12 @@ def _archived(t: HrThread, staff: bool, eid: int | None = None) -> bool:
 
 def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = None) -> ThreadOut:
     others_seen = (
-        [m.seen_at for m in t.members if m.employee_id != eid and m.seen_at]
+        [m.seen_at for m in t.members if m.employee_id != eid]
         if t.is_group
         else [t.employee_seen_at if staff else t.staff_seen_at]
     )
     if t.is_group and not staff:
         others_seen = [t.staff_seen_at, *others_seen]
-    seen_vals = [x for x in others_seen if x]
     return ThreadOut(
         id=t.id,
         archived=_archived(t, staff, eid),
@@ -221,8 +220,8 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         if staff and (t.is_group or t.employee)
         else None,
         employee_number=format_number(t.employee.number) if staff and t.employee else None,
-        # „przeczytana”: w grupie – gdy przeczytał choć jeden z pozostałych
-        other_seen_at=max(seen_vals) if seen_vals else None,
+        # ✓✓: w grupie dopiero, gdy przeczytali wszyscy pozostali (najwcześniejszy odczyt)
+        other_seen_at=None if not others_seen or None in others_seen else min(others_seen),
     )
 
 

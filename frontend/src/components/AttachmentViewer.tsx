@@ -12,7 +12,7 @@ import { ErrorState } from "./States";
 
 /** Co pokazać w podglądzie załącznika. */
 export type AttachmentMode =
-  | { kind: "pages"; infoUrl: string; pageUrl: (i: number) => string; slides?: boolean }
+  | { kind: "pages"; infoUrl: string; pageUrl: (i: number) => string; slides?: boolean; /** zdjęcie – bez szkieletu strony (przylatuje z miniatury) */ image?: boolean }
   | { kind: "text"; url: string }
   | { kind: "table"; url: string };
 
@@ -233,7 +233,12 @@ export function AttachmentViewer({
 
   let body: ReactNode;
   if (mode.kind === "pages") {
-    if (info.isLoading) body = <div className="ui-av-load"><Skeleton height="70%" width="min(640px, 90%)" radius="sm" /></div>;
+    if (info.isLoading)
+      body = mode.image ? null : (
+        <div className="ui-av-load">
+          <div className="ui-av-page" data-loading style={{ width: "min(60%, 480px)", aspectRatio: "210 / 297", maxHeight: "100%" }} aria-label={T("Wczytywanie")} />
+        </div>
+      );
     else if (info.error) body = <ErrorState error={info.error} onRetry={() => info.refetch()} />;
     else
       body = (
@@ -245,6 +250,7 @@ export function AttachmentViewer({
           setZoom={setZoom}
           onClose={onClose}
           bottom={phone && step && step.total <= 12 ? 24 : 0}
+          skeleton={!mode.image}
         />
       );
   } else if (mode.kind === "text") body = <TextBody url={mode.url} onClose={onClose} />;
@@ -285,7 +291,7 @@ export function AttachmentViewer({
  * Strony / zdjęcie / slajd dopasowane do okna (całe widać od razu), z przybliżaniem: przyciski w pasku,
  * Ctrl + kółko, dwa palce, dwuklik; przybliżone przesuwa się palcem lub paskami. Klik w tło zamyka.
  */
-function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0 }: { pages: number[]; src: (i: number) => string; zoom: number; setZoom: (z: number) => void; onClose: () => void; bottom?: number }) {
+function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0, skeleton }: { pages: number[]; src: (i: number) => string; zoom: number; setZoom: (z: number) => void; onClose: () => void; bottom?: number; /** dokument: przed wczytaniem szkielet strony A4; zdjęcie: nic (bez skoku rozmiaru) */ skeleton?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [nat, setNat] = useState<Record<number, { w: number; h: number }>>({});
@@ -344,7 +350,8 @@ function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0 }: { pages: n
           aria-label={`Strona ${i + 1}`}
           onDoubleClick={() => setZoom(zoom > 1 ? 1 : 2)}
           // do wczytania niewidoczna – bez pustej białej kartki, która potem skacze do rozmiaru zdjęcia
-          style={dims(i) ?? { width: "min(60%, 480px)", aspectRatio: "210 / 297", maxHeight: "100%", visibility: "hidden" }}
+          data-loading={!dims(i) || undefined}
+          style={dims(i) ?? { width: "min(60%, 480px)", aspectRatio: "210 / 297", maxHeight: "100%", visibility: skeleton ? undefined : "hidden" }}
           onContextMenu={(e) => e.preventDefault()}
         >
           <img

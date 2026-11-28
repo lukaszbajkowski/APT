@@ -1468,8 +1468,22 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
   }
 
   // komputer (wariant A): wygląda jak otwarta rozmowa – nagłówek z „✕”, wiersze „Do” i „Temat”, na dole ten sam pasek pisania
+  // pliki można upuścić na okno – jak w otwartej rozmowie
   return (
-    <Stack gap={0} h="100%" style={{ minHeight: 0 }}>
+    <Stack
+      gap={0}
+      h="100%"
+      style={{ minHeight: 0 }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length) {
+          e.preventDefault();
+          pending.add(e.dataTransfer.files);
+        }
+      }}
+    >
       <div className="ui-dchat-head">
         <Text fw={600} style={{ flex: 1 }}>
           {T("Nowa wiadomość")}

@@ -125,7 +125,7 @@ function NewRequest({ opened, onClose }: { opened: boolean; onClose: () => void 
           {error && <Alert color="red">{error}</Alert>}
           <PersonFields v={v} set={setV} />
           <Text size="xs" c="dimmed">
-            Kadry sprawdzą dane i dodadzą osobę do kartoteki. Po zatwierdzeniu zobaczysz ją na liście pracowników i będziesz mógł wgrać
+            Kadry sprawdzą dane i dodadzą osobę do kartoteki. Po zatwierdzeniu zobaczysz ją na liście pracowników i możesz wtedy wgrać
             zdjęcie oraz badania lekarskie.
           </Text>
           <Group justify="flex-end">

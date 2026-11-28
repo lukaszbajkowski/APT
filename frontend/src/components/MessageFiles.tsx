@@ -68,6 +68,7 @@ function viewMode(base: string, f: MsgFile): AttachmentMode {
     infoUrl: `${base}/files/${f.id}/preview`,
     pageUrl: (i) => `${base}/files/${f.id}/preview/page/${i}`,
     slides: ["ppt", "pptx", "odp"].includes(e),
+    image: f.kind === "image",
   };
 }
 

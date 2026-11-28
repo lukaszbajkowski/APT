@@ -2417,3 +2417,8 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-seg[data-tight] .ui-seg-item{font-size:13px;line-height:18px;padding-inline:2px}
 .ui-seg[data-tight="2"]{grid-template-columns:repeat(auto-fit,minmax(0,1fr)) !important}
 .ui-seg[data-tight="2"] .ui-seg-item{hyphens:auto;overflow-wrap:anywhere}
+/* podgląd dokumentu: strona przed wczytaniem jako szkielet (bez białej kartki) */
+.ui-av-page[data-loading]{background:var(--apt-surface);box-shadow:0 0 0 1px var(--apt-line);animation:ui-av-skel 1.2s ease-in-out infinite alternate}
+.ui-av-page[data-loading] img{opacity:0}
+@keyframes ui-av-skel{to{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.ui-av-page[data-loading]{animation:none}}

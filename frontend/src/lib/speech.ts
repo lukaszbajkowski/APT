@@ -14,7 +14,12 @@ export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Recognition = (): any => (typeof window === "undefined" ? undefined : (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
-export const canDictate = () => !!Recognition();
+// iPhone / iPad w aplikacji z ekranu głównego: rozpoznawanie mowy startuje, ale iOS nie oddaje tekstu – tam dyktuje
+// się mikrofonem na klawiaturze
+const iosStandalone = () =>
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
+  ((navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches);
+export const canDictate = () => !!Recognition() && !iosStandalone();
 
 export function stopSpeaking() {
   if (canSpeak()) window.speechSynthesis.cancel();

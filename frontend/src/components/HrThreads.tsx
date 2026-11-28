@@ -137,7 +137,10 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
   const dictation = canDictate();
   if (!dictation && !onVoice) return null;
   function toggle() {
-    if (!dictation) return;
+    if (!dictation) {
+      notifications.show({ color: "gray", message: T("Tekst podyktujesz mikrofonem na klawiaturze. Przytrzymaj ten przycisk, aby nagrać wiadomość głosową.") });
+      return;
+    }
     if (on) {
       stop.current?.();
       return;

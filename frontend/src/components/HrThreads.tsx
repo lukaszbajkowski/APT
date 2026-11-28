@@ -1192,19 +1192,27 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     queryFn: () => api<{ employee_id: number; number: string; name: string }[]>(`/employee-accounts?status_filter=active&q=${encodeURIComponent(search)}`),
     enabled: staff,
   });
+  // pliki idą w pierwszej wiadomości rozmowy (osobno do kilku osób – każda dostaje swoją kopię)
+  const pending = usePendingFiles();
   const create = useMutation({
-    mutationFn: () =>
-      staff
-        ? api<{ id: number }>("/hr-messages", { method: "POST", body: { employee_ids: picks.map((p) => Number(p.id)), mode, subject: custom.trim(), body } })
-        : api<{ id: number }>("/me/messages", { method: "POST", body: { subject, body } }),
+    mutationFn: () => {
+      const url = staff ? "/hr-messages" : "/me/messages";
+      const data = staff ? { employee_ids: picks.map((p) => Number(p.id)), mode, subject: custom.trim(), body } : { subject, body };
+      if (!pending.files.length) return api<{ id: number }>(url, { method: "POST", body: data });
+      const fd = pending.form(body);
+      fd.delete("body");
+      fd.append("data", JSON.stringify(data));
+      return api<{ id: number }>(`${url}/with-files`, { method: "POST", form: fd });
+    },
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["threads", staff ? "/hr-messages" : "/me/messages"] });
       setBody("");
+      pending.clear();
       onCreated(t.id);
     },
     onError: (e) => setError(errorText(e)),
   });
-  const ready = !!body.trim() && (staff ? !!employee && custom.trim().length >= 3 : !!subject);
+  const ready = (!!body.trim() || pending.files.length > 0) && (staff ? !!employee && custom.trim().length >= 3 : !!subject);
   useChatViewport(box, false);
   useNavHeightVar();
   const picked = picks.length === 0 ? null : many ? `${picks.length} os.` : picks[0].name;
@@ -1299,6 +1307,16 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
                 rightSectionWidth={52}
               />
               <span className="ui-count">{body.length}/2000</span>
+              <div className="ui-nw-files">
+                <AttachButton pending={pending} phone />
+                {pending.files.length || pending.error ? (
+                  <PendingFiles pending={pending} busy={create.isPending} />
+                ) : (
+                  <Text size="sm" c="dimmed" className="ui-nw-files-hint">
+                    {T("Dodaj zdjęcie lub plik (opcjonalnie)")}
+                  </Text>
+                )}
+              </div>
               {staff && (
                 <span className="ui-form-hint">
                   {many && mode === "group"
@@ -1415,10 +1433,20 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
         </Text>
         {error && <Alert color="red">{error}</Alert>}
       </div>
-      <Group px={20} py={12} align="flex-end" wrap="nowrap" gap={12} style={{ borderTop: "1px solid var(--apt-line)" }}>
+      <div style={{ borderTop: "1px solid var(--apt-line)" }}>
+      <PendingFiles pending={pending} busy={create.isPending} />
+      <Group px={20} py={12} align="flex-end" wrap="nowrap" gap={12}>
+        <AttachButton pending={pending} />
         <DictateButton lang={account?.user.language ?? "pl"} value={body} onChange={setBody} />
         <Textarea
           style={{ flex: 1 }}
+          onPaste={(e) => {
+            const fs = Array.from(e.clipboardData.files);
+            if (fs.length) {
+              e.preventDefault();
+              pending.add(fs);
+            }
+          }}
           aria-label={T("Treść")}
           placeholder={T("Twoja wiadomość")}
           autosize
@@ -1438,6 +1466,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
           {sendLabel}
         </Button>
       </Group>
+      </div>
     </Stack>
   );
 }

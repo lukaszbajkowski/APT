@@ -2410,3 +2410,7 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-readinfo-row{display:flex;justify-content:space-between;gap:var(--s-3);font-size:14px;line-height:20px;padding:var(--s-1) 0}
 .ui-readinfo-row span + span{color:var(--mantine-color-dimmed);font-variant-numeric:tabular-nums}
 .ui-readinfo-sheet{padding:0 var(--s-2) calc(var(--s-4) + env(safe-area-inset-bottom,0px))}
+/* Nowa wiadomość (telefon): spinacz i wybrane pliki pod treścią */
+.ui-nw-files{display:flex;align-items:flex-start;gap:var(--s-2);flex-wrap:wrap}
+.ui-nw-files .ui-mf-pending{padding:0;flex:1;min-width:0}
+.ui-nw-files-hint{align-self:center}

@@ -585,3 +585,32 @@ def test_normalize_ooxml_prefixed_package():
     with zipfile.ZipFile(ok, "w") as z:
         z.writestr("[Content_Types].xml", f'<Types xmlns="{ns}/content-types"/>')
     assert normalize_ooxml(ok.getvalue()) == ok.getvalue()
+
+
+def test_new_thread_with_files(me, hr, emp):  # noqa: F811
+    import json
+
+    # pracownik: sam plik w pierwszej wiadomości (bez tekstu)
+    r = me.post(
+        "/api/me/messages/with-files",
+        data={"data": json.dumps({"subject": "Inne", "body": ""})},
+        files=[("files", ("L4.png", _png(), "image/png"))],
+    )
+    assert r.status_code == 201, r.text
+    first = r.json()["messages"][0]
+    assert first["body"] == "" and first["files"][0]["kind"] == "image"
+    empty = me.post("/api/me/messages/with-files", data={"data": json.dumps({"subject": "Inne"})})
+    assert empty.status_code == 400
+    # kadry: osobno do dwóch osób – każda rozmowa ma swój plik
+    eid2, _ = _second_account(hr)
+    r = hr.post(
+        "/api/hr-messages/with-files",
+        data={"data": json.dumps({"employee_ids": [emp, eid2], "subject": "Grafik", "body": "W załączniku"})},
+        files=[("files", ("grafik.pdf", b"%PDF-1.4 test", "application/pdf"))],
+    )
+    assert r.status_code == 201, r.text
+    rows = [t for t in hr.get("/api/hr-messages").json() if t["subject"] == "Grafik"]
+    assert len(rows) == 2
+    for t in rows:
+        m = hr.get(f"/api/hr-messages/{t['id']}").json()["messages"][0]
+        assert m["body"] == "W załączniku" and m["files"][0]["name"] == "grafik.pdf"

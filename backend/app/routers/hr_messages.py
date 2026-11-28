@@ -7,7 +7,7 @@ Kadry mogą też same zacząć rozmowę z pracownikiem, który ma aktywne konto 
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
@@ -613,7 +613,7 @@ def my_unarchive(thread_id: int, ctx: Auth, request: Request, db: DbSession) -> 
 
 class NewThreadIn(BaseModel):
     subject: str = Field(max_length=80)
-    body: str = Field(min_length=1, max_length=2000)
+    body: str = Field(default="", max_length=2000)
 
 
 class BodyIn(BaseModel):
@@ -646,11 +646,39 @@ def _check_rate(db: DbSession, eid: int) -> None:
 
 @me_router.post("", response_model=ThreadOut, status_code=status.HTTP_201_CREATED)
 def create_thread(body: NewThreadIn, ctx: Auth, request: Request, db: DbSession) -> ThreadOut:
+    return _create_thread(body, [], ctx, request, db)
+
+
+@me_router.post("/with-files", response_model=ThreadOut, status_code=status.HTTP_201_CREATED)
+async def create_thread_files(
+    ctx: Auth,
+    request: Request,
+    db: DbSession,
+    data: Annotated[str, Form(max_length=4000)],
+    files: Annotated[list[UploadFile] | None, File()] = None,
+) -> ThreadOut:
+    """Nowa rozmowa z plikami w pierwszej wiadomości (formularz: `data` – JSON jak w POST „”)."""
+    body = _form_model(NewThreadIn, data)
+    return _create_thread(body, await _read_uploads(files), ctx, request, db)
+
+
+def _form_model(model: type[BaseModel], data: str) -> Any:
+    from pydantic import ValidationError
+
+    try:
+        return model.model_validate_json(data)
+    except ValidationError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=e.errors()) from e
+
+
+def _create_thread(
+    body: NewThreadIn, prepared: list, ctx: Auth, request: Request, db: DbSession
+) -> ThreadOut:
     eid = _employee_id(ctx)
     if body.subject not in SUBJECTS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wybierz temat z listy.")
     text = body.body.strip()
-    if not text:
+    if not text and not prepared:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wpisz treść wiadomości.")
     _check_rate(db, eid)
     open_count = db.scalar(
@@ -664,9 +692,11 @@ def create_thread(body: NewThreadIn, ctx: Auth, request: Request, db: DbSession)
         )
     now = utcnow()
     t = HrThread(employee_id=eid, subject=body.subject, status="new", created_at=now, updated_at=now)
-    t.messages.append(HrMessage(from_staff=False, author_id=ctx.user.id, body=text, created_at=now))
+    first = HrMessage(from_staff=False, author_id=ctx.user.id, body=text, created_at=now)
+    t.messages.append(first)
     db.add(t)
     db.flush()
+    _attach(db, t, first, prepared)
     audit(
         db,
         request,
@@ -941,7 +971,7 @@ class StaffNewIn(BaseModel):
     # kilka osób: "separate" – osobna rozmowa z każdym, "group" – jedna wspólna rozmowa
     mode: Literal["separate", "group"] = "separate"
     subject: str = Field(min_length=3, max_length=80)
-    body: str = Field(min_length=1, max_length=2000)
+    body: str = Field(default="", max_length=2000)
 
 
 MAX_STAFF_PER_HOUR = 30
@@ -949,6 +979,25 @@ MAX_STAFF_PER_HOUR = 30
 
 @staff_router.post("", response_model=ThreadOut, status_code=status.HTTP_201_CREATED)
 def staff_start(body: StaffNewIn, ctx: StaffAuth, request: Request, db: DbSession) -> ThreadOut:
+    return _staff_start(body, [], ctx, request, db)
+
+
+@staff_router.post("/with-files", response_model=ThreadOut, status_code=status.HTTP_201_CREATED)
+async def staff_start_files(
+    ctx: StaffAuth,
+    request: Request,
+    db: DbSession,
+    data: Annotated[str, Form(max_length=4000)],
+    files: Annotated[list[UploadFile] | None, File()] = None,
+) -> ThreadOut:
+    """Jak POST „”, z plikami w pierwszej wiadomości (każda z osobnych rozmów dostaje swoją kopię)."""
+    body = _form_model(StaffNewIn, data)
+    return _staff_start(body, await _read_uploads(files), ctx, request, db)
+
+
+def _staff_start(
+    body: StaffNewIn, prepared: list, ctx: StaffAuth, request: Request, db: DbSession
+) -> ThreadOut:
     """Kadry zaczynają rozmowę z pracownikiem (albo kilkoma) z aktywnym kontem (inaczej jej nie przeczyta).
 
     Kilka osób: osobne rozmowy z jednej wysyłki (batch_id, odpowiedzi widzą tylko kadry) albo jedna
@@ -979,7 +1028,7 @@ def staff_start(body: StaffNewIn, ctx: StaffAuth, request: Request, db: DbSessio
             )
         people.append(e)
     subject, text = body.subject.strip(), body.body.strip()
-    if len(subject) < 3 or not text:
+    if len(subject) < 3 or (not text and not prepared):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wpisz temat i treść wiadomości.")
     sent = db.scalar(
         select(func.count())
@@ -1018,6 +1067,8 @@ def staff_start(body: StaffNewIn, ctx: StaffAuth, request: Request, db: DbSessio
         db.add(t)
         threads.append(t)
     db.flush()
+    for t in threads:
+        _attach(db, t, t.messages[0], prepared)
     for t in threads:
         for p in people if group else [t.employee]:
             audit(

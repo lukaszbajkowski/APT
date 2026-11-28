@@ -13,7 +13,8 @@ export function speechLang(code: string | null | undefined): string {
 export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Recognition = (): any => (typeof window === "undefined" ? undefined : (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
+// najpierw wersja z przedrostkiem: nowa, bez przedrostka (Chrome 2026) potrafi zgłaszać „network” tam, gdzie stara działa
+const Recognition = (): any => (typeof window === "undefined" ? undefined : (window as any).webkitSpeechRecognition ?? (window as any).SpeechRecognition);
 // iPhone / iPad w aplikacji z ekranu głównego: rozpoznawanie mowy startuje, ale iOS nie oddaje tekstu – tam dyktuje
 // się mikrofonem na klawiaturze
 const iosStandalone = () =>

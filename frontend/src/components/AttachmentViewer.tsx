@@ -22,10 +22,68 @@ export type AttachmentMode =
  * telefon – „✕” | nazwa i „2 z 5” | pobieranie, kropki na dole, przybliżanie dwoma palcami.
  * Kliknięcie w tło zamyka, Esc zamyka, ← / → i przesunięcie palcem zmieniają zdjęcie lub slajd.
  */
-// ostatnie stuknięcie – punkt, z którego „wyrasta” podgląd
-const lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
+// miniatura zdjęcia, w którą właśnie stuknięto – z niej „przylatuje” zdjęcie w podglądzie (jak w iPhonie)
+let lastThumb: { rect: DOMRect; src: string; at: number } | null = null;
 if (typeof document !== "undefined")
-  document.addEventListener("pointerdown", (e) => ((lastTap.x = e.clientX), (lastTap.y = e.clientY)), true);
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const img = (e.target as Element | null)?.closest?.(".ui-mf-one, .ui-mf-cell")?.querySelector("img");
+      lastThumb = img ? { rect: img.getBoundingClientRect(), src: img.currentSrc || img.src, at: Date.now() } : null;
+    },
+    true,
+  );
+
+/** Lot zdjęcia z miniatury na jego miejsce w podglądzie; okno podglądu tylko przenika (nic się nie skaluje). */
+function useFlyIn() {
+  useEffect(() => {
+    const from = lastThumb;
+    if (!from || Date.now() - from.at > 1500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let stop = false;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = () => {
+      if (stop) return;
+      const target = document.querySelector<HTMLImageElement>(".ui-av .ui-av-page img");
+      const r = target?.getBoundingClientRect();
+      if (!target || !target.complete || !target.naturalWidth || !r || r.width < 2) {
+        if (performance.now() - t0 < 1500) raf = requestAnimationFrame(tick);
+        return;
+      }
+      if (lastThumb !== from) return; // już użyta (np. drugi przebieg efektu)
+      lastThumb = null;
+      const ghost = document.createElement("img");
+      ghost.src = from.src;
+      ghost.className = "ui-av-fly";
+      Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      document.body.appendChild(ghost);
+      target.style.visibility = "hidden";
+      // pozycja i rozmiar (nie skala) – zdjęcie kadrowane jak w miniaturze, bez rozciągania
+      const box = (x: { left: number; top: number; width: number; height: number }, radius: string) => ({
+        left: `${x.left}px`,
+        top: `${x.top}px`,
+        width: `${x.width}px`,
+        height: `${x.height}px`,
+        borderRadius: radius,
+      });
+      const a = ghost.animate([box(from.rect, "16px"), box(r, "0px")],
+        { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
+      const done = () => {
+        target.style.visibility = "";
+        ghost.remove();
+      };
+      a.onfinish = done;
+      a.oncancel = done;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      stop = true;
+      cancelAnimationFrame(raf);
+      document.querySelectorAll(".ui-av-fly").forEach((x) => x.remove());
+    };
+  }, []);
+}
 
 export function AttachmentViewer({
   title,
@@ -49,8 +107,7 @@ export function AttachmentViewer({
 }) {
   const T = useT();
   const phone = useIsPhone();
-  // otwiera się z miejsca kliknięcia (miniatury) i tam wraca przy zamykaniu
-  const [origin] = useState(() => `${lastTap.x}px ${lastTap.y}px`);
+  useFlyIn();
   const [closing, setClosing] = useState(false);
   const onClose = () => {
     if (closing) return;
@@ -192,7 +249,7 @@ export function AttachmentViewer({
   else body = <TableBody url={mode.url} />;
 
   return (
-    <Modal opened onClose={onClose} fullScreen withCloseButton={false} padding={0} zIndex={500} classNames={{ content: "ui-av", body: "ui-av-body" }} aria-label={name} data-closing={closing || undefined} transitionProps={{ duration: 0 }} style={{ "--av-origin": origin } as Record<string, string>}>
+    <Modal opened onClose={onClose} fullScreen withCloseButton={false} padding={0} zIndex={500} classNames={{ content: "ui-av", body: "ui-av-body" }} aria-label={name} data-closing={closing || undefined} transitionProps={{ duration: 0 }}>
       {head}
       <div className="ui-av-stage" {...swipe}>
         {body}

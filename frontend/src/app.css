@@ -2382,11 +2382,11 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 @keyframes ui-spin{to{transform:rotate(360deg)}}
 .ui-mf img{transition:filter .4s ease,opacity .4s ease}
 .ui-mf img:not([data-ok]){filter:blur(10px);opacity:.6}
-/* 6 podgląd wyrasta z miejsca kliknięcia i tam wraca */
-.ui-av{transform-origin:var(--av-origin,50% 50%);animation:ui-av-in .3s var(--ease-out) both}
-[data-closing] .ui-av{animation:ui-av-out .16s ease-in both}
-@keyframes ui-av-in{from{opacity:0;transform:scale(.3)}}
-@keyframes ui-av-out{to{opacity:0;transform:scale(.3)}}
+/* 6 podgląd: okno tylko przenika, zdjęcie przylatuje z miniatury (.ui-av-fly, AttachmentViewer) */
+.ui-av{animation:ui-fade .25s ease both}
+[data-closing] .ui-av{animation:ui-av-out .15s ease-in both}
+@keyframes ui-av-out{to{opacity:0}}
+.ui-av-fly{position:fixed;z-index:1000;object-fit:cover;pointer-events:none}
 /* 7 lista rozmów: rozmowa z nową wiadomością wjeżdża na górę i chwilę świeci bursztynem */
 .ui-inrow[data-bump],.ui-thread[data-bump]{animation:ui-row-in .35s var(--ease-out) both,ui-row-flash 1.2s .35s ease both}
 @keyframes ui-row-in{from{opacity:0;transform:translateY(-60%)}}
@@ -2404,7 +2404,6 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
   .ui-bub,.ui-chat-msg,.ui-rcpt svg,.ui-mic[data-rec]::before,.ui-mic[data-rec]::after,.ui-rec-lock,.ui-recline,.ui-rec,.ui-mf-th,.ui-mf-thbusy,.ui-av,.ui-inrow,.ui-thread,.ui-inrow-dot,.ui-thread-count,.ui-recline *,.ui-swap{animation:none !important}
   .ui-mf img,.ui-send svg,.ui-recline-wave i{transition:none}
   .ui-send:not([data-ready]) svg{transform:none}
-  .ui-av{animation:ui-fade .15s both !important}
 }
 .ui-readinfo-line{display:flex;justify-content:flex-end;margin-top:calc(-1 * var(--s-1));font-size:13px;line-height:18px;color:var(--mantine-color-dimmed)}
 .ui-readinfo-row{display:flex;justify-content:space-between;gap:var(--s-3);font-size:14px;line-height:20px;padding:var(--s-1) 0}

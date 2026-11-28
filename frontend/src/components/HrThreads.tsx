@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Alert, Anchor, Box, Button, Group, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
+import { IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
 
 import { EmptyState } from "./States";
 import { api, errorText, shortTime, type Employee } from "../api";
@@ -93,7 +93,7 @@ const MAX_REC_S = 300;
  * przytrzymanie (gdy jest `onVoice`) – nagranie głosowe jak w komunikatorze: puść – wyślij, przesuń w lewo – anuluj.
  * Druga droga bez gestu dla nagrania: „+” / spinacz i plik z dyktafonu; klawiatura (Enter / Spacja) – dyktowanie.
  */
-export type RecUi = { secs: number; cancel: boolean; levels: number[] };
+export type RecUi = { secs: number; cancel: boolean; locked: boolean; levels: number[]; send: () => void; discard: () => void };
 
 function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: string; value: string; onChange: (v: string) => void; onVoice?: (f: File) => void; /** komputer / tablet: stan nagrywania do pokazania w wierszu pisania (zamiast paska na dole) */ onRecUi?: (s: RecUi | null) => void }) {
   const T = useT();
@@ -104,6 +104,7 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream; started: number; cancel: boolean } | null>(null);
   const [recState, setRecState] = useState<RecUi | null>(null);
   const [help, setHelp] = useState<MicHelpState>(null);
+  const recLocked = useRef(false);
   const meter = useRef<{ ctx: AudioContext; an: AnalyserNode } | null>(null);
   useEffect(() => onRecUi?.(recState), [recState]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
@@ -127,7 +128,7 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
         m.an.getByteTimeDomainData(buf);
         let sum = 0;
         for (const v of buf) sum += (v - 128) ** 2;
-        lvl = Math.min(1, Math.sqrt(sum / buf.length) / 40);
+        lvl = Math.min(1, Math.sqrt(Math.sqrt(sum / buf.length) / 18)); // pierwiastek – fala reaguje też na cichy głos
       }
       setRecState((x) => (x ? { ...x, secs, levels: [...x.levels, lvl].slice(-80) } : x));
       if (secs >= MAX_REC_S) finishRec(false);
@@ -236,7 +237,7 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
       } catch {
         meter.current = null;
       }
-      setRecState({ secs: 0, cancel: false, levels: [] });
+      setRecState({ secs: 0, cancel: false, locked: false, levels: [], send: () => finishRec(false), discard: () => finishRec(true) });
       navigator.vibrate?.(15);
     } catch (e) {
       // nieudane nagranie: puszczenie palca nie może już włączyć dyktowania
@@ -245,6 +246,7 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
     }
   }
   function finishRec(cancel: boolean) {
+    recLocked.current = false;
     const r = rec.current;
     rec.current = null;
     hold.current = null;
@@ -258,7 +260,7 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
   const pointer = onVoice
     ? {
         onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-          if (e.button !== 0 || on) return;
+          if (e.button !== 0 || on || rec.current) return; // zablokowane nagranie – kończy się przyciskami
           e.currentTarget.setPointerCapture?.(e.pointerId);
           const h = { x: e.clientX, recording: false, timer: 0 };
           h.timer = window.setTimeout(() => {
@@ -269,14 +271,25 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
         },
         onPointerMove: (e: React.PointerEvent) => {
           const h = hold.current;
-          if (!h?.recording || !rec.current) return;
-          const cancel = e.clientX - h.x < -80;
+          if (!h?.recording || !rec.current || recLocked.current) return;
+          const dx = e.clientX - h.x;
+          if (dx > 80) {
+            // przesunięcie w prawo – blokada: nagrywa dalej bez trzymania, kończy się „Wyślij” / „Usuń”
+            recLocked.current = true;
+            rec.current.cancel = false;
+            hold.current = null;
+            navigator.vibrate?.(15);
+            setRecState((x) => (x ? { ...x, cancel: false, locked: true } : x));
+            return;
+          }
+          const cancel = dx < -80;
           if (cancel !== rec.current.cancel) {
             rec.current.cancel = cancel;
             setRecState((x) => (x ? { ...x, cancel } : x));
           }
         },
         onPointerUp: () => {
+          if (recLocked.current) return;
           const h = hold.current;
           if (!h) return toggle();
           window.clearTimeout(h.timer);
@@ -292,6 +305,7 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
           finishRec(!!rec.current?.cancel);
         },
         onPointerCancel: () => {
+          if (recLocked.current) return;
           if (hold.current) window.clearTimeout(hold.current.timer);
           finishRec(true);
         },
@@ -341,12 +355,8 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
       {recState &&
         !onRecUi &&
         createPortal(
-          <div className="ui-rec" data-cancel={recState.cancel || undefined} role="status" aria-live="polite">
-            <span className="ui-rec-dot" aria-hidden />
-            <span className="ui-rec-time">
-              {Math.floor(recState.secs / 60)}:{String(recState.secs % 60).padStart(2, "0")}
-            </span>
-            <span className="ui-rec-hint">{recState.cancel ? T("Puść, aby anulować") : T("‹ Przesuń w lewo, aby anulować · puść, aby wysłać")}</span>
+          <div className="ui-rec" data-locked={recState.locked || undefined}>
+            <RecLine s={recState} />
           </div>,
           document.body,
         )}
@@ -359,7 +369,12 @@ function RecLine({ s }: { s: RecUi }) {
   const T = useT();
   const bars = [...Array(Math.max(0, 80 - s.levels.length)).fill(0), ...s.levels];
   return (
-    <div className="ui-recline" data-cancel={s.cancel || undefined} role="status" aria-live="polite">
+    <div className="ui-recline" data-cancel={s.cancel || undefined} data-locked={s.locked || undefined} role="status" aria-live="polite">
+      {s.locked && (
+        <ActionIcon variant="subtle" color="red" size="lg" radius="xl" onClick={s.discard} aria-label={T("Usuń nagranie")}>
+          <IconTrash size={18} />
+        </ActionIcon>
+      )}
       <span className="ui-rec-dot" aria-hidden />
       <span className="ui-rec-time">
         {Math.floor(s.secs / 60)}:{String(s.secs % 60).padStart(2, "0")}
@@ -369,7 +384,13 @@ function RecLine({ s }: { s: RecUi }) {
           <i key={i} style={{ height: `${Math.max(3, Math.round(v * 24))}px` }} />
         ))}
       </span>
-      <span className="ui-rec-hint">{s.cancel ? T("Puść, aby anulować") : T("‹ Przesuń w lewo, aby anulować")}</span>
+      {s.locked ? (
+        <Button size="sm" radius="xl" leftSection={<IconArrowRight size={16} />} onClick={s.send}>
+          {T("Wyślij")}
+        </Button>
+      ) : (
+        <span className="ui-rec-hint">{s.cancel ? T("Puść, aby anulować") : T("‹ Anuluj · zablokuj ›")}</span>
+      )}
     </div>
   );
 }

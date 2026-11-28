@@ -2338,3 +2338,5 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-av-rowcopy:hover{color:var(--mantine-color-text)}
 .ui-av-rowcopy:focus-visible{outline:2px solid var(--mantine-primary-color-filled);outline-offset:1px;border-radius:2px}
 :where(:root[data-device="phone"]) .ui-av-rowcopy svg{opacity:.6}
+.ui-rec[data-locked]{pointer-events:auto}
+.ui-recline[data-locked] .ui-rec-dot{animation-duration:1.6s}

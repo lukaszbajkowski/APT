@@ -2340,3 +2340,69 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 :where(:root[data-device="phone"]) .ui-av-rowcopy svg{opacity:.6}
 .ui-rec[data-locked]{pointer-events:auto}
 .ui-recline[data-locked] .ui-rec-dot{animation-duration:1.6s}
+
+/* ── Animacje w Wiadomościach (makieta „Animacje w wiadomościach”): wejście 250–350 ms, wyjście 150–200 ms ── */
+:root{--ease-out:cubic-bezier(.2,.8,.2,1)}
+/* 1 nowa wiadomość: cudza od lewej, moja (z innego urządzenia) od prawej; wysłana stąd już stała jako „wysyłanie” */
+.ui-bub[data-fresh]:not([data-mine]),.ui-chat-msg[data-fresh]:not([data-mine]){animation:ui-msg-in .32s var(--ease-out) both;transform-origin:0 100%}
+.ui-bub[data-ghost],.ui-chat-msg[data-ghost]{animation:ui-msg-in .28s var(--ease-out) both;transform-origin:100% 100%}
+@keyframes ui-msg-in{from{opacity:0;transform:translateY(12px) scale(.96)}}
+/* 2 wysyłanie → wysłano → przeczytano */
+.ui-bub[data-ghost],.ui-chat-msg[data-ghost] .ui-chat-bubble{opacity:.6}
+.ui-bub-time{display:inline-flex;align-items:center;gap:var(--s-1)}
+.ui-chat-meta{display:inline-flex;align-items:center;flex-wrap:wrap;column-gap:var(--s-1)}
+.ui-rcpt{display:inline-flex;vertical-align:-2px}
+.ui-rcpt[data-s="read"]{color:var(--mantine-primary-color-filled)}
+.ui-bub[data-mine]:not([data-media]) .ui-rcpt[data-s="read"]{color:inherit}
+.ui-rcpt[data-pop] svg{animation:ui-pop .3s var(--ease-out) both}
+.ui-rcpt[data-s="sending"] svg{animation:ui-fade .2s .3s both}
+@keyframes ui-pop{0%{opacity:0;transform:scale(.5)}70%{opacity:1;transform:scale(1.2)}100%{transform:none}}
+@keyframes ui-fade{from{opacity:0}}
+/* 3 przycisk „Wyślij” wypełnia się, strzałka obraca się, gdy jest co wysłać */
+.ui-send{transition:background-color .2s,color .2s,border-color .2s}
+.ui-send svg{transition:transform .2s var(--ease-out)}
+.ui-send:not([data-ready]) svg{transform:rotate(-45deg) scale(.85)}
+/* 4 nagrywanie: pierścienie wokół mikrofonu, fala z głosu, „zablokuj ›” zachęca do przesunięcia */
+.ui-mic[data-rec]::before,.ui-mic[data-rec]::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:2px solid var(--mantine-color-red-filled);animation:ui-mic-ring 1.2s ease-out infinite;pointer-events:none}
+.ui-mic[data-rec]::after{animation-delay:.6s}
+.ui-mic{transition:background-color .2s,border-color .2s,color .2s,transform .2s var(--ease-out)}
+.ui-recline-wave i,.ui-rec .ui-recline-wave i{transition:height 80ms linear}
+.ui-rec-lock{display:inline-block;animation:ui-nudge 1.4s ease-in-out infinite}
+@keyframes ui-nudge{50%{transform:translateX(6px)}}
+.ui-recline{animation:ui-fade .2s both}
+.ui-rec{animation:ui-rise .25s var(--ease-out) both}
+@keyframes ui-rise{from{transform:translateY(100%)}}
+/* 5 załączniki: miniatura wskakuje, w trakcie wysyłania pierścień; zdjęcie w rozmowie wyostrza się po wczytaniu */
+.ui-mf-th{animation:ui-pop-in .25s var(--ease-out) both}
+.ui-mf-th[data-going]{animation:ui-pop-out .18s ease-in both}
+@keyframes ui-pop-in{from{opacity:0;transform:scale(.7)}}
+@keyframes ui-pop-out{to{opacity:0;transform:scale(.7)}}
+.ui-mf-thbusy{position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;border:3px solid color-mix(in srgb,var(--mantine-color-white) 40%,transparent);border-top-color:var(--mantine-color-white);box-shadow:0 0 0 2px color-mix(in srgb,var(--mantine-color-black) 25%,transparent);animation:ui-spin .8s linear infinite;pointer-events:none}
+.ui-mf-th{position:relative}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+.ui-mf img{transition:filter .4s ease,opacity .4s ease}
+.ui-mf img:not([data-ok]){filter:blur(10px);opacity:.6}
+/* 6 podgląd wyrasta z miejsca kliknięcia i tam wraca */
+.ui-av{transform-origin:var(--av-origin,50% 50%);animation:ui-av-in .3s var(--ease-out) both}
+[data-closing] .ui-av{animation:ui-av-out .16s ease-in both}
+@keyframes ui-av-in{from{opacity:0;transform:scale(.3)}}
+@keyframes ui-av-out{to{opacity:0;transform:scale(.3)}}
+/* 7 lista rozmów: rozmowa z nową wiadomością wjeżdża na górę i chwilę świeci bursztynem */
+.ui-inrow[data-bump],.ui-thread[data-bump]{animation:ui-row-in .35s var(--ease-out) both,ui-row-flash 1.2s .35s ease both}
+@keyframes ui-row-in{from{opacity:0;transform:translateY(-60%)}}
+@keyframes ui-row-flash{from{background:color-mix(in srgb,var(--mantine-color-orange-text) 16%,transparent)}}
+[data-bump] .ui-inrow-dot,[data-bump] .ui-thread-count{animation:ui-pop .3s var(--ease-out) both}
+/* 8 usunięcie nagrania: kosz drga, nagranie zwija się w lewo */
+.ui-recline[data-gone] .ui-rec-trash{animation:ui-shake .24s both}
+.ui-recline[data-gone] > :not(.ui-rec-trash){animation:ui-collapse .24s ease-in both}
+@keyframes ui-shake{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+@keyframes ui-collapse{to{opacity:0;transform:translateX(-40px) scale(.9)}}
+/* 9 odtwarzanie: przycisk ▶ ↔ ❚❚ z krótkim przejściem (pasek postępu płynny – liczony co klatkę) */
+.ui-mf-voice[data-played] .ui-swap{animation:ui-pop .2s var(--ease-out) both}
+/* 10 arkusze i okienka – przejścia Mantine (Drawer, Popover) */
+@media (prefers-reduced-motion:reduce){
+  .ui-bub,.ui-chat-msg,.ui-rcpt svg,.ui-mic[data-rec]::before,.ui-mic[data-rec]::after,.ui-rec-lock,.ui-recline,.ui-rec,.ui-mf-th,.ui-mf-thbusy,.ui-av,.ui-inrow,.ui-thread,.ui-inrow-dot,.ui-thread-count,.ui-recline *,.ui-swap{animation:none !important}
+  .ui-mf img,.ui-send svg,.ui-recline-wave i{transition:none}
+  .ui-send:not([data-ready]) svg{transform:none}
+  .ui-av{animation:ui-fade .15s both !important}
+}

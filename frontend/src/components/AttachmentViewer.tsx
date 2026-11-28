@@ -22,12 +22,17 @@ export type AttachmentMode =
  * telefon – „✕” | nazwa i „2 z 5” | pobieranie, kropki na dole, przybliżanie dwoma palcami.
  * Kliknięcie w tło zamyka, Esc zamyka, ← / → i przesunięcie palcem zmieniają zdjęcie lub slajd.
  */
+// ostatnie stuknięcie – punkt, z którego „wyrasta” podgląd
+const lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
+if (typeof document !== "undefined")
+  document.addEventListener("pointerdown", (e) => ((lastTap.x = e.clientX), (lastTap.y = e.clientY)), true);
+
 export function AttachmentViewer({
   title,
   meta,
   downloadUrl,
   downloadLabel,
-  onClose,
+  onClose: closeNow,
   nav,
   mode,
 }: {
@@ -44,6 +49,15 @@ export function AttachmentViewer({
 }) {
   const T = useT();
   const phone = useIsPhone();
+  // otwiera się z miejsca kliknięcia (miniatury) i tam wraca przy zamykaniu
+  const [origin] = useState(() => `${lastTap.x}px ${lastTap.y}px`);
+  const [closing, setClosing] = useState(false);
+  const onClose = () => {
+    if (closing) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return closeNow();
+    setClosing(true);
+    setTimeout(closeNow, 160);
+  };
   const [zoom, setZoomRaw] = useState(1);
   const setZoom = (z: number) => setZoomRaw(Math.min(5, Math.max(1, Math.round(z * 100) / 100)));
   const [slide, setSlide] = useState(0);
@@ -178,7 +192,7 @@ export function AttachmentViewer({
   else body = <TableBody url={mode.url} />;
 
   return (
-    <Modal opened onClose={onClose} fullScreen withCloseButton={false} padding={0} zIndex={500} classNames={{ content: "ui-av", body: "ui-av-body" }} aria-label={name}>
+    <Modal opened onClose={onClose} fullScreen withCloseButton={false} padding={0} zIndex={500} classNames={{ content: "ui-av", body: "ui-av-body" }} aria-label={name} data-closing={closing || undefined} transitionProps={{ duration: 0 }} style={{ "--av-origin": origin } as Record<string, string>}>
       {head}
       <div className="ui-av-stage" {...swipe}>
         {body}

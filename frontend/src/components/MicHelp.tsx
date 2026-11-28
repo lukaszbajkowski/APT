@@ -172,7 +172,7 @@ export function MicHelp({ state, setState, children }: { state: MicHelpState; se
       </>
     );
   return (
-    <Popover opened={!!state} onChange={(o) => !o && close()} position="top-start" withArrow arrowPosition="side" arrowOffset={18} shadow="lg" radius="md" width={state === "blocked" ? 400 : 360} trapFocus closeOnEscape zIndex={700}>
+    <Popover opened={!!state} onChange={(o) => !o && close()} position="top-start" withArrow arrowPosition="side" arrowOffset={18} shadow="lg" radius="md" width={state === "blocked" ? 400 : 360} trapFocus closeOnEscape zIndex={700} transitionProps={{ transition: "pop", duration: 180 }}>
       <Popover.Target>
         <span style={{ display: "inline-flex", flex: "none" }}>{children}</span>
       </Popover.Target>

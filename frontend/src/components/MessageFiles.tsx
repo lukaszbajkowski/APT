@@ -81,8 +81,19 @@ function VoiceNote({ src, name }: { src: string; name: string }) {
   const [t, setT] = useState(0);
   const [d, setD] = useState(0);
   const probing = useRef(false);
+  // płynny pasek postępu (timeupdate przychodzi tylko ~4 razy na sekundę)
+  useEffect(() => {
+    if (!play) return;
+    let r = 0;
+    const tick = () => {
+      if (a.current && !probing.current) setT(a.current.currentTime);
+      r = requestAnimationFrame(tick);
+    };
+    r = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(r);
+  }, [play]);
   return (
-    <div className="ui-mf-voice">
+    <div className="ui-mf-voice" data-play={play || undefined} data-played={t > 0 || play || undefined}>
       <audio
         ref={a}
         src={withAcct(src)}
@@ -115,7 +126,7 @@ function VoiceNote({ src, name }: { src: string; name: string }) {
         }}
       />
       <ActionIcon variant="filled" radius="xl" size={36} onClick={() => (play ? a.current?.pause() : a.current?.play())} aria-label={play ? T("Pauza") : `${T("Odtwórz nagranie")}: ${name}`}>
-        {play ? <IconPlayerPauseFilled size={16} /> : <IconPlayerPlayFilled size={16} />}
+        {play ? <IconPlayerPauseFilled key="p" className="ui-swap" size={16} /> : <IconPlayerPlayFilled key="s" className="ui-swap" size={16} />}
       </ActionIcon>
       <input
         type="range"
@@ -138,6 +149,14 @@ function VoiceNote({ src, name }: { src: string; name: string }) {
   );
 }
 
+// zdjęcie wyostrza się po wczytaniu (z pamięci przeglądarki – od razu ostre)
+const sharpen = {
+  ref: (el: HTMLImageElement | null) => {
+    if (el?.complete && el.naturalWidth) el.dataset.ok = "1";
+  },
+  onLoad: (e: React.SyntheticEvent<HTMLImageElement>) => (e.currentTarget.dataset.ok = "1"),
+};
+
 /** Załączniki w dymku, jak w komunikatorze: zdjęcia jako obraz (kilka – siatka 2×2 z „+N”), PDF jako kafelek. */
 export function MsgAttachments({ files, base }: { files: MsgFile[]; base: string }) {
   const T = useT();
@@ -155,6 +174,7 @@ export function MsgAttachments({ files, base }: { files: MsgFile[]; base: string
             src={url(base, imgs[0].id, true)}
             alt={imgs[0].name}
             loading="lazy"
+            {...sharpen}
             style={{ aspectRatio: imgs[0].width && imgs[0].height ? `${imgs[0].width} / ${imgs[0].height}` : undefined }}
           />
         </UnstyledButton>
@@ -162,7 +182,7 @@ export function MsgAttachments({ files, base }: { files: MsgFile[]; base: string
         <div className="ui-mf-grid" data-n={Math.min(imgs.length, 4)}>
           {shown.map((f, i) => (
             <UnstyledButton key={f.id} className="ui-mf-cell" onClick={() => setDoc(f)} aria-label={`${T("Otwórz zdjęcie")}: ${f.name}`}>
-              <img src={url(base, f.id, true)} alt={f.name} loading="lazy" />
+              <img src={url(base, f.id, true)} alt={f.name} loading="lazy" {...sharpen} />
               {i === 3 && imgs.length > 4 && <span className="ui-mf-more">+{imgs.length - 4}</span>}
             </UnstyledButton>
           ))}
@@ -230,11 +250,11 @@ export function usePendingFiles() {
     setError(err);
     setFiles(next);
   };
-  const remove = (i: number) =>
+  const remove = (f: File) =>
     setFiles((xs) => {
-      const x = xs[i];
+      const x = xs.find((y) => y.file === f);
       if (x?.url) URL.revokeObjectURL(x.url);
-      return xs.filter((_, j) => j !== i);
+      return xs.filter((y) => y.file !== f);
     });
   const clear = () => {
     files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -285,13 +305,23 @@ export function AttachButton({ pending, phone }: { pending: Pending; phone?: boo
 }
 
 /** Miniatury plików wybranych do wysłania, z „✕”. */
-export function PendingFiles({ pending }: { pending: Pending }) {
+export function PendingFiles({ pending, busy }: { pending: Pending; /** trwa wysyłanie – pierścień postępu na miniaturach */ busy?: boolean }) {
   const T = useT();
+  // usunięta miniatura najpierw się zwija, potem znika
+  const [going, setGoing] = useState<File[]>([]);
+  const drop = (f: File) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return pending.remove(f);
+    setGoing((g) => [...g, f]);
+    setTimeout(() => {
+      pending.remove(f);
+      setGoing((g) => g.filter((x) => x !== f));
+    }, 180);
+  };
   if (!pending.files.length && !pending.error) return null;
   return (
     <div className="ui-mf-pending">
       {pending.files.map((f, i) => (
-        <span className="ui-mf-th" key={`${f.file.name}-${i}`} title={f.file.name}>
+        <span className="ui-mf-th" key={`${f.file.name}-${i}`} title={f.file.name} data-going={going.includes(f.file) || undefined}>
           {f.url ? (
             <img src={f.url} alt={f.file.name} />
           ) : (
@@ -303,9 +333,12 @@ export function PendingFiles({ pending }: { pending: Pending }) {
               <span>{f.file.name}</span>
             </span>
           )}
-          <UnstyledButton className="ui-mf-thx" onClick={() => pending.remove(i)} aria-label={`${T("Usuń")}: ${f.file.name}`}>
-            <IconX size={12} />
-          </UnstyledButton>
+          {busy && <span className="ui-mf-thbusy" aria-hidden />}
+          {!busy && (
+            <UnstyledButton className="ui-mf-thx" onClick={() => drop(f.file)} aria-label={`${T("Usuń")}: ${f.file.name}`}>
+              <IconX size={12} />
+            </UnstyledButton>
+          )}
         </span>
       ))}
       {pending.error && <span className="ui-mf-err" role="alert">{pending.error}</span>}

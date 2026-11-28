@@ -20,7 +20,7 @@ import { EmployeeAside } from "./EmployeeAside";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
 import { ActionSheet, CompactEmpty, PageHead, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
-import { IconCheck, IconChevronRight, IconDots, IconChevronLeft, IconArrowRight, IconCircleCheck, IconProgress, IconInbox, IconUser } from "@tabler/icons-react";
+import { IconCheck, IconChecks, IconClock, IconChevronRight, IconDots, IconChevronLeft, IconArrowRight, IconCircleCheck, IconProgress, IconInbox, IconUser } from "@tabler/icons-react";
 import { useIsPhone } from "../lib/device";
 import { MicHelp, type MicHelpState } from "./MicHelp";
 
@@ -93,6 +93,43 @@ const MAX_REC_S = 300;
  * przytrzymanie (gdy jest `onVoice`) – nagranie głosowe jak w komunikatorze: puść – wyślij, przesuń w lewo – anuluj.
  * Druga droga bez gestu dla nagrania: „+” / spinacz i plik z dyktafonu; klawiatura (Enter / Spacja) – dyktowanie.
  */
+type Ghost = { text: string; label: string };
+
+type RcptState = "sending" | "sent" | "read";
+/** Stan wiadomości jak w komunikatorach: zegar – wysyłanie, ✓ – wysłano, ✓✓ – przeczytano. Znaczek „wskakuje” przy zmianie. */
+function Receipt({ state, pop, seenAt }: { state: RcptState; pop?: boolean; seenAt?: string | null }) {
+  const T = useT();
+  const first = useRef(state);
+  const label = state === "sending" ? T("Wysyłanie…") : state === "sent" ? T("Wysłano") : seenAt ? `${T("Przeczytano")} · ${T("rozmowa otwarta")} ${hm(seenAt)}` : T("Przeczytano");
+  return (
+    <span className="ui-rcpt" data-s={state} data-pop={pop || state !== first.current || undefined} title={label} aria-label={label} role="img">
+      {state === "sending" ? <IconClock key="c" size={14} stroke={2} /> : state === "sent" ? <IconCheck key="s" size={14} stroke={2.2} /> : <IconChecks key="r" size={14} stroke={2.2} />}
+    </span>
+  );
+}
+
+/** Wiadomości, które doszły po otwarciu rozmowy – tylko one wjeżdżają z animacją. */
+function useFresh(key: number, ids: number[] | undefined): (id: number) => boolean {
+  const st = useRef<{ key: number; known: Set<number> | null; fresh: Set<number> }>({ key, known: null, fresh: new Set() });
+  if (st.current.key !== key) st.current = { key, known: null, fresh: new Set() };
+  if (ids) {
+    if (!st.current.known) st.current.known = new Set(ids);
+    else for (const i of ids) if (!st.current.known.has(i)) (st.current.known.add(i), st.current.fresh.add(i));
+  }
+  return (id) => st.current.fresh.has(id);
+}
+
+// rozmowy, które właśnie dostały nową wiadomość – wiersz wjeżdża na górę i na chwilę się podświetla
+const lastUpd = new Map<number, string>();
+const bumps = new Map<number, { at: string; when: number }>();
+function bumpOf(t: { id: number; updated_at: string; unread?: boolean }): string | undefined {
+  const p = lastUpd.get(t.id);
+  if ((p !== undefined && p < t.updated_at) || (p === undefined && lastUpd.size > 0 && t.unread)) bumps.set(t.id, { at: t.updated_at, when: Date.now() });
+  lastUpd.set(t.id, t.updated_at);
+  const b = bumps.get(t.id);
+  return b && b.at === t.updated_at && Date.now() - b.when < 2000 ? b.at : undefined;
+}
+
 export type RecUi = { secs: number; cancel: boolean; locked: boolean; levels: number[]; send: () => void; discard: () => void };
 
 function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: string; value: string; onChange: (v: string) => void; onVoice?: (f: File) => void; /** komputer / tablet: stan nagrywania do pokazania w wierszu pisania (zamiast paska na dole) */ onRecUi?: (s: RecUi | null) => void }) {
@@ -368,10 +405,17 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
 function RecLine({ s }: { s: RecUi }) {
   const T = useT();
   const bars = [...Array(Math.max(0, 80 - s.levels.length)).fill(0), ...s.levels];
+  // usunięcie: kosz drga, nagranie zwija się w lewo i znika
+  const [gone, setGone] = useState(false);
+  const discard = () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return s.discard();
+    setGone(true);
+    setTimeout(s.discard, 240);
+  };
   return (
-    <div className="ui-recline" data-cancel={s.cancel || undefined} data-locked={s.locked || undefined} role="status" aria-live="polite">
+    <div className="ui-recline" data-cancel={s.cancel || undefined} data-locked={s.locked || undefined} data-gone={gone || undefined} role="status" aria-live="polite">
       {s.locked && (
-        <ActionIcon variant="subtle" color="red" size="lg" radius="xl" onClick={s.discard} aria-label={T("Usuń nagranie")}>
+        <ActionIcon className="ui-rec-trash" variant="subtle" color="red" size="lg" radius="xl" onClick={discard} disabled={gone} aria-label={T("Usuń nagranie")}>
           <IconTrash size={18} />
         </ActionIcon>
       )}
@@ -389,7 +433,15 @@ function RecLine({ s }: { s: RecUi }) {
           {T("Wyślij")}
         </Button>
       ) : (
-        <span className="ui-rec-hint">{s.cancel ? T("Puść, aby anulować") : T("‹ Anuluj · zablokuj ›")}</span>
+        <span className="ui-rec-hint">
+          {s.cancel ? (
+            T("Puść, aby anulować")
+          ) : (
+            <>
+              {T("‹ Anuluj")} · <span className="ui-rec-lock">{T("zablokuj ›")}</span>
+            </>
+          )}
+        </span>
       )}
     </div>
   );
@@ -480,18 +532,22 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   };
   const pending = usePendingFiles();
   const [recUi, setRecUi] = useState<RecUi | null>(null);
+  // treść znika z pola od razu i stoi w rozmowie jako przygaszony dymek z zegarem, aż serwer potwierdzi
   const send = useMutation({
-    mutationFn: () =>
-      pending.files.length
-        ? api<Thread>(`${base}/${id}/files`, { method: "POST", form: pending.form(body) })
-        : api<Thread>(`${base}/${id}/messages`, { method: "POST", body: { body } }),
+    mutationFn: (v: { text: string; files: number }) =>
+      v.files
+        ? api<Thread>(`${base}/${id}/files`, { method: "POST", form: pending.form(v.text) })
+        : api<Thread>(`${base}/${id}/messages`, { method: "POST", body: { body: v.text } }),
+    onMutate: () => setBody(""),
     onSuccess: (nt) => {
-      setBody("");
       pending.clear();
       setError(null);
       refresh(nt);
     },
-    onError: (e) => setError(errorText(e)),
+    onError: (e, v) => {
+      setBody(v.text);
+      setError(errorText(e));
+    },
   });
   const setStatus = useMutation({
     mutationFn: (status: string) => api<Thread>(`${base}/${id}/status`, { method: "POST", body: { status } }),
@@ -521,7 +577,16 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     },
     onError: (e) => setError(errorText(e)),
   });
-  const submit = () => canSend && !send.isPending && send.mutate();
+  const submit = () => canSend && !send.isPending && send.mutate({ text: body, files: pending.files.length });
+  const ghost: Ghost | null = send.isPending && send.variables
+    ? { text: send.variables.text, label: send.variables.files ? T("Wysyłanie plików…") : "" }
+    : voice.isPending
+      ? { text: "", label: T("Wiadomość głosowa") }
+      : null;
+  const fresh = useFresh(id, t?.messages.map((m) => m.id));
+  useEffect(() => {
+    if (ghost) bottom.current?.scrollIntoView({ block: "end" });
+  }, [!!ghost]); // eslint-disable-line react-hooks/exhaustive-deps
   if (mobile) {
     return (
       <MobileChat
@@ -532,6 +597,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         setBody={setBody}
         submit={submit}
         sending={send.isPending}
+        ghost={ghost}
+        fresh={fresh}
         pending={pending}
         base={base}
         onVoice={(f) => voice.mutate(f)}
@@ -559,8 +626,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     }
     items.push({ kind: "msg", m });
   }
-  const lastMineId = [...(t?.messages ?? [])].reverse().find((m) => m.kind === "message" && isMine(m, staff))?.id;
-  const seen = (m: { id: number; created_at: string }) => !!t?.other_seen_at && m.id === lastMineId && t.other_seen_at >= m.created_at;
+  const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
   return (
     <Stack
       gap={0}
@@ -666,7 +732,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             const mine = isMine(m, staff);
             const trx = tr[m.id];
             return (
-              <div key={m.id} className="ui-bub" data-mine={mine || undefined} data-media={!!m.files?.length || undefined}>
+              <div key={m.id} className="ui-bub" data-mine={mine || undefined} data-media={!!m.files?.length || undefined} data-fresh={fresh(m.id) || undefined}>
                 {!!m.files?.length && <MsgAttachments files={m.files} base={base} />}
                 {t?.is_group && !mine && m.author_name && (
                   <Text size="xs" fw={600}>
@@ -707,14 +773,25 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                       </Anchor>
                     )}
                   </span>
-                  <span>
+                  <span className="ui-bub-time">
                     {hm(m.created_at)}
-                    {mine && seen(m) ? ` · ${T("przeczytana")}` : ""}
+                    {mine && <Receipt state={read(m) ? "read" : "sent"} pop={fresh(m.id)} seenAt={t?.other_seen_at} />}
                   </span>
                 </div>
               </div>
             );
           })}
+          {ghost && (
+            <div className="ui-bub" data-mine data-ghost aria-live="polite">
+              <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{ghost.text || ghost.label}</div>
+              <div className="ui-bub-meta">
+                <span>{ghost.text && ghost.label}</span>
+                <span className="ui-bub-time">
+                  <Receipt state="sending" />
+                </span>
+              </div>
+            </div>
+          )}
           <div ref={bottom} />
         </Stack>
       </ScrollArea>
@@ -729,7 +806,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         </Alert>
       )}
       <div style={{ borderTop: "1px solid var(--apt-line)" }}>
-      <PendingFiles pending={pending} />
+      <PendingFiles pending={pending} busy={send.isPending} />
       <Group px={20} py={12} align="flex-end" wrap="nowrap" gap={12}>
         <span style={{ visibility: recUi ? "hidden" : undefined, display: "contents" }}>
           <AttachButton pending={pending} />
@@ -761,7 +838,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
           }}
         />
         {!recUi && (
-          <Button loading={send.isPending} disabled={!canSend} onClick={submit}>
+          <Button className="ui-send" data-ready={canSend || undefined} disabled={!canSend || send.isPending} onClick={submit}>
             {T("Wyślij")}
           </Button>
         )}
@@ -818,6 +895,8 @@ function MobileChat(props: {
   setBody: (v: string) => void;
   submit: () => void;
   sending: boolean;
+  ghost: Ghost | null;
+  fresh: (id: number) => boolean;
   pending: Pending;
   base: string;
   onVoice: (f: File) => void;
@@ -842,8 +921,7 @@ function MobileChat(props: {
   // kolejne zmiany statusu bez wiadomości pomiędzy – pokazujemy tylko ostatnią
   const all = t?.messages ?? [];
   const msgs = all.filter((m, i) => !(m.kind === "status" && all[i + 1]?.kind === "status"));
-  const lastMine = [...msgs].reverse().find((m) => m.kind === "message" && isMine(m, staff));
-  const seen = !!(lastMine && t?.other_seen_at && t.other_seen_at >= lastMine.created_at);
+  const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
   let day = "";
   const statusActions = staff && t
     ? (Object.entries(THREAD_STATUS) as [ThreadRow["status"], { label: string }][])
@@ -892,11 +970,11 @@ function MobileChat(props: {
           // podpis tylko pod ostatnim dymkiem z serii tej samej osoby
           const lastInRun = !nx || nx.kind !== "message" || nx.from_staff !== m.from_staff || nx.author_name !== m.author_name || dayLabel(nx.created_at, T) !== dl;
           const showMeta = lastInRun || !!trv || (listen?.speakingId === m.id);
-          const meta = [mine && staff && m.author_name && m.author_name !== myName ? m.author_name : null, hm(m.created_at), m === lastMine && seen ? T("przeczytane") : null].filter(Boolean).join(" · ");
+          const meta = [mine && staff && m.author_name && m.author_name !== myName ? m.author_name : null, hm(m.created_at)].filter(Boolean).join(" · ");
           const canTr = tl && !tl.exhausted && !mine && !!m.body; // sam plik – nie ma czego tłumaczyć
           return [
             sep,
-            <div key={m.id} className="ui-chat-msg" data-mine={mine || undefined} data-tight={!showMeta || undefined}>
+            <div key={m.id} className="ui-chat-msg" data-mine={mine || undefined} data-tight={!showMeta || undefined} data-fresh={props.fresh(m.id) || undefined}>
               {!!m.files?.length && <MsgAttachments files={m.files} base={props.base} />}
               {(m.body || (t?.is_group && !mine && m.author_name)) && <div className="ui-chat-bubble">
                 {t?.is_group && !mine && m.author_name && <span className="ui-chat-author">{m.author_name}</span>}
@@ -910,6 +988,7 @@ function MobileChat(props: {
               </div>}
               {showMeta && <span className="ui-chat-meta">
                 {meta}
+                {mine && <Receipt state={read(m) ? "read" : "sent"} pop={props.fresh(m.id)} seenAt={t?.other_seen_at} />}
                 {canTr && (
                   <>
                     {" · "}
@@ -934,6 +1013,15 @@ function MobileChat(props: {
             </div>,
           ];
         })}
+        {props.ghost && (
+          <div className="ui-chat-msg" data-mine data-ghost aria-live="polite">
+            <div className="ui-chat-bubble">{props.ghost.text || props.ghost.label}</div>
+            <span className="ui-chat-meta">
+              {props.ghost.text && props.ghost.label}
+              <Receipt state="sending" />
+            </span>
+          </div>
+        )}
         <div ref={props.bottomRef} />
       </div>
       {props.speechNote && (
@@ -946,7 +1034,7 @@ function MobileChat(props: {
           {props.error}
         </Alert>
       )}
-      <PendingFiles pending={props.pending} />
+      <PendingFiles pending={props.pending} busy={props.sending} />
       <div className="ui-chat-compose">
         <AttachButton pending={props.pending} phone />
         <Textarea
@@ -963,7 +1051,7 @@ function MobileChat(props: {
           onChange={(e) => props.setBody(e.currentTarget.value)}
         />
         <DictateButton lang={props.lang} value={props.body} onChange={props.setBody} onVoice={props.onVoice} />
-        <ActionIcon size={44} radius="xl" variant="filled" loading={props.sending} disabled={!props.body.trim() && !props.pending.files.length} onClick={props.submit} aria-label={T("Wyślij")}>
+        <ActionIcon className="ui-send" data-ready={!!props.body.trim() || !!props.pending.files.length || undefined} size={44} radius="xl" variant="filled" disabled={props.sending || (!props.body.trim() && !props.pending.files.length)} onClick={props.submit} aria-label={T("Wyślij")}>
           <IconArrowRight size={20} stroke={2.2} />
         </ActionIcon>
       </div>
@@ -1407,8 +1495,8 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
                       const name = staff ? (t.employee_name ?? "") : t.subject;
                       const snip = (t.last_from_staff === staff ? T("Ty:") + " " : "") + (t.preview || t.subject);
                       return (
-                        <SwipeRow key={t.id} actions={rowActions(t)} menuTitle={name} menuSubtitle={t.subject !== name ? t.subject : undefined}>
-                        <UnstyledButton className="ui-thread" data-unread={t.unread || undefined} onClick={() => { setOpenId(t.id); setComposing(false); }}>
+                        <SwipeRow key={`${t.id}${bumpOf(t) ?? ""}`} actions={rowActions(t)} menuTitle={name} menuSubtitle={t.subject !== name ? t.subject : undefined}>
+                        <UnstyledButton className="ui-thread" data-unread={t.unread || undefined} data-bump={bumpOf(t) ? true : undefined} onClick={() => { setOpenId(t.id); setComposing(false); }}>
                           <span className="ui-thread-avatar" aria-hidden>{t.is_group ? <IconUsers size={20} /> : initials(staff ? name : T("Kadry"))}</span>
                           <span className="ui-row-text">
                             <span className="ui-thread-line">
@@ -1517,7 +1605,8 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
               const name = staff ? (t.employee_name ?? "") : t.subject;
               return (
                 <UnstyledButton
-                  key={t.id}
+                  key={`${t.id}${bumpOf(t) ?? ""}`}
+                  data-bump={bumpOf(t) ? true : undefined}
                   className="ui-inrow"
                   data-unread={t.unread || undefined}
                   data-selected={openId === t.id || undefined}

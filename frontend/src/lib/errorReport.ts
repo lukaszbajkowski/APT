@@ -16,6 +16,8 @@ export function reportError(err: unknown, kind?: string): void {
   const e = err instanceof Error ? err : null;
   const k = kind ?? e?.name ?? "Błąd";
   const message = (e?.message ?? String(err ?? "")).slice(0, 1000);
+  // nieszkodliwe ostrzeżenie przeglądarki (pętla ResizeObserver) – nie jest błędem aplikacji
+  if (/ResizeObserver loop/.test(message)) return;
   // ostatni fragment stosu: plik i miejsce w kodzie (bez danych), pomaga znaleźć źródło
   const at = e?.stack?.split("\n").find((l) => /\.(js|tsx?)/.test(l))?.trim().slice(0, 300) ?? "";
   const key = `${k}|${message}|${where()}`;

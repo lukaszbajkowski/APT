@@ -575,7 +575,7 @@ a:focus-visible, .mantine-Anchor-root:focus-visible, .mantine-Text-root:focus-vi
 .ui-chip[data-warn]:not([data-active]) { background: var(--mantine-color-orange-light); color: var(--mantine-color-orange-text); border-color: transparent; }
 .ui-chip-count { font-weight: 800; }
 .ui-seg { display: grid; gap: 4px; padding: 4px; border-radius: 12px; background: var(--apt-surface); border: 1px solid var(--apt-line); }
-.ui-seg-item { min-height: 44px; padding: 6px 8px; box-sizing: border-box; border-radius: 9px; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--mantine-color-dimmed); text-align: center; overflow-wrap: anywhere; hyphens: auto; font-variant-numeric: tabular-nums; }
+.ui-seg-item { min-height: 44px; padding: var(--s-1) var(--s-2); box-sizing: border-box; border-radius: 9px; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--mantine-color-dimmed); text-align: center; overflow-wrap: normal; word-break: normal; hyphens: manual; font-variant-numeric: tabular-nums; }
 .ui-seg-item[data-active] { background: var(--apt-subtle); color: var(--mantine-color-text); font-weight: 700; }
 .ui-section-title[data-warn] { color: var(--mantine-color-orange-text); }
 .ui-list-gap { display: flex; flex-direction: column; gap: 12px; }
@@ -1136,7 +1136,7 @@ body[data-slide="r"] .ui-group, body[data-slide="r"] .ui-empty { animation: ui-i
 .ui-seg { position: relative; }
 .ui-seg-item { position: relative; z-index: 1; transition: color .2s; }
 .ui-seg-item[data-active] { background: transparent; }
-.ui-seg-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px - (var(--n) - 1) * 4px) / var(--n)); border-radius: 9px; background: var(--apt-subtle); transform: translateX(calc(var(--i) * (100% + 4px))); transition: transform .32s cubic-bezier(.34,1.56,.64,1); z-index: 0; }
+.ui-seg-ind { position: absolute; top: 4px; bottom: 4px; left: 0; width: var(--w, 0); border-radius: 9px; background: var(--apt-subtle); transform: translateX(var(--x, 4px)); transition: transform .32s cubic-bezier(.34,1.56,.64,1), width .32s cubic-bezier(.34,1.56,.64,1); z-index: 0; }
 @media (prefers-reduced-motion: reduce) { .ui-seg-ind { transition: none; } }
 /* lista pracowników (komputer): drugi wiersz – filtry rozciągnięte na całą szerokość */
 .ui-filterbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:center}
@@ -2413,3 +2413,7 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-nw-files{display:flex;align-items:flex-start;gap:var(--s-2);flex-wrap:wrap}
 .ui-nw-files .ui-mf-pending{padding:0;flex:1;min-width:0}
 .ui-nw-files-hint{align-self:center}
+/* przełącznik na bardzo wąskim ekranie (Segments): najpierw stopień „opis” i węższe marginesy (całe słowa), dopiero potem łamanie */
+.ui-seg[data-tight] .ui-seg-item{font-size:13px;line-height:18px;padding-inline:2px}
+.ui-seg[data-tight="2"]{grid-template-columns:repeat(auto-fit,minmax(0,1fr)) !important}
+.ui-seg[data-tight="2"] .ui-seg-item{hyphens:auto;overflow-wrap:anywhere}

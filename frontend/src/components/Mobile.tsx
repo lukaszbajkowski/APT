@@ -1271,12 +1271,34 @@ export function Segments({ value, onChange, items, swipe }: { value: string; onC
     onChange(items[n].value);
     (e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[n])?.focus();
   };
+  // kolumny nie węższe niż najdłuższe słowo (słowa się nie łamią) – wskaźnik mierzy faktyczną pozycję zakładki
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const place = () => {
+      // bardzo wąski ekran: całe słowa się nie mieszczą – równe kolumny i dzielenie wyrazów z dywizem
+      delete el.dataset.tight;
+      const over = () => el.scrollWidth > el.clientWidth + 1;
+      if (over()) el.dataset.tight = "1"; // mniejszy stopień tekstu (opis 13 px), całe słowa
+      if (over()) el.dataset.tight = "2"; // ostatnia deska: równe kolumny i łamanie
+      const a = el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!a) return;
+      el.style.setProperty("--x", `${a.offsetLeft}px`);
+      el.style.setProperty("--w", `${a.offsetWidth}px`);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value, items.length]);
   return (
     <div
+      ref={box}
       className="ui-seg"
       role="tablist"
       onKeyDown={onKey}
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, ["--n" as string]: items.length, ["--i" as string]: Math.max(0, items.findIndex((x) => x.value === value)) }}
+      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(min-content, 1fr))` }}
     >
       {/* wskaźnik wybranej zakładki przesuwa się z lekkim odbiciem */}
       <span className="ui-seg-ind" aria-hidden />

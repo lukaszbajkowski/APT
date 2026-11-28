@@ -279,6 +279,9 @@ export function PhotoEditor({
       qc.setQueryData(["employee", String(e.id)], e);
       qc.invalidateQueries({ queryKey: ["employees"] });
       qc.invalidateQueries({ queryKey: ["employee-history", String(e.id)] });
+      // „Zdjęcie do karty” w checkliście odhacza się samo – od razu, bez przeładowania
+      qc.invalidateQueries({ queryKey: ["employee-checklists"] });
+      qc.invalidateQueries({ queryKey: ["tasks"] });
       notifications.show({ color: "green", message: T("Zapisano zdjęcie.") });
       onClose();
     },

@@ -209,7 +209,7 @@ function Decide({ r, onClose }: { r: EmployeeRequest; onClose: () => void }) {
       size="lg"
       primary={
         mode === "approve"
-          ? { label: "Zatwierdź i dodaj do kartoteki", color: "teal", loading: approve.isPending, onClick: () => approve.mutate() }
+          ? { label: "Zatwierdź i dodaj do kartoteki", loading: approve.isPending, onClick: () => approve.mutate() }
           : { label: "Odrzuć zgłoszenie", color: "red", loading: reject.isPending, disabled: reason.trim().length < 3, onClick: () => reject.mutate() }
       }
     >

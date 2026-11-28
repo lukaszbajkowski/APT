@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Anchor,  Checkbox,  SegmentedControl, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 
@@ -49,6 +49,7 @@ function PeopleList({ people }: { people: PersonRef[] }) {
 }
 
 export function PrintCardsModal({ ids, opened, onClose }: { ids: number[]; opened: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
   const [layout, setLayout] = useState<"a4" | "cr80">(savedLayout);
   const [withExpiry, setWithExpiry] = useState(false);
   const [validUntil, setValidUntil] = useState(() => {
@@ -84,6 +85,9 @@ export function PrintCardsModal({ ids, opened, onClose }: { ids: number[]; opene
         "karty.pdf",
       );
       notifications.show({ color: "green", message: "Plik PDF z kartami został pobrany." });
+      // „Wydruk karty” w checkliście odhacza się sam
+      qc.invalidateQueries({ queryKey: ["employee-checklists"] });
+      qc.invalidateQueries({ queryKey: ["employees"] });
       onClose();
     } catch (e) {
       setError(errorText(e));

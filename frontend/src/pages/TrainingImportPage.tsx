@@ -8,6 +8,7 @@ import { IconArrowLeft, IconCheck, IconDownload, IconFileSpreadsheet, IconUpload
 
 import { api, errorText, withAcct } from "../api";
 import { StatusBadge, badgeTone, PageTitle } from "../components/Mobile";
+import { plural } from "../lib/plural";
 import { useIsPhone } from "../lib/device";
 
 interface FieldDef {
@@ -440,13 +441,12 @@ export function TrainingImportPage() {
                   Wróć do kolumn
                 </Button>
                 <Button
-                  color="green"
                   leftSection={<IconCheck size={16} />}
                   disabled={!canImport}
                   loading={commit.isPending}
                   onClick={() => commit.mutate()}
                 >
-                  Importuj {preview.summary.to_import} {preview.summary.to_import === 1 ? "szkolenie" : "szkoleń"}
+                  Importuj {preview.summary.to_import} {plural(preview.summary.to_import, "szkolenie", "szkolenia", "szkoleń")}
                 </Button>
               </Group>
             </Stack>

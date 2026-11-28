@@ -8,6 +8,7 @@ import { IconArrowLeft, IconCheck, IconDownload, IconFileSpreadsheet, IconUpload
 
 import { api, errorText, formatDate, withAcct } from "../api";
 import { StatusBadge, badgeTone, PageTitle } from "../components/Mobile";
+import { plural } from "../lib/plural";
 import { useIsPhone } from "../lib/device";
 
 interface FieldDef {
@@ -222,7 +223,7 @@ export function ImportPage() {
         setSkipErrors={setSkipErrors}
         onCommit={() => commit.mutate()}
         committing={commit.isPending}
-        commitLabel={preview ? `Zapisz ${preview.summary.to_import} ${preview.summary.to_import === 1 ? "osobę" : preview.summary.to_import % 10 >= 2 && preview.summary.to_import % 10 <= 4 && (preview.summary.to_import % 100 < 10 || preview.summary.to_import % 100 >= 20) ? "osoby" : "osób"}` : "Zapisz"}
+        commitLabel={preview ? `Zapisz ${preview.summary.to_import} ${plural(preview.summary.to_import, "osobę", "osoby", "osób")}` : "Zapisz"}
         done={
           result && (
             <Stack align="center" gap="md" py="xl">
@@ -494,13 +495,12 @@ export function ImportPage() {
                   Wróć do kolumn
                 </Button>
                 <Button
-                  color="green"
                   leftSection={<IconCheck size={16} />}
                   disabled={!canImport}
                   loading={commit.isPending}
                   onClick={() => commit.mutate()}
                 >
-                  Importuj {preview.summary.to_import} {preview.summary.to_import === 1 ? "osobę" : "osób"}
+                  Importuj {preview.summary.to_import} {plural(preview.summary.to_import, "osobę", "osoby", "osób")}
                 </Button>
               </Group>
             </Stack>

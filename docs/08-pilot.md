@@ -41,6 +41,8 @@ wydziale, przez 3 tygodnie. Pilot ma odpowiedzieć na trzy pytania:
 - [ ] Zdjęcia do kart: kto robi i kiedy (braki widać w kolumnie „Wymaga uwagi”).
 - [ ] Szablony dokumentów potrzebnych w pilocie wgrane i sprawdzone na jednym pracowniku (podgląd „Tak zobaczy to
       użytkownik przy »Nowy dokument«”).
+- [ ] Szablony, które pracownik ma podpisać w aplikacji, mają w Wordzie znaczniki `{{ podpis_pracownika }}`
+      i `{{ data_podpisu_pracownika }}` – bez nich zostaje tylko skan podpisanego papieru (szablon demo ich nie ma).
 - [ ] Wymagane szkolenia stanowisk i dokumenty pobytowe uzupełnione dla osób w pilocie.
 
 **Konta**

@@ -147,15 +147,38 @@ function DictateButton({ lang, value, onChange, onVoice, onRecUi }: { lang: stri
     }
     base.current = value ? value.replace(/\s+$/, "") + " " : "";
     setOn(true);
-    stop.current = dictate(
-      speechLang(lang),
-      (text) => onChange((base.current + text).slice(0, 2000)),
-      (err) => {
-        setOn(false);
-        stop.current = null;
-        if (err === "not-allowed" || err === "service-not-allowed") void micProblem(err);
-      },
-    );
+    let heard = false;
+    let reported = false;
+    // każdy błąd rozpoznawania mowy ma widoczny komunikat – inaczej „nic się nie dzieje”
+    const say = (message: string) => {
+      if (reported) return;
+      reported = true;
+      notifications.show({ color: "yellow", message, autoClose: 8000 });
+    };
+    try {
+      stop.current = dictate(
+        speechLang(lang),
+        (text) => {
+          heard = true;
+          onChange((base.current + text).slice(0, 2000));
+        },
+        (err) => {
+          setOn(false);
+          stop.current = null;
+          if (err === "not-allowed" || err === "service-not-allowed") {
+            reported = true;
+            void micProblem(err);
+          } else if (err === "network") say(T("Dyktowanie nie łączy się z usługą rozpoznawania mowy przeglądarki. Sprawdź internet albo przytrzymaj mikrofon, aby nagrać wiadomość głosową."));
+          else if (err === "audio-capture") say(T("Nie znaleziono mikrofonu – podłącz go albo wybierz w ustawieniach systemu."));
+          else if (err === "language-not-supported") say(T("Przeglądarka nie dyktuje w tym języku. Przytrzymaj mikrofon, aby nagrać wiadomość głosową."));
+          else if (err === "no-speech" || (!err && !heard)) say(T("Nie usłyszałem mowy – stuknij mikrofon i mów wyraźnie."));
+          else if (err && err !== "aborted") say(`${T("Dyktowanie przerwane")} (${err}).`);
+        },
+      );
+    } catch (e) {
+      setOn(false);
+      say(`${T("Nie udało się włączyć dyktowania")} (${(e as Error)?.name || "błąd"}).`);
+    }
   }
   // okno „odblokuj mikrofon” tylko przy faktycznym braku zgody; przy zgodzie – prawdziwa przyczyna
   async function micProblem(err?: string) {

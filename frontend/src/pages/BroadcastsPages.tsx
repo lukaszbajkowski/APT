@@ -15,7 +15,7 @@ import { canSpeak, speak, speechLang, stopSpeaking } from "../lib/speech";
 import { EmptyState, Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { MasterDetail, useNarrowArea } from "../components/MasterDetail";
-import { badgeTone, cap, RowMenu, CompactEmpty, ListRow, PageHead, Section, Segments, StatusBadge, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, useSwipeAnywhere, type RowAction } from "../components/Mobile";
+import { badgeTone, cap, RowMenu, CompactEmpty, ListRow, PageHead, PageTitle, Section, Segments, StatusBadge, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, useSwipeAnywhere, type RowAction } from "../components/Mobile";
 import { isPhone, useIsPhone } from "../lib/device";
 
 interface FileRef {
@@ -1034,6 +1034,7 @@ function MyBroadcastsDesktop() {
     stopSpeaking();
     setSpeaking(null);
   };
+  const unreadNote = view === "active" && rows.some((x) => !x.read_at) ? `${rows.filter((x) => !x.read_at).length} ${t("nieprzeczytane")}` : undefined;
   return (
     <div ref={pageRef}>
     <MasterDetail
@@ -1041,14 +1042,12 @@ function MyBroadcastsDesktop() {
       single={narrow}
       showList={showList}
       showRight={showRight}
+      // nagłówek strony jak na pozostałych ekranach pracownika (Do podpisu, Napisz do kadr)
+      head={mobile ? undefined : <PageTitle title={t("Komunikaty")} meta={unreadNote} />}
       list={
         <>
   <Stack p={mobile ? 0 : "sm"} gap="md" pb={mobile ? "md" : undefined}>
-    {mobile ? (
-      <PageHead title={t("Komunikaty")} subtitle={view === "active" && rows.some((x) => !x.read_at) ? `${rows.filter((x) => !x.read_at).length} ${t("nieprzeczytane")}` : undefined} />
-    ) : (
-      <Title order={4}>{t("Komunikaty")}</Title>
-    )}
+    {mobile && <PageHead title={t("Komunikaty")} subtitle={unreadNote} />}
     {mobile ? (
       <Segments
         value={view}

@@ -90,7 +90,8 @@ Nie pisz „gotowe”, dopóki nie przejdziesz tej listy dla każdego zmienioneg
 1. **Styl:** `cd frontend && node scripts/check-style.mjs origin/main` – rozmiary tekstu i odstępy ze skali,
    polskie cudzysłowy, kolory przez zmienne (bez `yellow.8` / `#…` na sztywno), teksty od wielkiej litery.
 2. **Przegląd ekranu:** `APT_UI_PASSWORD=… node scripts/ui-check.mjs /ścieżka [/inna]` (tylko lokalne demo –
-   klika przyciski i zmienia dane). Robi zrzuty dla każdej roli (admin, kierownik, agencja) × jasny/ciemny ×
+   klika przyciski i zmienia dane). Robi zrzuty dla każdej roli (admin, kierownik, agencja; ekrany pracownika `/moje-konto…` –
+   `--users pracownik`, logowanie wirtualnym kluczem, konto pracownika w demo jest resetowane) × jasny/ciemny ×
    **każde urządzenie**: komputer 1440 i 800 px, telefon w pionie i w poziomie (także duży – szerszy niż 900 px), tablet w pionie i w poziomie –
    w trakcie ładowania (opóźnione API) i po nim, klika przyciski i zgłasza błędy JS, odpowiedzi API ≥ 400
    i czerwone powiadomienia.

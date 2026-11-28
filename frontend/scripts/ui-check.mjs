@@ -10,6 +10,7 @@
  *
  * Tylko na lokalnym środowisku demo – kliknięcia zmieniają dane.
  *   APT_UI_PASSWORD=… node scripts/ui-check.mjs /pracownicy [/inna-strona] [--out katalog] [--users admin,kierownik] [--devices pc,telefon] [--schemes light]
+ *   Pracownik (klucz dostępu, konto w demo jest resetowane): --users pracownik /moje-konto /moje-konto/wiadomosci
  * --schemes light: zmiana niezależna od kolorystyki (ruch, układ, logika) – tylko jasny motyw.
  * Zmienne: APT_UI_BASE (domyślnie http://localhost:5173), APT_UI_USERS (admin,kierownik,agencja).
  */
@@ -77,6 +78,7 @@ function watch(page, where) {
 // jedno logowanie na rolę (serwer ogranicza liczbę prób), potem ta sama sesja w każdym kontekście
 const sessions = {};
 async function login(ctx, user) {
+  if (user === "pracownik" && !sessions[user]) return employeeLogin(ctx);
   if (sessions[user]) {
     await ctx.addCookies(sessions[user]);
     const page = await ctx.newPage();
@@ -94,6 +96,44 @@ async function login(ctx, user) {
   return page;
 }
 
+/**
+ * Pracownik loguje się tylko kluczem dostępu: admin wysyła zaproszenie (konto jest resetowane – tylko demo!),
+ * przeglądarka ma wirtualny klucz (WebAuthn przez CDP), a data urodzenia potwierdza tożsamość.
+ * Kogo: APT_UI_EMPLOYEE="id:rrrr-mm-dd" (domyślnie pracownik 1 z demo).
+ */
+async function employeeLogin(ctx) {
+  const [eid, birth] = (process.env.APT_UI_EMPLOYEE ?? "1:1980-03-01").split(":");
+  const adminCtx = await browser.newContext();
+  const ap = await login(adminCtx, "admin");
+  const { csrf_token } = await (await ap.request.get(`${base}/api/auth/me`)).json();
+  const h = { headers: { "X-CSRF-Token": csrf_token } };
+  await ap.request.post(`${base}/api/employees/${eid}/account/reset`, { data: {}, ...h });
+  const inv = await ap.request.post(`${base}/api/employees/${eid}/account/invite`, { data: { email: null }, ...h });
+  if (!inv.ok()) throw new Error(`zaproszenie: ${inv.status()}`);
+  const link = new URL((await inv.json()).link);
+  await adminCtx.close();
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await page.goto(`${base}/zaproszenie${link.search}`);
+  const field = page.getByLabel("Data urodzenia");
+  await field.waitFor();
+  if ((await field.getAttribute("readonly")) !== null) await page.locator('input[type="date"]').first().fill(birth);
+  else {
+    const [y, m, d] = birth.split("-");
+    await field.click();
+    await field.pressSequentially(`${d}${m}${y}`);
+  }
+  await page.getByRole("button", { name: "Dalej" }).click();
+  await page.getByRole("button", { name: /Utwórz klucz/ }).click();
+  await page.waitForURL((u) => u.pathname.startsWith("/moje-konto"), { timeout: 15000 });
+  sessions.pracownik = await ctx.cookies();
+  return page;
+}
+
 const browser = await chromium.launch();
 for (const user of users) {
   for (const scheme of schemes) {
@@ -103,8 +143,8 @@ for (const user of users) {
       let page;
       try {
         page = await login(ctx, user);
-      } catch {
-        note(user, "nie udało się zalogować (konto istnieje w demo?)");
+      } catch (e) {
+        note(user, `nie udało się zalogować (konto istnieje w demo?): ${String(e?.message ?? e).split("\n")[0]}`);
         await ctx.close();
         continue;
       }

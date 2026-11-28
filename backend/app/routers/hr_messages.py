@@ -74,6 +74,8 @@ class ThreadOut(BaseModel):
     employee_number: str | None = None
     archived: bool = False
     other_seen_at: datetime | None = None
+    # pracownik w grupie: kiedy kadry ostatnio otworzyły rozmowę
+    hr_seen_at: datetime | None = None
     is_group: bool = False
     members: list["MemberOut"] = []
     batch_size: int | None = None
@@ -83,6 +85,9 @@ class MemberOut(BaseModel):
     employee_id: int | None = None
     name: str
     number: str | None = None
+    # ostatnie otwarcie rozmowy – „kto jeszcze nie przeczytał” w grupie
+    seen_at: datetime | None = None
+    me: bool = False
 
 
 class ThreadRow(BaseModel):
@@ -180,6 +185,8 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
                 employee_id=m.employee_id if staff else None,
                 name=_ename(m.employee),
                 number=format_number(m.employee.number) if staff else None,
+                seen_at=m.seen_at,
+                me=not staff and m.employee_id == eid,
             )
             for m in t.members
         ],
@@ -221,6 +228,7 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         else None,
         employee_number=format_number(t.employee.number) if staff and t.employee else None,
         # ✓✓: w grupie dopiero, gdy przeczytali wszyscy pozostali (najwcześniejszy odczyt)
+        hr_seen_at=t.staff_seen_at if t.is_group and not staff else None,
         other_seen_at=None if not others_seen or None in others_seen else min(others_seen),
     )
 

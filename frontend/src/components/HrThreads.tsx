@@ -48,7 +48,8 @@ interface Thread {
   archived: boolean;
   messages: { id: number; from_staff: boolean; mine?: boolean; files?: MsgFile[]; kind: "message" | "status"; author_name: string | null; body: string; created_at: string }[];
   is_group?: boolean;
-  members?: { employee_id: number | null; name: string; number: string | null }[];
+  members?: { employee_id: number | null; name: string; number: string | null; seen_at?: string | null; me?: boolean }[];
+  hr_seen_at?: string | null;
   batch_size?: number | null;
   employee_name: string | null;
   employee_number: string | null;
@@ -93,6 +94,17 @@ const MAX_REC_S = 300;
  * przytrzymanie (gdy jest `onVoice`) – nagranie głosowe jak w komunikatorze: puść – wyślij, przesuń w lewo – anuluj.
  * Druga droga bez gestu dla nagrania: „+” / spinacz i plik z dyktafonu; klawiatura (Enter / Spacja) – dyktowanie.
  */
+/** Rozmowa grupowa: kto jeszcze nie otworzył rozmowy po tej wiadomości (pod moją ostatnią wiadomością). */
+function notReadBy(t: Thread | undefined, m: { created_at: string }, staff: boolean, T: (s: string) => string): string | null {
+  if (!t?.is_group) return null;
+  const late = (x?: string | null) => !x || x < m.created_at;
+  const names = [
+    ...(!staff && late(t.hr_seen_at) ? [T("Kadry")] : []),
+    ...(t.members ?? []).filter((x) => !x.me && late(x.seen_at)).map((x) => x.name),
+  ];
+  return names.length ? `${T("Nie przeczytali")}: ${names.join(", ")}` : null;
+}
+
 type Ghost = { text: string; label: string };
 
 type RcptState = "sending" | "sent" | "read";
@@ -627,6 +639,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     items.push({ kind: "msg", m });
   }
   const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
+  const lastMineId = [...(t?.messages ?? [])].reverse().find((m) => m.kind === "message" && isMine(m, staff))?.id;
   return (
     <Stack
       gap={0}
@@ -731,7 +744,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             }
             const mine = isMine(m, staff);
             const trx = tr[m.id];
-            return (
+            const nr = m.id === lastMineId ? notReadBy(t, m, staff, T) : null;
+            return [
               <div key={m.id} className="ui-bub" data-mine={mine || undefined} data-media={!!m.files?.length || undefined} data-fresh={fresh(m.id) || undefined}>
                 {!!m.files?.length && <MsgAttachments files={m.files} base={base} />}
                 {t?.is_group && !mine && m.author_name && (
@@ -778,8 +792,13 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                     {mine && <Receipt state={read(m) ? "read" : "sent"} pop={fresh(m.id)} seenAt={t?.other_seen_at} group={t?.is_group} />}
                   </span>
                 </div>
-              </div>
-            );
+              </div>,
+              nr && (
+                <Text key={`nr${m.id}`} size="xs" c="dimmed" ta="right" mt={-4}>
+                  {nr}
+                </Text>
+              ),
+            ];
           })}
           {ghost && (
             <div className="ui-bub" data-mine data-ghost aria-live="polite">
@@ -922,6 +941,7 @@ function MobileChat(props: {
   const all = t?.messages ?? [];
   const msgs = all.filter((m, i) => !(m.kind === "status" && all[i + 1]?.kind === "status"));
   const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
+  const lastMine = [...msgs].reverse().find((m) => m.kind === "message" && isMine(m, staff));
   let day = "";
   const statusActions = staff && t
     ? (Object.entries(THREAD_STATUS) as [ThreadRow["status"], { label: string }][])
@@ -989,6 +1009,7 @@ function MobileChat(props: {
               {showMeta && <span className="ui-chat-meta">
                 {meta}
                 {mine && <Receipt state={read(m) ? "read" : "sent"} pop={props.fresh(m.id)} seenAt={t?.other_seen_at} group={t?.is_group} />}
+                {m === lastMine && notReadBy(t, m, staff, T) && <span className="ui-chat-notread">{notReadBy(t, m, staff, T)}</span>}
                 {canTr && (
                   <>
                     {" · "}

@@ -400,7 +400,11 @@ def test_message_to_several_group(me, hr, emp):  # noqa: F811
     tid = t["id"]
     # ✓✓ dla kadr dopiero, gdy przeczytają wszyscy uczestnicy
     me.get(f"/api/me/messages/{tid}")
-    assert hr.get(f"/api/hr-messages/{tid}").json()["other_seen_at"] is None
+    g = hr.get(f"/api/hr-messages/{tid}").json()
+    assert g["other_seen_at"] is None and sum(1 for m in g["members"] if m["seen_at"]) == 1
+    # pracownik widzi, czy kadry otworzyły rozmowę, i który uczestnik to on
+    mine = me.get(f"/api/me/messages/{tid}").json()
+    assert mine["hr_seen_at"] and sum(m["me"] for m in mine["members"]) == 1
     other.get(f"/api/me/messages/{tid}")
     assert hr.get(f"/api/hr-messages/{tid}").json()["other_seen_at"]
     me.post(f"/api/me/messages/{tid}/messages", json={"body": "Dziękuję"})

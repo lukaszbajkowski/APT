@@ -2406,3 +2406,4 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
   .ui-send:not([data-ready]) svg{transform:none}
   .ui-av{animation:ui-fade .15s both !important}
 }
+.ui-chat-notread{flex-basis:100%;text-align:right}

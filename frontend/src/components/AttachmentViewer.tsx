@@ -57,7 +57,9 @@ function useFlyIn() {
       ghost.className = "ui-av-fly";
       Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
       document.body.appendChild(ghost);
-      target.style.visibility = "hidden";
+      // cała kartka (z białym tłem) czeka ukryta, aż zdjęcie doleci – inaczej widać ją pod lecącym zdjęciem
+      const page = (target.closest(".ui-av-page") as HTMLElement | null) ?? target;
+      page.style.visibility = "hidden";
       // pozycja i rozmiar (nie skala) – zdjęcie kadrowane jak w miniaturze, bez rozciągania
       const box = (x: { left: number; top: number; width: number; height: number }, radius: string) => ({
         left: `${x.left}px`,
@@ -70,7 +72,7 @@ function useFlyIn() {
         { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
       );
       const done = () => {
-        target.style.visibility = "";
+        page.style.visibility = "";
         ghost.remove();
       };
       a.onfinish = done;
@@ -341,7 +343,8 @@ function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0 }: { pages: n
           role="img"
           aria-label={`Strona ${i + 1}`}
           onDoubleClick={() => setZoom(zoom > 1 ? 1 : 2)}
-          style={dims(i) ?? { width: "min(60%, 480px)", aspectRatio: "210 / 297", maxHeight: "100%" }}
+          // do wczytania niewidoczna – bez pustej białej kartki, która potem skacze do rozmiaru zdjęcia
+          style={dims(i) ?? { width: "min(60%, 480px)", aspectRatio: "210 / 297", maxHeight: "100%", visibility: "hidden" }}
           onContextMenu={(e) => e.preventDefault()}
         >
           <img

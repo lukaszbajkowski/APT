@@ -614,3 +614,22 @@ def test_new_thread_with_files(me, hr, emp):  # noqa: F811
     for t in rows:
         m = hr.get(f"/api/hr-messages/{t['id']}").json()["messages"][0]
         assert m["body"] == "W załączniku" and m["files"][0]["name"] == "grafik.pdf"
+
+
+def test_group_pick(me, hr, emp):  # noqa: F811
+    from app.db import SessionLocal
+    from app.models import Department, Employee
+
+    with SessionLocal() as db:
+        d = Department(name="Produkcja test")
+        db.add(d)
+        db.flush()
+        db.get(Employee, emp).department_id = d.id
+        db.commit()
+        dep = d.id
+    assert hr.get("/api/hr-messages/group-pick").status_code == 400
+    r = hr.get(f"/api/hr-messages/group-pick?department_id={dep}")
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["label"].startswith("Wydział:") and emp in [p["employee_id"] for p in out["people"]]
+    assert me.get(f"/api/hr-messages/group-pick?department_id={dep}").status_code in (401, 403)

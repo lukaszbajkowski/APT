@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Box, Button, Group, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Box, Button, Drawer, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
 import { IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
@@ -19,7 +19,7 @@ import { AttachButton, MsgAttachments, PendingFiles, usePendingFiles, type MsgFi
 import { EmployeeAside } from "./EmployeeAside";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
-import { ActionSheet, CompactEmpty, PageHead, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
+import { ActionSheet, CompactEmpty, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
 import { IconCheck, IconChecks, IconClock, IconChevronRight, IconDots, IconChevronLeft, IconArrowRight, IconCircleCheck, IconProgress, IconInbox, IconUser } from "@tabler/icons-react";
 import { useIsPhone } from "../lib/device";
 import { MicHelp, type MicHelpState } from "./MicHelp";
@@ -94,15 +94,76 @@ const MAX_REC_S = 300;
  * przytrzymanie (gdy jest `onVoice`) – nagranie głosowe jak w komunikatorze: puść – wyślij, przesuń w lewo – anuluj.
  * Druga droga bez gestu dla nagrania: „+” / spinacz i plik z dyktafonu; klawiatura (Enter / Spacja) – dyktowanie.
  */
-/** Rozmowa grupowa: kto jeszcze nie otworzył rozmowy po tej wiadomości (pod moją ostatnią wiadomością). */
-function notReadBy(t: Thread | undefined, m: { created_at: string }, staff: boolean, T: (s: string) => string): string | null {
-  if (!t?.is_group) return null;
-  const late = (x?: string | null) => !x || x < m.created_at;
-  const names = [
-    ...(!staff && late(t.hr_seen_at) ? [T("Kadry")] : []),
-    ...(t.members ?? []).filter((x) => !x.me && late(x.seen_at)).map((x) => x.name),
+/**
+ * Rozmowa grupowa, jak „Informacje” w WhatsAppie: pod moją ostatnią wiadomością „Przeczytało 2 z 4”,
+ * kliknięcie – lista: kto przeczytał (i kiedy ostatnio otworzył rozmowę), kto jeszcze nie.
+ * Komputer – okienko przy liczniku, telefon – arkusz od dołu.
+ */
+function ReadInfo({ t, m, staff }: { t: Thread; m: { created_at: string }; staff: boolean }) {
+  const T = useT();
+  const phone = useIsPhone();
+  const [open, setOpen] = useState(false);
+  const people = [
+    ...(!staff ? [{ name: T("Kadry"), seen: t.hr_seen_at ?? null }] : []),
+    ...(t.members ?? []).filter((x) => !x.me).map((x) => ({ name: x.name, seen: x.seen_at ?? null })),
   ];
-  return names.length ? `${T("Nie przeczytali")}: ${names.join(", ")}` : null;
+  const isRead = (x: { seen: string | null }) => !!x.seen && x.seen >= m.created_at;
+  const yes = people.filter(isRead);
+  const no = people.filter((x) => !isRead(x));
+  const label = `${T("Przeczytało")} ${yes.length} ${T("z")} ${people.length}`;
+  const list = (
+    <Stack gap="sm" className="ui-readinfo">
+      {yes.length > 0 && (
+        <div>
+          <Text size="xs" fw={600} c="dimmed">{T("Przeczytali")}</Text>
+          {yes.map((x) => (
+            <div key={x.name} className="ui-readinfo-row">
+              <span>{x.name}</span>
+              <span>{hm(x.seen!)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {no.length > 0 && (
+        <div>
+          <Text size="xs" fw={600} c="dimmed">{T("Jeszcze nie")}</Text>
+          {no.map((x) => (
+            <div key={x.name} className="ui-readinfo-row">
+              <span>{x.name}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <Text size="xs" c="dimmed">{T("Godzina – ostatnie otwarcie rozmowy.")}</Text>
+    </Stack>
+  );
+  const btn = (
+    <button type="button" className="ui-chat-link ui-readinfo-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog">
+      {label}
+    </button>
+  );
+  if (phone)
+    return (
+      <>
+        {btn}
+        <Drawer opened={open} onClose={() => setOpen(false)} position="bottom" size="auto" radius="lg" withCloseButton={false} classNames={{ content: "ui-sheet" }} aria-label={T("Informacje o wiadomości")}>
+          <SheetHandle onClose={() => setOpen(false)} />
+          <div className="ui-readinfo-sheet">
+            <Text fw={600} size="lg" mb="sm">{label}</Text>
+            {list}
+          </div>
+        </Drawer>
+      </>
+    );
+  return (
+    <Popover opened={open} onChange={setOpen} position="top-end" withArrow shadow="lg" radius="md" width={280} trapFocus closeOnEscape transitionProps={{ transition: "pop", duration: 180 }}>
+      <Popover.Target>{btn}</Popover.Target>
+      <Popover.Dropdown p="md">
+        <Text fw={600} mb="sm">{label}</Text>
+        {list}
+      </Popover.Dropdown>
+    </Popover>
+  );
 }
 
 type Ghost = { text: string; label: string };
@@ -744,7 +805,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             }
             const mine = isMine(m, staff);
             const trx = tr[m.id];
-            const nr = m.id === lastMineId ? notReadBy(t, m, staff, T) : null;
+            const nr = m.id === lastMineId && t?.is_group;
             return [
               <div key={m.id} className="ui-bub" data-mine={mine || undefined} data-media={!!m.files?.length || undefined} data-fresh={fresh(m.id) || undefined}>
                 {!!m.files?.length && <MsgAttachments files={m.files} base={base} />}
@@ -793,10 +854,10 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                   </span>
                 </div>
               </div>,
-              nr && (
-                <Text key={`nr${m.id}`} size="xs" c="dimmed" ta="right" mt={-4}>
-                  {nr}
-                </Text>
+              nr && t && (
+                <div key={`nr${m.id}`} className="ui-readinfo-line">
+                  <ReadInfo t={t} m={m} staff={staff} />
+                </div>
               ),
             ];
           })}
@@ -1009,7 +1070,12 @@ function MobileChat(props: {
               {showMeta && <span className="ui-chat-meta">
                 {meta}
                 {mine && <Receipt state={read(m) ? "read" : "sent"} pop={props.fresh(m.id)} seenAt={t?.other_seen_at} group={t?.is_group} />}
-                {m === lastMine && notReadBy(t, m, staff, T) && <span className="ui-chat-notread">{notReadBy(t, m, staff, T)}</span>}
+                {m === lastMine && t?.is_group && (
+                  <>
+                    {" · "}
+                    <ReadInfo t={t} m={m} staff={staff} />
+                  </>
+                )}
                 {canTr && (
                   <>
                     {" · "}

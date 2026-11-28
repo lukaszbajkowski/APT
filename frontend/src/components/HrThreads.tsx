@@ -700,7 +700,6 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     items.push({ kind: "msg", m });
   }
   const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
-  const lastMineId = [...(t?.messages ?? [])].reverse().find((m) => m.kind === "message" && isMine(m, staff))?.id;
   return (
     <Stack
       gap={0}
@@ -805,7 +804,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             }
             const mine = isMine(m, staff);
             const trx = tr[m.id];
-            const nr = m.id === lastMineId && t?.is_group;
+            const nr = mine && t?.is_group;
             return [
               <div key={m.id} className="ui-bub" data-mine={mine || undefined} data-media={!!m.files?.length || undefined} data-fresh={fresh(m.id) || undefined}>
                 {!!m.files?.length && <MsgAttachments files={m.files} base={base} />}
@@ -1002,7 +1001,6 @@ function MobileChat(props: {
   const all = t?.messages ?? [];
   const msgs = all.filter((m, i) => !(m.kind === "status" && all[i + 1]?.kind === "status"));
   const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
-  const lastMine = [...msgs].reverse().find((m) => m.kind === "message" && isMine(m, staff));
   let day = "";
   const statusActions = staff && t
     ? (Object.entries(THREAD_STATUS) as [ThreadRow["status"], { label: string }][])
@@ -1050,7 +1048,8 @@ function MobileChat(props: {
           const nx = msgs[idx + 1];
           // podpis tylko pod ostatnim dymkiem z serii tej samej osoby
           const lastInRun = !nx || nx.kind !== "message" || nx.from_staff !== m.from_staff || nx.author_name !== m.author_name || dayLabel(nx.created_at, T) !== dl;
-          const showMeta = lastInRun || !!trv || (listen?.speakingId === m.id);
+          // w grupie pod każdą moją wiadomością licznik „Przeczytało X z Y”
+          const showMeta = lastInRun || !!trv || (listen?.speakingId === m.id) || (mine && !!t?.is_group);
           const meta = [mine && staff && m.author_name && m.author_name !== myName ? m.author_name : null, hm(m.created_at)].filter(Boolean).join(" · ");
           const canTr = tl && !tl.exhausted && !mine && !!m.body; // sam plik – nie ma czego tłumaczyć
           return [
@@ -1070,7 +1069,7 @@ function MobileChat(props: {
               {showMeta && <span className="ui-chat-meta">
                 {meta}
                 {mine && <Receipt state={read(m) ? "read" : "sent"} pop={props.fresh(m.id)} seenAt={t?.other_seen_at} group={t?.is_group} />}
-                {m === lastMine && t?.is_group && (
+                {mine && t?.is_group && (
                   <>
                     {" · "}
                     <ReadInfo t={t} m={m} staff={staff} />

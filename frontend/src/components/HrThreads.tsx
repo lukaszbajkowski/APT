@@ -648,7 +648,11 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
       setError(null);
       refresh(nt);
     },
-    onError: (e) => setError(errorText(e)),
+    // nieudane nagranie nie przepada – wraca jako załącznik do ponownego wysłania
+    onError: (e, f) => {
+      pending.add([f]);
+      setError(errorText(e));
+    },
   });
   const submit = () => canSend && !send.isPending && send.mutate({ text: body, files: pending.files.length });
   const ghost: Ghost | null = send.isPending && send.variables
@@ -841,7 +845,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                         </Anchor>
                       )
                     )}
-                    {!staff && canSpeak() && (
+                    {!staff && !mine && !!m.body && canSpeak() && (
                       <Anchor component="button" type="button" size="12px" c="inherit" onClick={() => listen(m)}>
                         {speakingId === m.id ? T("Zatrzymaj") : T("Odsłuchaj")}
                       </Anchor>
@@ -1087,7 +1091,7 @@ function MobileChat(props: {
                     )}
                   </>
                 )}
-                {listen && (
+                {listen && !mine && !!m.body && (
                   <>
                     {" · "}
                     <button type="button" className="ui-chat-link" onClick={() => listen.run(m)}>

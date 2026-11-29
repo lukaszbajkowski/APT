@@ -61,14 +61,15 @@ const DANGER = /usuń|wyloguj|archiw|zwolnij|wyłącz|włącz|przerw|unieważ|od
 const report = [];
 
 /** Dostępność ekranu (axe-core): każda naruszona reguła z pierwszymi elementami, których dotyczy. */
-async function axe(page) {
+async function axe(page, within) {
   await page.evaluate(AXE);
-  const res = await page.evaluate(() =>
-    window.axe.run(document, {
+  const res = await page.evaluate((sel) =>
+    window.axe.run(sel ? { include: [[sel]] } : document, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] },
       // „cała treść w regionach”: aplikacja ma własny układ (menu + treść), sprawdzamy resztę
       rules: { region: { enabled: false } },
     }),
+    within ?? null,
   );
   // pole zaznaczenia zadania (.ui-tk-cb) ma 18 px na oko, ale klikalne 44 px (warstwa ::before) –
   // axe mierzy sam element, więc to nie jest prawdziwy problem
@@ -242,6 +243,11 @@ for (const user of users) {
         await page.waitForTimeout(900);
         const red = await page.locator(".mantine-Notification-root[data-color='red'], .mantine-Notification-root[style*='red']").allTextContents();
         for (const t of red) note(where, `czerwone powiadomienie: ${t.slice(0, 120)}`);
+        // otwarte okno / arkusz po kliknięciu – też sprawdzamy dostępność (sama strona była sprawdzona wyżej)
+        if (await page.locator("[role=dialog]:visible").count()) {
+          await page.evaluate(() => document.querySelectorAll("[role=dialog]").forEach((d) => d.setAttribute("data-uicheck", d.checkVisibility() ? "1" : "0")));
+          for (const v of await axe(page, "[role=dialog][data-uicheck='1']")) note(where, `okno: ${v}`);
+        }
         await page.keyboard.press("Escape");
       } catch (e) {
         if (!/nieaktywny/.test(e.message)) note(where, `nie da się kliknąć (${String(e.message).split("\n")[0].slice(0, 80)})`);

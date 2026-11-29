@@ -165,7 +165,7 @@ export function MonthCalendar({ value, onPick, min, max }: { value: string; onPi
         </div>
       )}
       {mode === "days" && (
-      <div className="ui-cal-grid" role="grid" ref={grid} onKeyDown={onKey}>
+      <div className="ui-cal-grid" ref={grid} onKeyDown={onKey}>
         {DAYS.map((d) => (
           <span key={d} className="ui-cal-dow" aria-hidden>
             {d}

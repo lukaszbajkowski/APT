@@ -280,9 +280,9 @@ export function TemplateEditPage() {
                           <span className="ui-tpl-meta">{((n) => (n === 1 ? "1 pole" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} pola` : `${n} pól`))(fields.filter((f) => f.group === g).length)}</span>
                         </div>
                       ) : (
-                        <UnstyledButton
+                        // tekst, nie przycisk: nagłówek grupy sam jest przyciskiem (przeciąganie, strzałki) – bez przycisku w przycisku
+                        <span
                           className="ui-tsl-ghead-btn"
-                          aria-label={`Grupa ${g}: dotknij dwukrotnie, aby zmienić nazwę`}
                           onClick={() => {
                             // podwójne dotknięcie (dwa w ciągu 350 ms) – zmiana nazwy w miejscu
                             const now = Date.now();
@@ -295,7 +295,7 @@ export function TemplateEditPage() {
                         >
                           <span className="ui-tpl-name">{g}</span>
                           <span className="ui-tpl-meta">{((n) => (n === 1 ? "1 pole" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} pola` : `${n} pól`))(fields.filter((f) => f.group === g).length)}</span>
-                        </UnstyledButton>
+                        </span>
                       )
                     }
                     groupActions={(g) => (

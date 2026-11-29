@@ -250,6 +250,7 @@ export function SystemStatusPage() {
               description={
                 <span className="ui-row-progress">
                   <Progress
+                    aria-hidden // wartość jest obok tekstem
                     value={s.disk.used_percent}
                     size="sm"
                     color={
@@ -289,6 +290,7 @@ export function SystemStatusPage() {
               s.translation.enabled ? (
                 <span className="ui-row-progress">
                   <Progress
+                    aria-hidden // wartość jest obok tekstem
                     value={tPct}
                     size="sm"
                     color={tPct > 90 ? "red" : tPct > 70 ? "yellow" : "teal"}
@@ -467,6 +469,7 @@ export function SystemStatusPage() {
               <Paper withBorder radius="md" className="ui-cases">
                 <div className="ui-cnt-row ui-bar-row">
                   <Progress
+                    aria-hidden // wartość jest obok tekstem
                     value={s.disk.used_percent}
                     color={
                       diskTone === "error"
@@ -503,6 +506,7 @@ export function SystemStatusPage() {
                 <>
                   <div className="ui-cnt-row ui-bar-row">
                     <Progress
+                    aria-hidden // wartość jest obok tekstem
                       value={tPct}
                       color={tPct > 90 ? "red" : tPct > 70 ? "yellow" : "teal"}
                     />

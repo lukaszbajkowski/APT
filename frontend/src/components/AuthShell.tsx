@@ -14,7 +14,8 @@ export function AuthShell({ children, maw = 400, footer, title }: { children: Re
   const { pathname } = useLocation();
   useDocTitle(title ? t(title) : undefined);
   return (
-    <Center mih="100vh" p="md" style={{ background: "var(--apt-ground)" }}>
+    // <main>: strony bez menu (logowanie, pomoc) też mają główny obszar dla czytnika ekranu
+    <Center component="main" mih="100vh" p="md" style={{ background: "var(--apt-ground)" }}>
       <Stack align="center" w="100%" maw={maw} gap="md">
         <Paper withBorder shadow="sm" p="xl" w="100%">
           {children}

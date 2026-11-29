@@ -284,7 +284,9 @@ export function UsersPage() {
                 <Table.Th>Zakres</Table.Th>
                 <Table.Th>Status</Table.Th>
                 <Table.Th>Ostatnie logowanie</Table.Th>
-                <Table.Th w={48} />
+                <Table.Th w={48}>
+                  <span className="ui-sr-only">Akcje</span>
+                </Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>

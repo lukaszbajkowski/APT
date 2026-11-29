@@ -127,7 +127,9 @@ function UsersTab() {
               <Table.Th>Ostatnie logowanie</Table.Th>
               <Table.Th>Zabezpieczenia</Table.Th>
               <Table.Th>Uwagi</Table.Th>
-              <Table.Th />
+              <Table.Th>
+                <span className="ui-sr-only">Akcje</span>
+              </Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>

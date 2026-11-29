@@ -279,6 +279,8 @@ a:focus-visible, .mantine-Anchor-root:focus-visible, .mantine-Text-root:focus-vi
   transition: opacity 150ms;
 }
 .topbar-title[data-visible] { opacity: 1; }
+/* tytuł w pasku jako nagłówek strony (h1, gdy ekran ma własny tytuł) – bez odstępów nagłówka */
+h1.topbar-title-main { margin: 0; line-height: inherit; }
 .topbar-title-main { font-size: 16px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-title-sub { font-size: 12px; color: var(--mantine-color-dimmed); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -907,7 +909,7 @@ body[data-slide="r"] .ui-group, body[data-slide="r"] .ui-empty { animation: ui-i
 .ui-cal-dow { font-size: 11px; font-weight: 700; text-align: center; color: var(--mantine-color-dimmed); padding: 2px 0 4px; text-transform: uppercase; }
 .ui-cal-day { height: 34px; border-radius: 8px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
 .ui-cal-day:hover:not(:disabled) { background: var(--apt-subtle); }
-.ui-cal-day[data-other] { color: var(--mantine-color-dimmed); opacity: .6; }
+.ui-cal-day[data-other] { color: var(--mantine-color-dimmed); }
 .ui-cal-day[data-today] { box-shadow: inset 0 0 0 1.5px var(--mantine-primary-color-filled); font-weight: 700; }
 .ui-cal-day[data-selected] { background: var(--mantine-primary-color-filled); color: var(--mantine-primary-color-contrast); font-weight: 700; }
 .ui-cal-day:disabled { opacity: .3; cursor: not-allowed; }

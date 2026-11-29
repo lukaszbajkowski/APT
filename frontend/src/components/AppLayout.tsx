@@ -181,7 +181,7 @@ function MobileTopBar() {
         <span className="topbar-btn" aria-hidden />
       )}
       <div className="topbar-title" data-visible={showTitle || undefined} aria-hidden={!showTitle} key={swap ? "deep" : "top"}>
-        <span className="topbar-title-main">{title}</span>
+        {own.title ? <h1 className="topbar-title-main">{title}</h1> : <span className="topbar-title-main">{title}</span>}
         {subtitle && <span className="topbar-title-sub">{subtitle}</span>}
       </div>
       {own.close ? (

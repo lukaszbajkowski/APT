@@ -227,7 +227,7 @@ export function AgencyReportPage() {
               ) : (
                 <>
                   APT nie ma adresu e-mail – zestawienie nie zostanie wysłane automatycznie. Uzupełnij go w{" "}
-                  <Anchor component={Link} to="/slowniki" size="sm">
+                  <Anchor component={Link} to="/slowniki" size="sm" underline="always">
                     Słownikach
                   </Anchor>
                   .
@@ -264,7 +264,9 @@ export function AgencyReportPage() {
                       <Table.Th>Zatrudnienie</Table.Th>
                       <Table.Th>W miesiącu</Table.Th>
                       <Table.Th ta="right">Dni</Table.Th>
-                      <Table.Th />
+                      <Table.Th>
+                        <span className="ui-sr-only">Akcje</span>
+                      </Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>

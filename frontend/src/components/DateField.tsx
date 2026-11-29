@@ -92,6 +92,8 @@ export function DateField({ value, onChange, min, max, ...rest }: Props) {
           if (e.key === "Escape" && calOpen) setCalOpen(false);
         }}
         // kliknięcie w pole od razu otwiera kalendarz; na telefonie bez klawiatury (tylko kalendarz)
+        // otwiera kalendarz (Popover dodaje aria-expanded / aria-haspopup) – dla czytnika to lista rozwijana, nie zwykłe pole
+        role="combobox"
         readOnly={touch || rest.readOnly}
         onClick={(e) => {
           rest.onClick?.(e);

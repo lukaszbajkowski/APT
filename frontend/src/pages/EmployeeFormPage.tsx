@@ -278,7 +278,13 @@ export function EmployeeFormPage({ embed }: { embed?: EmbedForm } = {}) {
       : null,
   );
   if (editing && employee.isLoading) return <Loading />;
-  if (editing && employee.error) return <Alert color="red">{errorText(employee.error)}</Alert>;
+  if (editing && employee.error)
+    return (
+      <>
+        <h1 className="ui-sr-only">Edycja pracownika</h1>
+        <Alert color="red">{errorText(employee.error)}</Alert>
+      </>
+    );
 
   const personalLocked = !staff;
   // z numerem PESEL (nowym albo zapisanym w kartotece) data urodzenia i płeć wynikają z niego – nie da się ich zmienić

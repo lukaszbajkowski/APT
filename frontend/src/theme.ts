@@ -1,4 +1,4 @@
-import { Combobox, createTheme, Drawer, SegmentedControl, Menu, Modal, Popover, type MantineColorsTuple } from "@mantine/core";
+import { Combobox, createTheme, Drawer, Pagination, SegmentedControl, Menu, Modal, Popover, TableScrollContainer, type MantineColorsTuple } from "@mantine/core";
 
 /*
  * Paleta „ciepłe neutralne” – jasny i ciemny motyw.
@@ -75,6 +75,15 @@ export const theme = createTheme({
     Drawer: Drawer.extend({ defaultProps: { closeButtonProps: { "aria-label": "Zamknij" }, transitionProps: { duration: 420, exitDuration: 260, timingFunction: "cubic-bezier(.32,.72,0,1)" } } }),
     // warstwy rozwijane (menu „⋯”, listy wyboru, kalendarz) z cieniem – wychodzą na pierwszy plan
     Menu: Menu.extend({ defaultProps: { shadow: "md" } }),
+    // strzałki stronicowania z nazwą dla czytnika ekranu (Mantine pokazuje same ikony)
+    Pagination: Pagination.extend({
+      defaultProps: {
+        getControlProps: (c: "first" | "previous" | "last" | "next") =>
+          ({ "aria-label": { first: "Pierwsza strona", previous: "Poprzednia strona", next: "Następna strona", last: "Ostatnia strona" }[c] }) as Record<string, string>,
+      },
+    }),
+    // szeroka tabela przewijana w bok – dostępna z klawiatury (Tab, potem strzałki)
+    TableScrollContainer: TableScrollContainer.extend({ defaultProps: { scrollAreaProps: { viewportProps: { tabIndex: 0 } } } }),
     Popover: Popover.extend({ defaultProps: { shadow: "md" } }),
     Combobox: Combobox.extend({ defaultProps: { shadow: "md" } }),
     // przełączniki: wskaźnik przesuwa się płynnie z lekkim odbiciem (bez separatorów – w CSS)

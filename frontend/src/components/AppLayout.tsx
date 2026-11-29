@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LanguagePicker, useLang, useT } from "../lib/i18n";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import {
@@ -71,7 +71,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth";
 import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
-import { NetworkBanner } from "./States";
+import { Loading, NetworkBanner } from "./States";
+import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
 import { api, MFA_PATH, ROLE_LABELS } from "../api";
 import { useResponsiveTables } from "../lib/responsiveTables";
@@ -250,6 +251,8 @@ function useNavScroll() {
 }
 
 export function AppLayout() {
+  // po wyświetleniu aplikacji pozostałe ekrany doczytują się w tle
+  useEffect(() => preloadPages(), []);
   return (
     <MobileHeaderProvider>
       <DocTitle />
@@ -535,7 +538,10 @@ function AppLayoutInner() {
         )}
         <Box maw={1760} mx="auto" className="ui-route" key={location.pathname}>
           <ScreenErrorBoundary>
-            <Outlet />
+            {/* ekran wczytuje się przy pierwszym wejściu – menu zostaje, w miejscu treści szkielet */}
+            <Suspense fallback={<Loading />}>
+              <Outlet />
+            </Suspense>
           </ScreenErrorBoundary>
         </Box>
         {/* na telefonie informacja nie spycha tytułu ekranu – stoi pod treścią */}

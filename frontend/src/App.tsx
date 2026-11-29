@@ -1,7 +1,6 @@
-import { TranslationsPage } from "./pages/TranslationsPage";
-import { HelpPage } from "./pages/HelpPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { page, warmRoute } from "./lib/pages";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Center, Loader } from "@mantine/core";
 
@@ -12,43 +11,70 @@ import { LoginPage } from "./pages/LoginPage";
 import { ForgotPasswordPage, SetPasswordPage } from "./pages/PasswordResetPages";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { MfaPage } from "./pages/MfaPage";
-import { EmployeesPage } from "./pages/EmployeesPage";
-import { HomePage } from "./pages/HomePage";
-import { InvitePage, MyAccountPage } from "./pages/AccountPages";
 import { EmployeeArea, LinkedAccount } from "./components/LinkedAccount";
-import { SignedDocPage, ToSignListPage, ToSignPage } from "./pages/ToSignPages";
-import { DataLinkPage } from "./pages/DataLinkPage";
-import { EmployeeHome, EmployeeMessagesPage } from "./pages/EmployeeHome";
-import { BroadcastsPage, MyBroadcastsPage } from "./pages/BroadcastsPages";
 
-// Rzadziej używane strony ładują się dopiero przy wejściu (mniejszy pierwszy pakiet JS).
-const AgencyReportPage = lazy(() => import("./pages/AgencyReportPage").then((m) => ({ default: m.AgencyReportPage })));
-const EmployeeRequestsPage = lazy(() => import("./pages/EmployeeRequestsPage").then((m) => ({ default: m.EmployeeRequestsPage })));
-const SignPage = lazy(() => import("./pages/SignPage").then((m) => ({ default: m.SignPage })));
-const EmployeeFormPage = lazy(() => import("./pages/EmployeeFormPage").then((m) => ({ default: m.EmployeeFormPage })));
-const EmployeeProfilePage = lazy(() => import("./pages/EmployeeProfilePage").then((m) => ({ default: m.EmployeeProfilePage })));
-const DictionariesPage = lazy(() => import("./pages/DictionariesPage").then((m) => ({ default: m.DictionariesPage })));
-const ImportPage = lazy(() => import("./pages/ImportPage").then((m) => ({ default: m.ImportPage })));
-const TemplatesPage = lazy(() => import("./pages/TemplatesPage").then((m) => ({ default: m.TemplatesPage })));
-const TemplateEditPage = lazy(() => import("./pages/TemplateEditPage").then((m) => ({ default: m.TemplateEditPage })));
-const HrMessagesPage = lazy(() => import("./pages/HrMessagesPage").then((m) => ({ default: m.HrMessagesPage })));
-const EmployeeAccountsPage = lazy(() => import("./pages/EmployeeAccountsPage").then((m) => ({ default: m.EmployeeAccountsPage })));
-const UsersPage = lazy(() => import("./pages/UsersPage").then((m) => ({ default: m.UsersPage })));
-const PermitsReportPage = lazy(() => import("./pages/PermitsReportPage").then((m) => ({ default: m.PermitsReportPage })));
-const ServiceNoticesPage = lazy(() => import("./pages/ServiceNoticesPage").then((m) => ({ default: m.ServiceNoticesPage })));
-const MyDataPage = lazy(() => import("./pages/MyDataPage").then((m) => ({ default: m.MyDataPage })));
-const SystemStatusPage = lazy(() => import("./pages/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage })));
-const PatternsPage = lazy(() => import("./pages/PatternsPage").then((m) => ({ default: m.PatternsPage })));
-const WorkQueuePage = lazy(() => import("./pages/WorkQueuePage").then((m) => ({ default: m.WorkQueuePage })));
-const AccessReviewPage = lazy(() => import("./pages/AccessReviewPage").then((m) => ({ default: m.AccessReviewPage })));
-const AuditPage = lazy(() => import("./pages/AuditPage").then((m) => ({ default: m.AuditPage })));
-const RetentionPage = lazy(() => import("./pages/RetentionPage").then((m) => ({ default: m.RetentionPage })));
-const ScannerPage = lazy(() => import("./pages/ScannerPage").then((m) => ({ default: m.ScannerPage })));
-const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
-const QualityPage = lazy(() => import("./pages/QualityPage").then((m) => ({ default: m.QualityPage })));
-const TrainingsPage = lazy(() => import("./pages/TrainingsPage").then((m) => ({ default: m.TrainingsPage })));
-const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })));
-const TrainingImportPage = lazy(() => import("./pages/TrainingImportPage").then((m) => ({ default: m.TrainingImportPage })));
+// Ekrany ładują się dopiero przy wejściu (mniejszy pierwszy pakiet JS); reszta doczytuje się w tle (lib/pages.ts).
+const TranslationsPage = page(() => import("./pages/TranslationsPage"), (m) => m.TranslationsPage);
+const HelpPage = page(() => import("./pages/HelpPage"), (m) => m.HelpPage);
+const EmployeesPage = page(() => import("./pages/EmployeesPage"), (m) => m.EmployeesPage);
+const HomePage = page(() => import("./pages/HomePage"), (m) => m.HomePage);
+const InvitePage = page(() => import("./pages/AccountPages"), (m) => m.InvitePage);
+const MyAccountPage = page(() => import("./pages/AccountPages"), (m) => m.MyAccountPage);
+const SignedDocPage = page(() => import("./pages/ToSignPages"), (m) => m.SignedDocPage);
+const ToSignListPage = page(() => import("./pages/ToSignPages"), (m) => m.ToSignListPage);
+const ToSignPage = page(() => import("./pages/ToSignPages"), (m) => m.ToSignPage);
+const DataLinkPage = page(() => import("./pages/DataLinkPage"), (m) => m.DataLinkPage);
+const EmployeeHome = page(() => import("./pages/EmployeeHome"), (m) => m.EmployeeHome);
+const EmployeeMessagesPage = page(() => import("./pages/EmployeeMessagesPage"), (m) => m.EmployeeMessagesPage);
+const BroadcastsPage = page(() => import("./pages/BroadcastsPages"), (m) => m.BroadcastsPage);
+const MyBroadcastsPage = page(() => import("./pages/BroadcastsPages"), (m) => m.MyBroadcastsPage);
+const AgencyReportPage = page(() => import("./pages/AgencyReportPage"), (m) => m.AgencyReportPage);
+const EmployeeRequestsPage = page(() => import("./pages/EmployeeRequestsPage"), (m) => m.EmployeeRequestsPage);
+const SignPage = page(() => import("./pages/SignPage"), (m) => m.SignPage);
+const EmployeeFormPage = page(() => import("./pages/EmployeeFormPage"), (m) => m.EmployeeFormPage);
+const EmployeeProfilePage = page(() => import("./pages/EmployeeProfilePage"), (m) => m.EmployeeProfilePage);
+const DictionariesPage = page(() => import("./pages/DictionariesPage"), (m) => m.DictionariesPage);
+const ImportPage = page(() => import("./pages/ImportPage"), (m) => m.ImportPage);
+const TemplatesPage = page(() => import("./pages/TemplatesPage"), (m) => m.TemplatesPage);
+const TemplateEditPage = page(() => import("./pages/TemplateEditPage"), (m) => m.TemplateEditPage);
+const HrMessagesPage = page(() => import("./pages/HrMessagesPage"), (m) => m.HrMessagesPage);
+const EmployeeAccountsPage = page(() => import("./pages/EmployeeAccountsPage"), (m) => m.EmployeeAccountsPage);
+const UsersPage = page(() => import("./pages/UsersPage"), (m) => m.UsersPage);
+const PermitsReportPage = page(() => import("./pages/PermitsReportPage"), (m) => m.PermitsReportPage);
+const ServiceNoticesPage = page(() => import("./pages/ServiceNoticesPage"), (m) => m.ServiceNoticesPage);
+const MyDataPage = page(() => import("./pages/MyDataPage"), (m) => m.MyDataPage);
+const SystemStatusPage = page(() => import("./pages/SystemStatusPage"), (m) => m.SystemStatusPage);
+const PatternsPage = page(() => import("./pages/PatternsPage"), (m) => m.PatternsPage);
+const WorkQueuePage = page(() => import("./pages/WorkQueuePage"), (m) => m.WorkQueuePage);
+const AccessReviewPage = page(() => import("./pages/AccessReviewPage"), (m) => m.AccessReviewPage);
+const AuditPage = page(() => import("./pages/AuditPage"), (m) => m.AuditPage);
+const RetentionPage = page(() => import("./pages/RetentionPage"), (m) => m.RetentionPage);
+const ScannerPage = page(() => import("./pages/ScannerPage"), (m) => m.ScannerPage);
+const ReportsPage = page(() => import("./pages/ReportsPage"), (m) => m.ReportsPage);
+const QualityPage = page(() => import("./pages/QualityPage"), (m) => m.QualityPage);
+const TrainingsPage = page(() => import("./pages/TrainingsPage"), (m) => m.TrainingsPage);
+const TasksPage = page(() => import("./pages/TasksPage"), (m) => m.TasksPage);
+const TrainingImportPage = page(() => import("./pages/TrainingImportPage"), (m) => m.TrainingImportPage);
+
+// najczęstsze wejścia (start, powiadomienia, zakładki) – ekran pobiera się równolegle ze sprawdzeniem logowania
+warmRoute([
+  [/^\/$/, [HomePage, EmployeeHome]],
+  [/^\/moje-konto\/?$/, [EmployeeHome, MyAccountPage]],
+  [/^\/moje-konto\/wiadomosci/, [EmployeeMessagesPage]],
+  [/^\/moje-konto\/komunikaty/, [MyBroadcastsPage]],
+  [/^\/moje-konto\/dane/, [MyDataPage]],
+  [/^\/moje-konto\/do-podpisu\/?$/, [ToSignListPage]],
+  [/^\/moje-konto\/do-podpisu\/\d+/, [ToSignPage]],
+  [/^\/pracownicy\/?$/, [EmployeesPage]],
+  [/^\/pracownicy\/\d+/, [EmployeeProfilePage]],
+  [/^\/wiadomosci/, [HrMessagesPage]],
+  [/^\/komunikaty\/?$/, [BroadcastsPage]],
+  [/^\/do-zrobienia/, [WorkQueuePage]],
+  [/^\/skaner/, [ScannerPage]],
+  [/^\/podpis\//, [SignPage]],
+  [/^\/aktualizacja/, [DataLinkPage]],
+  [/^\/zaproszenie/, [InvitePage]],
+]);
 
 function Home() {
   const { me } = useAuth();

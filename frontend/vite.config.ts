@@ -8,9 +8,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // biblioteki zmieniają się rzadko – osobne pakiety lepiej się buforują w przeglądarce
-        manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
-          mantine: ["@mantine/core", "@mantine/hooks", "@mantine/notifications"],
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return "react";
+          if (/node_modules\/@mantine\//.test(id)) return "mantine";
+          // ikony wszystkich ekranów w jednym pliku – inaczej każda ikona to osobne zapytanie przy wejściu na ekran
+          if (/node_modules\/@tabler\/icons-react\//.test(id)) return "icons";
         },
       },
     },

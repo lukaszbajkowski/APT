@@ -5,14 +5,9 @@ import { IconChevronRight, IconCircleCheck, IconSpeakerphone, IconCamera, IconFi
 
 import { api, formatDate } from "../api";
 import { MyDataCards, MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
-import { Messenger } from "../components/HrThreads";
 import { useT } from "../lib/i18n";
 import { ListRow, PageHead, Section, CompactEmpty, StatusBadge, PageTitle } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
-
-export function EmployeeMessagesPage() {
-  return <Messenger staff={false} />;
-}
 
 function Tile({ icon: Icon, title, hint, badge, to, onClick }: { icon: typeof IconMessage; title: string; hint: string; badge?: string | number; to?: string; onClick?: () => void }) {
   const warn = typeof badge === "string";

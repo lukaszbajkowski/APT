@@ -93,8 +93,10 @@ Nie pisz „gotowe”, dopóki nie przejdziesz tej listy dla każdego zmienioneg
    klika przyciski i zmienia dane). Robi zrzuty dla każdej roli (admin, kierownik, agencja; ekrany pracownika `/moje-konto…` –
    `--users pracownik`, logowanie wirtualnym kluczem, konto pracownika w demo jest resetowane) × jasny/ciemny ×
    **każde urządzenie**: komputer 1440 i 800 px, telefon w pionie i w poziomie (także duży – szerszy niż 900 px), tablet w pionie i w poziomie –
-   w trakcie ładowania (opóźnione API) i po nim, klika przyciski i zgłasza błędy JS, odpowiedzi API ≥ 400
-   i czerwone powiadomienia.
+   w trakcie ładowania (opóźnione API) i po nim, klika przyciski i zgłasza błędy JS, odpowiedzi API ≥ 400,
+   czerwone powiadomienia i uwagi dostępności (axe-core, WCAG 2.2 AA: kontrast, nazwy, role, nagłówki).
+   Okno lub arkusz z `aria-label` zamiast widocznego tytułu: `Drawer` / `Modal` z `components/AptDrawer.tsx`
+   (Mantine gubi tę nazwę); nagłówki bez przeskoków – wygląd mniejszy przez `size`, nie przez niższy poziom.
 3. **Obejrzyj zrzuty** – skrypt nie oceni wyglądu: ciemny motyw (kontrast bursztynu), wąskie okno (nic nie
    ucięte, brak przewijania w bok), szkielet w kształcie treści i bez przeskoku po załadowaniu (treść w tym
    samym miejscu), jedna pełna akcja główna, brak kart w kartach.

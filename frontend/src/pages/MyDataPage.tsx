@@ -209,7 +209,8 @@ export function MyDataPage() {
         </Stack>
       </Group>
 
-      <Tabs value={tab} onChange={(v) => setTab(v ?? "dane")} className="profile-tabs">
+      {/* stałe id: zakładki wskazują (aria-controls) na strony przewijanego pagera */}
+      <Tabs id="moje" value={tab} onChange={(v) => setTab(v ?? "dane")} className="profile-tabs">
         <Tabs.List>
           {tabs.map((x) => (
             <Tabs.Tab
@@ -222,7 +223,7 @@ export function MyDataPage() {
           ))}
         </Tabs.List>
         <SwipePager index={idx} onIndex={(i) => setTab(tabs[i].v)}>
-          <div style={{ paddingTop: 16 }}>
+          <div style={{ paddingTop: 16 }} id="moje-panel-dane" role="tabpanel" aria-labelledby="moje-tab-dane">
             <Stack gap="lg">
               <Section title={t("Dane osobowe")}>
                 <InfoRow label={t("Numer ewidencyjny")}>{d.number}</InfoRow>
@@ -246,7 +247,7 @@ export function MyDataPage() {
               </Section>
             </Stack>
           </div>
-          <div style={{ paddingTop: 16 }}>
+          <div style={{ paddingTop: 16 }} id="moje-panel-kontakt" role="tabpanel" aria-labelledby="moje-tab-kontakt">
             <Stack gap="lg">
               <Section title={t("Telefon i e-mail")}>
                 <ListRow leading={icon(IconPhone)} title={t("Telefon")} description={d.phone ?? t("Nie podano")} trailing={contactBadge(d.phone, d.phone_verified)} onClick={() => setEditing("phone")} />
@@ -257,7 +258,7 @@ export function MyDataPage() {
               </Text>
             </Stack>
           </div>
-          <div style={{ paddingTop: 16 }}>
+          <div style={{ paddingTop: 16 }} id="moje-panel-zatrudnienie" role="tabpanel" aria-labelledby="moje-tab-zatrudnienie">
             <Stack gap="lg">
               <Section title={t("Okresy zatrudnienia")}>
                 {history.isLoading ? (

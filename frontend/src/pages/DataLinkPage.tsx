@@ -157,7 +157,7 @@ export function DataLinkPage() {
           {unlocked && !expired && !finished && d && (
             <>
               <Group>
-                <Avatar size={72} radius="md" src={photoUrl}>
+                <Avatar size={72} radius="md" variant="light" src={photoUrl}>
                   {d.first_name[0]}
                   {d.last_name[0]}
                 </Avatar>

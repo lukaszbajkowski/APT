@@ -166,7 +166,7 @@ export function MyDataCards() {
       <Card withBorder padding="lg">
         <Group align="flex-start" wrap="nowrap">
           <Stack align="center" gap="xs">
-            <Avatar size={96} radius="md" src={d.has_photo ? withAcct(`/api/me/photo?v=${d.photo_version}`) : null}>
+            <Avatar size={96} radius="md" variant="light" src={d.has_photo ? withAcct(`/api/me/photo?v=${d.photo_version}`) : null}>
               {d.first_name[0]}
               {d.last_name[0]}
             </Avatar>

@@ -62,6 +62,7 @@ function InlineDoc({ base, compact, size }: { base: string; compact?: boolean; s
   if (info.error || !info.data) return <Alert color="red">{errorText(info.error)}</Alert>;
   const { title, pages } = info.data;
   const ext = /\.([a-z0-9]{2,4})$/i.exec(title)?.[1]?.toUpperCase();
+  const image = !!ext && ["JPG", "JPEG", "PNG"].includes(ext);
   const few = pages % 10 >= 2 && pages % 10 <= 4 && (pages % 100 < 12 || pages % 100 > 14);
   const count = pages === 1 ? t("1 strona") : `${pages} ${few ? t("strony") : t("stron")}`;
   const open = () => setFull(true);
@@ -79,7 +80,7 @@ function InlineDoc({ base, compact, size }: { base: string; compact?: boolean; s
         <Button size="xs" variant="default" onClick={open}>
           {t("Otwórz")}
         </Button>
-        {full && <DocumentViewer docId={base} opened onClose={() => setFull(false)} base={base} variant="attachment" />}
+        {full && <DocumentViewer docId={base} opened onClose={() => setFull(false)} base={base} variant="attachment" image={image} />}
       </div>
     );
   return (
@@ -107,7 +108,7 @@ function InlineDoc({ base, compact, size }: { base: string; compact?: boolean; s
           <PageSheet key={i} index={i} src={`/api${base}/page/${i}`} />
         ))}
       </div>
-      {full && <DocumentViewer docId={base} opened onClose={() => setFull(false)} base={base} variant="attachment" />}
+      {full && <DocumentViewer docId={base} opened onClose={() => setFull(false)} base={base} variant="attachment" image={image} />}
     </div>
   );
 }

@@ -28,17 +28,18 @@ if (typeof document !== "undefined")
   document.addEventListener(
     "pointerdown",
     (e) => {
-      const img = (e.target as Element | null)?.closest?.(".ui-mf-one, .ui-mf-cell")?.querySelector("img");
+      // miniatura w wiadomości albo podgląd zdjęcia w treści komunikatu
+      const img = (e.target as Element | null)?.closest?.(".ui-mf-one, .ui-mf-cell, .ui-doc-pages, .ui-doc-head")?.closest(".ui-mf-one, .ui-mf-cell, .ui-doc")?.querySelector("img");
       lastThumb = img ? { rect: img.getBoundingClientRect(), src: img.currentSrc || img.src, at: Date.now() } : null;
     },
     true,
   );
 
 /** Lot zdjęcia z miniatury na jego miejsce w podglądzie; okno podglądu tylko przenika (nic się nie skaluje). */
-function useFlyIn() {
+function useFlyIn(on: boolean) {
   useEffect(() => {
     const from = lastThumb;
-    if (!from || Date.now() - from.at > 1500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!on || !from || Date.now() - from.at > 1500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let stop = false;
     let raf = 0;
     const t0 = performance.now();
@@ -109,7 +110,7 @@ export function AttachmentViewer({
 }) {
   const T = useT();
   const phone = useIsPhone();
-  useFlyIn();
+  useFlyIn(mode.kind === "pages" && !!mode.image);
   const [closing, setClosing] = useState(false);
   const onClose = () => {
     if (closing) return;

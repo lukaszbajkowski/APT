@@ -47,6 +47,7 @@ export function DocumentViewer({
   downloadUrl,
   downloadLabel,
   overlay,
+  image,
   variant = base ? "signed" : "document",
 }: {
   docId: string;
@@ -61,6 +62,8 @@ export function DocumentViewer({
   downloadLabel?: string;
   /** otwierany nad warstwą na cały ekran (rozmowa na telefonie) – okno pełnoekranowe zamiast ekranu z górnym paskiem */
   overlay?: boolean;
+  /** załącznik to zdjęcie – bez szkieletu strony A4, przylatuje z podglądu w treści */
+  image?: boolean;
 }) {
   // załącznik (komunikat, wiadomość): wspólny podgląd dopasowany do okna z przybliżaniem i jednym paskiem
   if (variant === "attachment")
@@ -69,7 +72,7 @@ export function DocumentViewer({
         onClose={onClose}
         downloadUrl={downloadUrl}
         downloadLabel={downloadLabel}
-        mode={{ kind: "pages", infoUrl: base ?? `/documents/${docId}/preview`, pageUrl: (i) => (base ? `${base}/page/${i}` : `/documents/${docId}/preview/${i}`) }}
+        mode={{ kind: "pages", image, infoUrl: base ?? `/documents/${docId}/preview`, pageUrl: (i) => (base ? `${base}/page/${i}` : `/documents/${docId}/preview/${i}`) }}
       />
     ) : null;
   return <DocumentViewerInner {...{ docId, opened, onClose, base, downloadUrl, downloadLabel, overlay, variant }} />;

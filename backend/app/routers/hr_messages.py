@@ -710,7 +710,7 @@ def _create_thread(
     )
     db.commit()
     db.refresh(t)
-    _push_staff(db)
+    _push_staff(db, t.id)
     return _out(t, False, ctx.user.id, eid)
 
 
@@ -791,7 +791,7 @@ def _my_reply(
     )
     db.commit()
     db.refresh(t)
-    _push_staff(db)
+    _push_staff(db, t.id)
     if t.is_group:  # pozostali uczestnicy dostają powiadomienie (bez treści)
         _notify_members(t, skip=eid)
     return _out(t, False, ctx.user.id, eid)
@@ -1147,13 +1147,14 @@ def _staff_start(
     return _out(first, True)
 
 
-def _push_staff(db: DbSession) -> None:
-    """Powiadomienie push dla kadr i administratorów (ogólne, bez nazwiska i treści)."""
+def _push_staff(db: DbSession, thread_id: int | None = None) -> None:
+    """Powiadomienie push dla kadr i administratorów (ogólne, bez nazwiska i treści); otwiera tę rozmowę."""
     from app import push
     from app.models import Role, User
 
     ids = list(db.scalars(select(User.id).where(User.role.in_([Role.admin, Role.hr]), User.is_active)))
-    push.notify_users(db, ids, "Nowa wiadomość od pracownika", "Sprawdź skrzynkę w aplikacji.", "/wiadomosci")
+    url = f"/wiadomosci?id={thread_id}" if thread_id else "/wiadomosci"
+    push.notify_users(db, ids, "Nowa wiadomość od pracownika", "Sprawdź skrzynkę w aplikacji.", url)
 
 
 def _notify_members(t: HrThread, started: bool = False, skip: int | None = None) -> None:
@@ -1176,13 +1177,13 @@ def _notify_members(t: HrThread, started: bool = False, skip: int | None = None)
                 i18n.t(pdb, "Nowa wiadomość w rozmowie „{subject}”.", acct.language).replace(
                     "{subject}", t.subject
                 ),
-                "/moje-konto/wiadomosci",
+                f"/moje-konto/wiadomosci?id={t.id}",
             )
 
 
 def _notify_employee(t: HrThread, started: bool = False) -> None:
     """Krótka wiadomość bez treści odpowiedzi – na potwierdzony e-mail pracownika (jeśli jest)."""
-    from app import crypto, i18n, push
+    from app import crypto, i18n, notify, push
     from app.db import SessionLocal
     from app.models import User
 
@@ -1199,7 +1200,7 @@ def _notify_employee(t: HrThread, started: bool = False) -> None:
                     "Kadry napisały do Ciebie." if started else "Kadry odpowiedziały na Twoją wiadomość.",
                     lang,
                 ),
-                "/moje-konto/wiadomosci",
+                f"/moje-konto/wiadomosci?id={t.id}",
             )
         e = t.employee
         if (
@@ -1223,6 +1224,8 @@ def _notify_employee(t: HrThread, started: bool = False) -> None:
                     if started
                     else "kadry odpowiedziały w sprawie „{subject}”. Zaloguj się, aby przeczytać."
                 ],
+                # przycisk otwiera od razu tę rozmowę (po zalogowaniu)
+                button=("Otwórz w aplikacji", notify._for(f"/moje-konto/wiadomosci?id={t.id}", acct)),
             )
             mailer.send(to, i18n.tr_email(pdb, raw, lang, first_name=e.first_name, subject=t.subject))
         except Exception:  # noqa: BLE001 – powiadomienie nie może blokować odpowiedzi

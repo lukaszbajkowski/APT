@@ -1032,7 +1032,8 @@ function MyBroadcastsDesktop() {
   const lang = me?.user.language ?? "pl";
   const mobile = useIsPhone();
   const [view, setView] = useState<"active" | "archive">("active");
-  const [openId, setOpenId] = useState<number | null>(null);
+  // otwarty komunikat w adresie (?id=) – link z powiadomienia i e-maila otwiera od razu ten komunikat
+  const [openId, setOpenId] = useUrlOpen();
   const [speaking, setSpeaking] = useState<number | null>(null);
   const [noVoice, setNoVoice] = useState(false);
   const q = useQuery({
@@ -1041,6 +1042,17 @@ function MyBroadcastsDesktop() {
     refetchOnWindowFocus: true,
     refetchInterval: 15_000,
   });
+  // komunikat z adresu jest w drugiej zakładce (np. już w archiwum) – przełącz na nią
+  const otherView = view === "active" ? "archive" : "active";
+  const missing = openId !== null && !!q.data && !q.data.some((x) => x.id === openId);
+  const other = useQuery({
+    queryKey: ["my-broadcasts", lang, otherView],
+    queryFn: () => api<Mine[]>(`/me/broadcasts?archived=${otherView === "archive"}`),
+    enabled: missing,
+  });
+  useEffect(() => {
+    if (missing && other.data?.some((x) => x.id === openId)) setView(otherView);
+  }, [missing, other.data, openId, otherView]);
   // zmiana języka: przerwij odczyt i pokaż komunikaty od nowa w nowym języku (treść tłumaczy serwer)
   useEffect(() => {
     stopSpeaking();

@@ -225,7 +225,8 @@ def _deliver(broadcast_id: int) -> None:
                 subject = tr.get(b.subject, b.subject)
                 body = tr.get(b.body, b.body) if b.body else ""
                 if acct is not None:
-                    push.notify_users(db, [acct.id], subject, body[:180] or subject, "/moje-konto/komunikaty")
+                    url = f"/moje-konto/komunikaty?id={b.id}"
+                    push.notify_users(db, [acct.id], subject, body[:180] or subject, url)
                 if e.email_enc and e.email_verified_at is not None:
                     from dataclasses import replace
 
@@ -237,7 +238,7 @@ def _deliver(broadcast_id: int) -> None:
                         subject="Identyfikacja pracowników APT",
                         title="Komunikat od kadr",
                         greeting="Dzień dobry {first_name},",
-                        button=("Otwórz w aplikacji", notify._for("/moje-konto/komunikaty", acct)),
+                        button=("Otwórz w aplikacji", notify._for(f"/moje-konto/komunikaty?id={b.id}", acct)),
                         footer_note="Potwierdź przeczytanie w aplikacji.",
                     )
                     em = i18n.tr_email(db, raw, lang, first_name=e.first_name)
@@ -471,7 +472,9 @@ def remind(broadcast_id: int, ctx: StaffAuth, request: Request, db: DbSession) -
         title = i18n.t(db, "Przypomnienie: potwierdź przeczytanie", lang)
         try:
             sent += (
-                push.notify_users(db, [acct.id], title, i18n.t(db, b.subject, lang), "/moje-konto/komunikaty")
+                push.notify_users(
+                    db, [acct.id], title, i18n.t(db, b.subject, lang), f"/moje-konto/komunikaty?id={b.id}"
+                )
                 > 0
             )
         except Exception:  # noqa: BLE001

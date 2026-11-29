@@ -404,16 +404,20 @@ def _contact_of(e: Employee) -> dict[str, str]:
     return out
 
 
-def _account_url(db: Session, e: Employee) -> str:
+def _account_url(db: Session, e: Employee, sig_id: int | None = None) -> str:
     acct = employee_account(db, e.id)
-    # ?u=: konto z dokumentem – aplikacja przełączy się na nie, jeśli jest zalogowane w tej przeglądarce
-    return mailer.link("/moje-konto/do-podpisu" + (f"?u={acct.id}" if acct else ""))
+    # ?u=: konto z dokumentem – aplikacja przełączy się na nie, jeśli jest zalogowane w tej przeglądarce;
+    # z numerem prośby link otwiera od razu ten dokument
+    path = f"/moje-konto/do-podpisu/{sig_id}" if sig_id else "/moje-konto/do-podpisu"
+    return mailer.link(path + (f"?u={acct.id}" if acct else ""))
 
 
-def _notify_account(db: Session, e: Employee, doc: GeneratedDocument, reminder: bool = False) -> str | None:
+def _notify_account(
+    db: Session, e: Employee, doc: GeneratedDocument, reminder: bool = False, sig_id: int | None = None
+) -> str | None:
     """Powiadamia pracownika z kontem o dokumencie do podpisu: e-mail, a bez niego SMS; do tego push."""
     acct = employee_account(db, e.id)
-    url = _account_url(db, e)
+    url = _account_url(db, e, sig_id)
     notified: str | None = None
     contact = _contact_of(e)
     try:
@@ -444,7 +448,7 @@ def _notify_account(db: Session, e: Employee, doc: GeneratedDocument, reminder: 
         [acct.id] if acct else [],
         i18n.t(db, "Nowy dokument do podpisu", acct.language if acct else None),
         i18n.t(db, "Masz dokument do podpisu w aplikacji.", acct.language if acct else None),
-        "/moje-konto/do-podpisu",
+        f"/moje-konto/do-podpisu/{sig_id}" if sig_id else "/moje-konto/do-podpisu",
     )
     if pushed and notified is None:
         notified = "powiadomienie na telefonie"
@@ -495,7 +499,7 @@ def remind_signature(document_id: uuid.UUID, ctx: DocAuth, request: Request, db:
             status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Pracownik dostał powiadomienie niedawno. Przypomnieć można raz na 12 godzin.",
         )
-    notified = _notify_account(db, e, doc, reminder=True)
+    notified = _notify_account(db, e, doc, reminder=True, sig_id=sig.id)
     if notified is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -535,7 +539,7 @@ def _request_in_account(
     )
     db.add(sig)
     db.flush()
-    notified = _notify_account(db, e, doc)
+    notified = _notify_account(db, e, doc, sig_id=sig.id)
     sig.sent_to = notified
     audit(
         db,

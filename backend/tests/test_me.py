@@ -235,14 +235,14 @@ def test_push_for_messages(me, hr, emp):  # noqa: F811
         assert me.post("/api/push/subscribe", json=_SUB_ME).status_code == 204
         tid = me.post("/api/me/messages", json={"subject": "Inne", "body": "Pytanie"}).json()["id"]
         assert any(
-            t == "Nowa wiadomość od pracownika" and u.startswith("/wiadomosci?u=")
+            t == "Nowa wiadomość od pracownika" and u.startswith(f"/wiadomosci?id={tid}&u=")
             for _, t, _, u in push.outbox
         )
         assert all("Pytanie" not in b for _, _, b, _ in push.outbox)  # treść wiadomości nie wychodzi w push
         push.outbox.clear()
         hr.post(f"/api/hr-messages/{tid}/messages", json={"body": "Odpowiedź"})
-        assert [(t, u.split("?")[0]) for _, t, _, u in push.outbox] == [
-            ("Odpowiedź od kadr", "/moje-konto/wiadomosci")
+        assert [(t, u.split("&")[0]) for _, t, _, u in push.outbox] == [
+            ("Odpowiedź od kadr", f"/moje-konto/wiadomosci?id={tid}")
         ]
     finally:
         push.outbox = None

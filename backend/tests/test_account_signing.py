@@ -193,8 +193,10 @@ def test_push_on_new_document_to_sign(admin_client):
         assert c.post("/api/push/subscribe", json=sub).status_code == 204
         r = admin_client.post(f"/api/documents/{doc['id']}/signatures", json={"role": "pracownika"})
         assert r.status_code == 201 and r.json()["notified"] == "powiadomienie na telefonie"
+        sig_id = r.json()["id"]
+        # powiadomienie otwiera od razu ten dokument (ekran podpisu), nie samą listę
         assert [(t, u.split("?")[0]) for _, t, _, u in push.outbox] == [
-            ("Nowy dokument do podpisu", "/moje-konto/do-podpisu")
+            ("Nowy dokument do podpisu", f"/moje-konto/do-podpisu/{sig_id}")
         ]
         assert doc["template_name"] not in push.outbox[0][2]  # w powiadomieniu nie ma tytułu dokumentu
     finally:

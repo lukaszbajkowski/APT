@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { rangeToggle, SelectionBar } from "../components/SelectionBar";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SavedFilters, describeQuery, useSavedFilters } from "../components/SavedFilters";
@@ -14,9 +14,14 @@ import { useAuth } from "../auth";
 import { useAgencies, useDepartments, usePositions } from "../dictionaries";
 import { EmployeePhoto } from "../components/EmployeePhoto";
 import { MultiPick } from "../components/MultiPick";
-import { PrintCardsModal } from "../components/PrintCardsModal";
-import { BatchDocumentsModal } from "../components/BatchDocumentsModal";
-import { TrainingModal } from "../components/TrainingsCard";
+// okna akcji zbiorczych wczytują się dopiero przy pierwszym użyciu (lista ładuje się szybciej);
+// zaczynają się pobierać już przy zaznaczeniu pierwszej osoby – kliknięcie w akcję nie czeka
+const loadPrint = () => import("../components/PrintCardsModal");
+const loadDocs = () => import("../components/BatchDocumentsModal");
+const loadTraining = () => import("../components/TrainingsCard");
+const PrintCardsModal = lazy(() => loadPrint().then((m) => ({ default: m.PrintCardsModal })));
+const BatchDocumentsModal = lazy(() => loadDocs().then((m) => ({ default: m.BatchDocumentsModal })));
+const TrainingModal = lazy(() => loadTraining().then((m) => ({ default: m.TrainingModal })));
 import { EmptyState, ErrorState, Loading } from "../components/States";
 import { ActionSheet, Chips, ListRow, PageHead, PickSheet, RowMenu, Segments, SheetHandle, StatusBadge as Status, PageTitle, SwipeRow, type RowAction } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
@@ -42,6 +47,13 @@ export function EmployeesPage() {
   const narrowList = useMediaQuery("(max-width: 80em)", false, { getInitialValueInEffect: false });
   const canPrint = hasRole("admin", "hr", "manager");
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const anySelected = selected.size > 0;
+  useEffect(() => {
+    if (!anySelected) return;
+    void loadDocs().catch(() => undefined);
+    void loadTraining().catch(() => undefined);
+    if (canPrint) void loadPrint().catch(() => undefined);
+  }, [anySelected, canPrint]);
   const [printOpen, setPrintOpen] = useState(false);
   const [selectingAll, setSelectingAll] = useState(false);
   const navigate = useNavigate();
@@ -585,18 +597,20 @@ export function EmployeesPage() {
             { label: "Importuj z arkusza", description: "Excel, Numbers lub CSV", icon: <IconFileSpreadsheet size={20} />, onClick: () => navigate("/pracownicy/import") },
           ]}
         />
-        {canPrint && (
-          <PrintCardsModal
-            ids={printOne ?? [...selected]}
-            opened={printOpen}
-            onClose={() => {
-              setPrintOpen(false);
-              setPrintOne(null);
-            }}
-          />
-        )}
-        {trainingOpen && <TrainingModal employeeIds={[...selected]} editing={null} opened={trainingOpen} onClose={() => setTrainingOpen(false)} />}
-        {docsOpen && <BatchDocumentsModal ids={[...selected]} opened={docsOpen} onClose={() => setDocsOpen(false)} />}
+        <Suspense fallback={null}>
+          {canPrint && printOpen && (
+            <PrintCardsModal
+              ids={printOne ?? [...selected]}
+              opened={printOpen}
+              onClose={() => {
+                setPrintOpen(false);
+                setPrintOne(null);
+              }}
+            />
+          )}
+          {trainingOpen && <TrainingModal employeeIds={[...selected]} editing={null} opened={trainingOpen} onClose={() => setTrainingOpen(false)} />}
+          {docsOpen && <BatchDocumentsModal ids={[...selected]} opened={docsOpen} onClose={() => setDocsOpen(false)} />}
+        </Suspense>
       </Stack>
     );
   }
@@ -900,13 +914,13 @@ export function EmployeesPage() {
         />
       )}
 
-      {canPrint && (
-        <PrintCardsModal ids={[...selected]} opened={printOpen} onClose={() => setPrintOpen(false)} />
-      )}
-      {trainingOpen && (
-        <TrainingModal employeeIds={[...selected]} editing={null} opened={trainingOpen} onClose={() => setTrainingOpen(false)} />
-      )}
-      {docsOpen && <BatchDocumentsModal ids={[...selected]} opened={docsOpen} onClose={() => setDocsOpen(false)} />}
+      <Suspense fallback={null}>
+        {canPrint && printOpen && <PrintCardsModal ids={[...selected]} opened={printOpen} onClose={() => setPrintOpen(false)} />}
+        {trainingOpen && (
+          <TrainingModal employeeIds={[...selected]} editing={null} opened={trainingOpen} onClose={() => setTrainingOpen(false)} />
+        )}
+        {docsOpen && <BatchDocumentsModal ids={[...selected]} opened={docsOpen} onClose={() => setDocsOpen(false)} />}
+      </Suspense>
     </Stack>
   );
 }

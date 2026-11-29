@@ -1202,6 +1202,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
   const recipientLists = useRecipientLists(staff);
   const agencies = useQuery({ queryKey: ["agencies"], queryFn: () => api<DictionaryItem[]>("/agencies"), enabled: staff });
   const departments = useQuery({ queryKey: ["departments"], queryFn: () => api<DictionaryItem[]>("/departments"), enabled: staff });
+  const positions = useQuery({ queryKey: ["positions"], queryFn: () => api<DictionaryItem[]>("/positions"), enabled: staff });
   const addSuggestion = async (v: string) => {
     const [k, raw] = v.split(":");
     const id = Number(raw);
@@ -1214,13 +1215,16 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
       g = { label: l.name, people: l.people, without_account: l.without_account };
       key = `l${id}`;
     } else {
+      // a / d / p – agencja, wydział, stanowisko; g – połączenie, np. „g:a1.d2” (Grafton w Produkcji)
+      const param = { a: "agency_id", d: "department_id", p: "position_id" } as Record<string, string>;
+      const qs = k === "g" ? raw.split(".").map((x) => `${param[x[0]]}=${x.slice(1)}`).join("&") : `${param[k]}=${id}`;
       try {
-        g = await api<GroupPick>(`/hr-messages/group-pick?${k === "d" ? "department_id" : "agency_id"}=${id}`);
+        g = await api<GroupPick>(`/hr-messages/group-pick?${qs}`);
       } catch (e) {
         setError(errorText(e));
         return;
       }
-      key = `${k}${id}`;
+      key = k === "g" ? `g${raw}` : `${k}${id}`;
     }
     const fresh = g.people.filter((p) => !picks.some((x) => x.id === String(p.employee_id)));
     if (!g.people.length) return notifications.show({ color: "orange", message: `${g.label}: nikt nie ma konta w aplikacji.` });
@@ -1231,11 +1235,32 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
   const sq = search.trim().toLowerCase();
   const match = (name: string) => !sq || name.toLowerCase().includes(sq);
   const listSuggestions = (recipientLists.data ?? []).filter((l) => !groups.some((g) => g.key === `l${l.id}`) && match(l.name));
+  // wydział / agencja / stanowisko – pojedynczo, a gdy wpisane słowa pasują do dwóch lub trzech rodzajów,
+  // także połączenie (np. „grafton prod” → „Grafton · Produkcja”: tylko osoby z agencji Grafton w Produkcji)
+  const dicts = [
+    { k: "a", label: "Agencja", items: (agencies.data ?? []).filter((d) => d.is_active) },
+    { k: "d", label: "Wydział", items: (departments.data ?? []).filter((d) => d.is_active) },
+    { k: "p", label: "Stanowisko", items: (positions.data ?? []).filter((d) => d.is_active) },
+  ];
+  const words = sq.split(/\s+/).filter((w) => w.length >= 2);
+  const combos: { value: string; label: string }[] = [];
+  if (words.length >= 2) {
+    const per = dicts.map((d) => ({ ...d, hits: d.items.filter((i) => words.some((w) => i.name.toLowerCase().includes(w))).slice(0, 3) }));
+    const pick = (i: number, acc: { k: string; it: DictionaryItem }[]) => {
+      if (i === per.length) {
+        const covered = words.every((w) => acc.some((x) => x.it.name.toLowerCase().includes(w)));
+        if (acc.length >= 2 && covered) combos.push({ value: `g:${acc.map((x) => `${x.k}${x.it.id}`).join(".")}`, label: acc.map((x) => x.it.name).join(" · ") });
+        return;
+      }
+      pick(i + 1, acc);
+      for (const it of per[i].hits) pick(i + 1, [...acc, { k: per[i].k, it }]);
+    };
+    pick(0, []);
+  }
   const dictSuggestions = sq
-    ? [
-        ...(departments.data ?? []).filter((d) => d.is_active && match(d.name)).map((d) => ({ value: `d:${d.id}`, label: `Wydział: ${d.name}` })),
-        ...(agencies.data ?? []).filter((d) => d.is_active && match(d.name)).map((d) => ({ value: `a:${d.id}`, label: `Agencja: ${d.name}` })),
-      ].filter((o) => !groups.some((g) => g.key === o.value.replace(":", "")))
+    ? [...combos.slice(0, 6), ...dicts.flatMap((d) => d.items.filter((i) => match(i.name)).map((i) => ({ value: `${d.k}:${i.id}`, label: `${d.label}: ${i.name}` })))].filter(
+        (o) => !groups.some((g) => g.key === o.value.replace(":", "")),
+      )
     : [];
   // „Zapisz jako listę”: dodane listy zostają listami, reszta (osoby, wydziały) – osobami
   const listGroups = groups.filter((g) => g.key.startsWith("l"));
@@ -1345,7 +1370,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
               {picks.length > 1 && <SaveAsList {...saveIds} />}
               {(listSuggestions.length > 0 || dictSuggestions.length > 0) && picks.length < 50 && (
                 <div className="ui-group">
-                  {[...listSuggestions.slice(0, sq ? 8 : 5).map((l) => ({ value: `l:${l.id}`, label: l.name, sub: `Lista odbiorców · ${l.people.length} os.` })), ...dictSuggestions.slice(0, 6).map((o) => ({ ...o, sub: "Wszyscy z kontem w aplikacji" }))].map((o) => (
+                  {[...listSuggestions.slice(0, sq ? 8 : 5).map((l) => ({ value: `l:${l.id}`, label: l.name, sub: `Lista odbiorców · ${l.people.length} os.` })), ...dictSuggestions.slice(0, 8).map((o) => ({ ...o, sub: "Wszyscy z kontem w aplikacji" }))].map((o) => (
                     <UnstyledButton key={o.value} className="ui-pick-row" onClick={() => { setSearch(""); void addSuggestion(o.value); }}>
                       <span className="ui-thread-avatar" aria-hidden>{o.value.startsWith("l") ? <IconList size={20} /> : <IconUsers size={20} />}</span>
                       <span className="ui-row-text">
@@ -1377,7 +1402,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
                     })}
                   </div>
                 ) : (
-                  search.trim() && <span className="ui-form-hint">Brak pracownika z aktywnym kontem</span>
+                  search.trim() && !listSuggestions.length && !dictSuggestions.length && <span className="ui-form-hint">Brak pracownika z aktywnym kontem</span>
                 );
               })()}
             </div>
@@ -1503,7 +1528,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
                   ...((people.data ?? []).some((p) => !picks.some((x) => x.id === String(p.employee_id)))
                     ? [{ group: "Osoby", items: (people.data ?? []).filter((p) => !picks.some((x) => x.id === String(p.employee_id))).map((p) => ({ value: `p:${p.employee_id}`, label: `${p.name} · ${p.number}` })) }]
                     : []),
-                  ...(dictSuggestions.length ? [{ group: "Wydział / agencja", items: dictSuggestions }] : []),
+                  ...(dictSuggestions.length ? [{ group: "Agencja / wydział / stanowisko", items: dictSuggestions }] : []),
                 ]}
                 value={null}
                 onChange={(v) => {

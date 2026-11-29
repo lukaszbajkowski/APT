@@ -77,3 +77,34 @@ def test_list_sharing_rules(hr, emp, make_user):  # noqa: F811
 def test_lists_need_staff_and_items(hr, emp):  # noqa: F811
     assert hr.post("/api/recipient-lists", json={"name": "Pusta"}).status_code == 400
     assert TestClient(app).get("/api/recipient-lists").status_code == 401
+
+
+def test_broadcast_to_list_and_group_pick_position(hr, emp):  # noqa: F811
+    from app.db import SessionLocal
+    from app.models import Department, Employee, Position
+
+    eid2, _ = _second_account(hr)
+    lst = hr.post("/api/recipient-lists", json={"name": "Odbiór", "employee_ids": [emp, eid2]}).json()
+    # podgląd i wysyłka komunikatu do listy (osoby bez konta też – komunikat idzie także e-mailem)
+    pv = hr.post("/api/broadcasts/preview", json={"list_id": lst["id"]})
+    assert pv.status_code == 200 and pv.json()["total"] == 2
+    form = {"subject": "Odbiór kart", "body": "Jutro 8:00", "list_id": str(lst["id"])}
+    r = hr.post("/api/broadcasts", data=form)
+    assert r.status_code == 201, r.text
+    assert r.json()["target"] == "Lista: Odbiór" and r.json()["total"] == 2
+    # lista albo agencja / wydział – nie oba
+    both = hr.post("/api/broadcasts/preview", json={"list_id": lst["id"], "everyone": True})
+    assert both.status_code == 400
+    # podpowiedź „wydział · stanowisko” w polu „Do”
+    with SessionLocal() as db:
+        d, p = Department(name="Magazyn T"), Position(name="Brygadzista T")
+        db.add_all([d, p])
+        db.flush()
+        for e in (emp, eid2):
+            db.get(Employee, e).department_id = d.id
+        db.get(Employee, eid2).position_id = p.id
+        db.commit()
+        dep, pos = d.id, p.id
+    g = hr.get(f"/api/hr-messages/group-pick?department_id={dep}&position_id={pos}").json()
+    assert g["label"] == "Wydział: Magazyn T · Stanowisko: Brygadzista T"
+    assert [x["employee_id"] for x in g["people"]] == [eid2]

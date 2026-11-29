@@ -16,6 +16,7 @@ import { EmptyState, Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { MasterDetail, useNarrowArea } from "../components/MasterDetail";
 import { badgeTone, cap, RowMenu, CompactEmpty, ListRow, PageHead, PageTitle, Section, Segments, StatusBadge, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, useSwipeAnywhere, type RowAction } from "../components/Mobile";
+import { useRecipientLists } from "../components/RecipientLists";
 import { isPhone, useIsPhone } from "../lib/device";
 
 interface FileRef {
@@ -247,6 +248,17 @@ export function BroadcastsPage() {
   const [agency, setAgency] = useState<string | null>(null);
   const [dept, setDept] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
+  // lista odbiorców (jak w „Nowa wiadomość”) – zamiast agencji / wydziału
+  const [rlist, setRlist] = useState<string | null>(null);
+  const rlists = useRecipientLists();
+  const pickList = (v: string | null) => {
+    setRlist(v);
+    if (v) {
+      setAgency(null);
+      setDept(null);
+      setEveryone(false);
+    }
+  };
   const [kind, setKind] = useState<"info" | "document">("info");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -264,10 +276,10 @@ export function BroadcastsPage() {
       setOpenId(null);
     },
   });
-  const target = { agency_id: agency ? Number(agency) : null, department_id: dept ? Number(dept) : null, everyone };
-  const hasTarget = !!(agency || dept || everyone);
+  const target = rlist ? { list_id: Number(rlist) } : { agency_id: agency ? Number(agency) : null, department_id: dept ? Number(dept) : null, everyone };
+  const hasTarget = !!(agency || dept || everyone || rlist);
   const preview = useQuery({
-    queryKey: ["bc-preview", agency, dept, everyone],
+    queryKey: ["bc-preview", agency, dept, everyone, rlist],
     queryFn: () => api<Preview>("/broadcasts/preview", { method: "POST", body: target }),
     enabled: hasTarget && composing,
   });
@@ -281,6 +293,7 @@ export function BroadcastsPage() {
       if (agency) f.append("agency_id", agency);
       if (dept) f.append("department_id", dept);
       if (everyone) f.append("everyone", "true");
+      if (rlist) f.append("list_id", rlist);
       files.forEach((x) => f.append("files", x));
       return api<Broadcast>("/broadcasts", { method: "POST", form: f });
     },
@@ -330,7 +343,10 @@ export function BroadcastsPage() {
   const single = !!mobile || narrow;
   const showList = !single || !hasRight;
   const showRight = !single || hasRight;
-  const audience = everyone
+  const listName = rlists.data?.find((x) => String(x.id) === rlist)?.name;
+  const audience = rlist
+    ? `lista „${listName ?? ""}”`
+    : everyone
     ? "wszyscy aktywni"
     : [agencies.data?.find((x) => String(x.id) === agency)?.name, departments.data?.find((x) => String(x.id) === dept)?.name].filter(Boolean).join(", ");
   const canSend = hasTarget && !!preview.data?.total && !!subject.trim() && (kind === "document" ? files.length > 0 : !!body.trim() || files.length > 0);
@@ -353,13 +369,14 @@ export function BroadcastsPage() {
         {cStep === 1 ? (
           <>
             <Text size="sm" c="dimmed">Pracownik dostaje powiadomienie i e-mail w swoim języku, czyta komunikat w aplikacji i potwierdza przeczytanie.</Text>
-            {!hasTarget && <span className="ui-hint-warn">Wybierz agencję, wydział albo „Wszyscy”, żeby przejść dalej.</span>}
+            {!hasTarget && <span className="ui-hint-warn">Wybierz listę odbiorców, agencję, wydział albo „Wszyscy”, żeby przejść dalej.</span>}
             {hasTarget && preview.data?.total === 0 && <span className="ui-hint-warn">Brak aktywnych pracowników w tej grupie – wybierz inną.</span>}
+            <Select size="md" label="Lista odbiorców" placeholder="Bez listy – wybierz agencję lub wydział" clearable data={(rlists.data ?? []).map((x) => ({ value: String(x.id), label: `${x.name} · ${x.people.length + x.without_account} os.` }))} value={rlist} onChange={pickList} />
             <Group grow align="flex-start" gap={12}>
-              <Select size="md" label="Agencja" placeholder="Wszystkie" clearable data={opts(agencies.data)} value={agency} onChange={setAgency} />
-              <Select size="md" label="Wydział" placeholder="Wszystkie" clearable data={opts(departments.data)} value={dept} onChange={setDept} />
+              <Select size="md" label="Agencja" placeholder="Wszystkie" clearable data={opts(agencies.data)} value={agency} onChange={setAgency} disabled={!!rlist} />
+              <Select size="md" label="Wydział" placeholder="Wszystkie" clearable data={opts(departments.data)} value={dept} onChange={setDept} disabled={!!rlist} />
             </Group>
-            <Checkbox size="md" label="Wszyscy aktywni pracownicy" checked={everyone} onChange={(e) => setEveryone(e.currentTarget.checked)} />
+            <Checkbox size="md" label="Wszyscy aktywni pracownicy" checked={everyone} onChange={(e) => setEveryone(e.currentTarget.checked)} disabled={!!rlist} />
             {preview.data && (
               <div className="ui-summary">
                 Odbiorców: <b>{preview.data.total}</b>
@@ -621,15 +638,16 @@ export function BroadcastsPage() {
       <ScrollArea style={{ flex: 1 }} p="md">
         <Stack pb="md">
           <Text c="dimmed" size="sm">
-            Wiadomość do wszystkich aktywnych pracowników agencji lub wydziału. Pracownik dostaje powiadomienie i e-mail w swoim
+            Wiadomość do listy odbiorców albo do wszystkich aktywnych pracowników agencji lub wydziału. Pracownik dostaje powiadomienie i e-mail w swoim
             języku, czyta komunikat w aplikacji i potwierdza przeczytanie.
           </Text>
           {error && <Alert color="red">{error}</Alert>}
+          <Select label="Lista odbiorców" placeholder="Bez listy – wybierz agencję lub wydział" clearable data={(rlists.data ?? []).map((x) => ({ value: String(x.id), label: `${x.name} · ${x.people.length + x.without_account} os.` }))} value={rlist} onChange={pickList} />
           <Group grow align="flex-end">
-            <Select label="Agencja" clearable data={opts(agencies.data)} value={agency} onChange={setAgency} />
-            <Select label="Wydział" clearable data={opts(departments.data)} value={dept} onChange={setDept} />
+            <Select label="Agencja" clearable data={opts(agencies.data)} value={agency} onChange={setAgency} disabled={!!rlist} />
+            <Select label="Wydział" clearable data={opts(departments.data)} value={dept} onChange={setDept} disabled={!!rlist} />
           </Group>
-          <Checkbox label="Wszyscy aktywni pracownicy" checked={everyone} onChange={(e) => setEveryone(e.currentTarget.checked)} />
+          <Checkbox label="Wszyscy aktywni pracownicy" checked={everyone} onChange={(e) => setEveryone(e.currentTarget.checked)} disabled={!!rlist} />
           {preview.data && (
             <Text size="sm">
               Odbiorców: <b>{preview.data.total}</b> (z kontem w aplikacji: {preview.data.with_account}, z e-mailem: {preview.data.with_email}
@@ -660,7 +678,7 @@ export function BroadcastsPage() {
       <Group p="sm" justify="space-between" style={{ borderTop: "1px solid var(--apt-line)" }}>
         <Text size="xs" c="dimmed">
           {!hasTarget
-            ? "Wybierz agencję, wydział albo „Wszyscy”."
+            ? "Wybierz listę odbiorców, agencję, wydział albo „Wszyscy”."
             : preview.data && preview.data.total === 0
             ? "Brak aktywnych pracowników w tej grupie – wybierz inną."
             : !subject.trim()

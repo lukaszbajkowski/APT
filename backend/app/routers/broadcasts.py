@@ -57,6 +57,10 @@ class TargetIn(BaseModel):
     agency_id: int | None = None
     department_id: int | None = None
     everyone: bool = False
+    # lista odbiorców (kadry) – zamiast agencji / wydziału
+    list_id: int | None = None
+    # stanowisko – tylko podpowiedzi w „Do” wiadomości (np. „Grafton · Produkcja · Brygadzista”)
+    position_id: int | None = None
 
 
 class BroadcastIn(TargetIn):
@@ -65,8 +69,24 @@ class BroadcastIn(TargetIn):
     body: str = Field(min_length=1, max_length=2000)
 
 
-def _recipients(db, t: TargetIn) -> list[Employee]:
-    if not (t.agency_id or t.department_id or t.everyone):
+def _recipients(db, t: TargetIn, uid: int | None = None) -> list[Employee]:
+    if t.list_id:
+        if t.agency_id or t.department_id or t.everyone:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                detail="Wybierz listę odbiorców albo agencję / wydział – nie oba.",
+            )
+        from app.routers.recipient_lists import _employee_ids, _visible
+
+        lists = {x.id: x for x in _visible(db, uid or 0)}
+        if t.list_id not in lists:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nie znaleziono listy odbiorców.")
+        ids = _employee_ids(lists, t.list_id)
+        if not ids:
+            return []
+        q = select(Employee).where(Employee.id.in_(ids), Employee.status == EmployeeStatus.active)
+        return list(db.scalars(q).unique())
+    if not (t.agency_id or t.department_id or t.everyone or t.position_id):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, detail="Wybierz agencję lub wydział albo zaznacz „wszyscy”."
         )
@@ -75,6 +95,8 @@ def _recipients(db, t: TargetIn) -> list[Employee]:
         q = q.where(Employee.agency_id == t.agency_id)
     if t.department_id:
         q = q.where(Employee.department_id == t.department_id)
+    if t.position_id:
+        q = q.where(Employee.position_id == t.position_id)
     return list(db.scalars(q).unique())
 
 
@@ -90,6 +112,13 @@ def _accounts(db, employees: list[Employee]) -> dict[int, User]:
     }
 
 
+def _list_name(db, list_id: int | None) -> str | None:
+    from app.models import RecipientList
+
+    rl = db.get(RecipientList, list_id) if list_id else None
+    return rl.name if rl else None
+
+
 class PreviewOut(BaseModel):
     total: int
     with_account: int
@@ -99,7 +128,7 @@ class PreviewOut(BaseModel):
 
 @router.post("/preview", response_model=PreviewOut)
 def preview(body: TargetIn, ctx: StaffAuth, db: DbSession) -> PreviewOut:
-    emps = _recipients(db, body)
+    emps = _recipients(db, body, ctx.user.id)
     acc = _accounts(db, emps)
     mail = [e for e in emps if e.email_enc and e.email_verified_at is not None]
     reach = {e.id for e in emps if e.id in acc or (e.email_enc and e.email_verified_at is not None)}
@@ -139,7 +168,7 @@ def _state(db, b: Broadcast, now=None) -> tuple[bool, datetime]:
 def _out(db, b: Broadcast) -> BroadcastOut:
     from app.models import Agency, Department
 
-    parts = []
+    parts = [f"Lista: {b.list_name}"] if b.list_name else []
     if b.agency_id:
         a = db.get(Agency, b.agency_id)
         parts.append(a.name if a else "agencja")
@@ -235,11 +264,13 @@ async def create(
     agency_id: Annotated[int | None, Form()] = None,
     department_id: Annotated[int | None, Form()] = None,
     everyone: Annotated[bool, Form()] = False,
+    list_id: Annotated[int | None, Form()] = None,
     files: Annotated[list[UploadFile] | None, File()] = None,
 ) -> BroadcastOut:
     if len(body) > 2000:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Treść może mieć do 2000 znaków.")
-    emps = _recipients(db, TargetIn(agency_id=agency_id, department_id=department_id, everyone=everyone))
+    target = TargetIn(agency_id=agency_id, department_id=department_id, everyone=everyone, list_id=list_id)
+    emps = _recipients(db, target, ctx.user.id)
     if not emps:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="W tej grupie nie ma aktywnych pracowników.")
     uploads = [f for f in (files or []) if f.filename]
@@ -266,6 +297,7 @@ async def create(
         body=body.strip(),
         agency_id=agency_id,
         department_id=department_id,
+        list_name=_list_name(db, list_id),
         created_by_name=ctx.user.full_name,
         recipients=[BroadcastRecipient(employee_id=e.id) for e in emps],
     )
@@ -290,6 +322,7 @@ async def create(
             "recipients": len(emps),
             "agency_id": agency_id,
             "department_id": department_id,
+            "list_id": list_id,
             "files": len(blobs),
         },
     )

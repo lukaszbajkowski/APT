@@ -742,6 +742,8 @@ class Broadcast(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id"))
     department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
+    # wysłany do listy odbiorców – nazwa z chwili wysyłki (lista może się potem zmienić albo zniknąć)
+    list_name: Mapped[str | None] = mapped_column(String(120))
     created_by_name: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

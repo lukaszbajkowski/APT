@@ -856,16 +856,21 @@ class GroupPickOut(BaseModel):
 
 @staff_router.get("/group-pick", response_model=GroupPickOut)
 def group_pick(
-    ctx: StaffAuth, db: DbSession, agency_id: int | None = None, department_id: int | None = None
+    ctx: StaffAuth,
+    db: DbSession,
+    agency_id: int | None = None,
+    department_id: int | None = None,
+    position_id: int | None = None,
 ) -> GroupPickOut:
-    """Odbiorcy z filtra (jak w Komunikatach): aktywni pracownicy agencji / wydziału z kontem w aplikacji."""
-    from app.models import Agency, Department
+    """Odbiorcy z filtra: aktywni pracownicy agencji / wydziału / stanowiska (także razem) z kontem."""
+    from app.models import Agency, Department, Position
     from app.routers.broadcasts import TargetIn, _recipients
     from app.routers.passkeys import employee_account
 
-    if not (agency_id or department_id):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wybierz agencję lub wydział.")
-    emps = _recipients(db, TargetIn(agency_id=agency_id, department_id=department_id))
+    if not (agency_id or department_id or position_id):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wybierz agencję, wydział lub stanowisko.")
+    target = TargetIn(agency_id=agency_id, department_id=department_id, position_id=position_id)
+    emps = _recipients(db, target)
     people = [
         GroupPickPerson(employee_id=e.id, name=_ename(e), number=format_number(e.number))
         for e in sorted(emps, key=lambda e: (e.last_name, e.first_name))
@@ -876,6 +881,8 @@ def group_pick(
         parts.append(f"Agencja: {a.name}")
     if department_id and (d := db.get(Department, department_id)):
         parts.append(f"Wydział: {d.name}")
+    if position_id and (pz := db.get(Position, position_id)):
+        parts.append(f"Stanowisko: {pz.name}")
     return GroupPickOut(label=" · ".join(parts), people=people, without_account=len(emps) - len(people))
 
 

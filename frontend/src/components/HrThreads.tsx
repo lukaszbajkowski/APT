@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Box, Button, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Box, Button, Checkbox, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
@@ -1418,7 +1418,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     </span>
   );
   // listy (+ wydziały / agencje przy wyszukiwaniu) i osoby z polem zaznaczenia – wzór z „Zaznacz kilka osób” (Pracownicy)
-  const pickRows = (max: number) => {
+  const pickRows = (max: number, desktop = false) => {
     const lists = (recipientLists.data ?? []).filter((l) => match(l.name)).slice(0, sq ? 8 : 5);
     const groupRows = [...lists.map((l) => ({ value: `l:${l.id}`, label: l.name, sub: `Lista odbiorców · ${l.people.length} os.` })), ...dictAll.slice(0, 8).map((o) => ({ ...o, sub: "Wszyscy z kontem w aplikacji" }))];
     const list = (people.data ?? []).slice(0, max);
@@ -1429,6 +1429,30 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
         {t}
       </Text>
     );
+    if (desktop) {
+      // komputer: wiersze jak lista rozmów obok (.ui-inrow), pole zaznaczenia jak na liście Pracownicy, nagłówki grup
+      // jak w Checklistach – bez ramek w panelu (karta w karcie) i bez awatarów
+      const row = (key: string, on: boolean, toggle: () => void, name: string, sub: string) => (
+        <label key={key} className="ui-inrow" data-selected={on || undefined} onMouseDown={keepFocus} style={{ cursor: "pointer" }}>
+          <span className="ui-inrow-name">{name}</span>
+          <Checkbox checked={on} onChange={toggle} />
+          <span className="ui-inrow-sub">{sub}</span>
+        </label>
+      );
+      return (
+        <>
+          {groupRows.length > 0 && <div className="ui-cl-glabel">{sq ? "Listy i grupy" : "Listy"}</div>}
+          {groupRows.map((o) =>
+            row(o.value, groups.some((g) => g.key === o.value.replace(":", "")), () => { setSearch(""); toggleSuggestion(o.value); }, o.label, o.sub),
+          )}
+          {rows.length > 0 && <div className="ui-cl-glabel">Osoby</div>}
+          {rows.map((p) =>
+            row(String(p.employee_id), picks.some((x) => x.id === String(p.employee_id)), () => togglePick({ id: String(p.employee_id), name: p.name, number: p.number }), p.name, p.number ? `nr ${p.number}` : ""),
+          )}
+          {search.trim() && !rows.length && !groupRows.length && <div className="ui-nw-empty">{T("Brak pracownika z aktywnym kontem")}</div>}
+        </>
+      );
+    }
     return (
       <>
         {groupRows.length > 0 && head(sq ? "Listy i grupy" : "Listy")}
@@ -1691,13 +1715,13 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
                 filter={({ options }) => options}
               />
             )}
+            <span style={{ flexBasis: "100%" }}>{summary}</span>
           </div>
         )}
       </div>
-      {staff && (
+      {staff && picks.length > 1 && (
         <div className="ui-nw-save">
-          {summary}
-          {picks.length > 1 && <SaveAsList {...saveIds} />}
+          <SaveAsList {...saveIds} />
         </div>
       )}
       {many && <div className="ui-nw-field">
@@ -1719,8 +1743,8 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
       </div>
       {staff && !body.trim() && picks.length < 50 ? (
         <div className="ui-nw-pick">
-          {pickRows(8)}
-          {error && <Alert color="red" mt="sm">{error}</Alert>}
+          {pickRows(8, true)}
+          {error && <Alert color="red" m="sm">{error}</Alert>}
         </div>
       ) : (
       <div className="ui-nw-empty">

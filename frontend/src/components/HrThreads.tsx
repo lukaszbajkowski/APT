@@ -5,9 +5,10 @@ import { ActionIcon, Alert, Anchor, Box, Button, Group, Popover, ScrollArea, Seg
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconList, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
+import { IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
 
-import { EmptyState } from "./States";
+import { EmptyState, useChatOfflineBar, useOnline } from "./States";
+import { enqueue, isRetryable, newKey as newMessageKey, post as postQueued, remove as removeQueued, retry as retryQueued, useOutbox, type Queued } from "../lib/outbox";
 import { api, errorText, shortTime, type DictionaryItem, type Employee } from "../api";
 import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
@@ -169,6 +170,78 @@ export function ReadInfo({ t, m, staff }: { t: Thread; m: { created_at: string }
 }
 
 type Ghost = { text: string; label: string };
+
+/** Wiadomości z kolejki (bez sieci): przygaszony dymek z zegarem i „Czeka na sieć”, odrzucone – „Nie wysłano”. */
+function QueuedBubbles({ items, desktop }: { items: Queued[]; desktop?: boolean }) {
+  const T = useT();
+  return (
+    <>
+      {items.map((q) => {
+        const wait = q.state === "wait";
+        const text = q.text || (q.voice ? T("Wiadomość głosowa") : q.files.length === 1 && q.files[0].type.startsWith("image/") ? T("Zdjęcie") : `${T("Pliki")}: ${q.files.length}`);
+        const files = q.text && q.files.length ? ` · ${T("Pliki")}: ${q.files.length}` : "";
+        const state = wait ? <b className="ui-warn ui-q-state">{T("Czeka na sieć")}</b> : <b className="ui-q-fail ui-q-state">{T("Nie wysłano")}</b>;
+        const time = hm(new Date(q.at).toISOString());
+        const acts = (
+          <span className="ui-q-act">
+            {!wait && (
+              <button type="button" className="ui-chat-link" onClick={() => retryQueued(q.key)}>
+                {T("Spróbuj ponownie")}
+              </button>
+            )}
+            <button type="button" className="ui-chat-link" onClick={() => removeQueued(q.key)}>
+              {T("Usuń")}
+            </button>
+          </span>
+        );
+        return desktop ? (
+          <div key={q.key} className="ui-q" data-q={q.state}>
+            <div className="ui-bub" data-mine data-ghost aria-live="polite">
+              <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</div>
+              <div className="ui-bub-meta">
+                <span>{files}</span>
+                <span className="ui-bub-time">
+                  {time} <Receipt state="sending" />
+                </span>
+              </div>
+            </div>
+            <span className="ui-q-line">
+              {state}
+              {acts}
+            </span>
+            {!wait && q.error && <span className="ui-q-err">{q.error}</span>}
+          </div>
+        ) : (
+          <div key={q.key} className="ui-chat-msg" data-mine data-ghost data-q={q.state} aria-live="polite">
+            <div className="ui-chat-bubble">{text}</div>
+            <span className="ui-chat-meta">
+              {time}
+              {files}
+              <Receipt state="sending" />
+              {state}
+            </span>
+            {acts}
+            {!wait && q.error && <span className="ui-q-err">{q.error}</span>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Pasek nad rozmową bez sieci (zamiast ogólnego komunikatu u góry strony). */
+function OfflineBar() {
+  const T = useT();
+  const online = useOnline();
+  useChatOfflineBar();
+  if (online) return null;
+  return (
+    <div className="ui-q-net" role="status">
+      <IconWifiOff size={16} aria-hidden />
+      {T("Brak sieci – wiadomości wyślą się same, gdy wróci")}
+    </div>
+  );
+}
 
 type RcptState = "sending" | "sent" | "read";
 /** Stan wiadomości jak w komunikatorach: zegar – wysyłanie, ✓ – wysłano, ✓✓ – przeczytano. Znaczek „wskakuje” przy zmianie. */
@@ -608,11 +681,10 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   const pending = usePendingFiles();
   const [recUi, setRecUi] = useState<RecUi | null>(null);
   // treść znika z pola od razu i stoi w rozmowie jako przygaszony dymek z zegarem, aż serwer potwierdzi
+  const queued = useOutbox(base, id);
   const send = useMutation({
-    mutationFn: (v: { text: string; files: number }) =>
-      v.files
-        ? api<Thread>(`${base}/${id}/files`, { method: "POST", form: pending.form(v.text) })
-        : api<Thread>(`${base}/${id}/messages`, { method: "POST", body: { body: v.text } }),
+    mutationFn: (v: { text: string; files: File[]; key: string }) =>
+      postQueued(base, id, v.text, v.files.map((f) => ({ name: f.name, blob: f })), v.key) as Promise<Thread>,
     onMutate: () => setBody(""),
     onSuccess: (nt) => {
       pending.clear();
@@ -620,6 +692,14 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
       refresh(nt);
     },
     onError: (e, v) => {
+      // zerwane połączenie: wiadomość nie wraca do pola, tylko czeka w rozmowie i wyśle się sama (ten sam klucz –
+      // jeśli serwer jednak ją zapisał, drugi raz nie powstanie)
+      if (isRetryable(e)) {
+        enqueue({ base, thread: id, text: v.text, files: v.files, key: v.key });
+        pending.clear();
+        setError(null);
+        return;
+      }
       setBody(v.text);
       setError(errorText(e));
     },
@@ -640,23 +720,33 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   const canSend = !!body.trim() || pending.files.length > 0;
   // nagranie głosowe (przytrzymanie mikrofonu) – wysyłane od razu jako osobna wiadomość
   const voice = useMutation({
-    mutationFn: (f: File) => {
-      const fd = new FormData();
-      fd.append("body", "");
-      fd.append("files", f, f.name);
-      return api<Thread>(`${base}/${id}/files`, { method: "POST", form: fd });
-    },
+    mutationFn: (v: { f: File; key: string }) => postQueued(base, id, "", [{ name: v.f.name, blob: v.f }], v.key) as Promise<Thread>,
     onSuccess: (nt) => {
       setError(null);
       refresh(nt);
     },
-    // nieudane nagranie nie przepada – wraca jako załącznik do ponownego wysłania
-    onError: (e, f) => {
-      pending.add([f]);
+    // bez sieci nagranie czeka w rozmowie; odrzucone przez serwer – wraca jako załącznik do ponownego wysłania
+    onError: (e, v) => {
+      if (isRetryable(e)) return void enqueue({ base, thread: id, text: "", files: [v.f], voice: true, key: v.key });
+      pending.add([v.f]);
       setError(errorText(e));
     },
   });
-  const submit = () => canSend && !send.isPending && send.mutate({ text: body, files: pending.files.length });
+  // bez sieci (albo gdy coś już czeka w tej rozmowie – kolejność) wiadomość od razu idzie do kolejki
+  const mustQueue = () => !navigator.onLine || queued.some((q) => q.state === "wait");
+  const submit = () => {
+    if (!canSend || send.isPending) return;
+    const files = pending.files.map((p) => p.file);
+    if (mustQueue()) {
+      enqueue({ base, thread: id, text: body, files });
+      setBody("");
+      pending.clear();
+      setError(null);
+      return;
+    }
+    send.mutate({ text: body, files, key: newMessageKey() });
+  };
+  const sendVoice = (f: File) => (mustQueue() ? enqueue({ base, thread: id, text: "", files: [f], voice: true }) : voice.mutate({ f, key: newMessageKey() }));
   const ghost: Ghost | null = send.isPending && send.variables
     ? { text: send.variables.text, label: send.variables.files ? T("Wysyłanie plików…") : "" }
     : voice.isPending
@@ -666,6 +756,10 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   useEffect(() => {
     if (ghost) bottom.current?.scrollIntoView({ block: "end" });
   }, [!!ghost]); // eslint-disable-line react-hooks/exhaustive-deps
+  // nowa wiadomość w kolejce (bez sieci) – widać ją od razu, jak wysyłaną
+  useEffect(() => {
+    if (queued.length) bottom.current?.scrollIntoView({ block: "end" });
+  }, [queued.length]);
   if (mobile) {
     return (
       <MobileChat
@@ -677,10 +771,11 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         submit={submit}
         sending={send.isPending}
         ghost={ghost}
+        queued={queued}
         fresh={fresh}
         pending={pending}
         base={base}
-        onVoice={(f) => voice.mutate(f)}
+        onVoice={sendVoice}
         error={error}
         speechNote={speechNote}
         clearSpeechNote={() => setSpeechNote(null)}
@@ -784,6 +879,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
           {T("Miesięczny limit tłumaczeń wykorzystany – wróci od początku miesiąca.")}
         </Text>
       )}
+      <OfflineBar />
       <ScrollArea style={{ flex: 1 }} type="auto">
         <Stack gap={8} py="sm" px="lg">
           {items.map((it) => {
@@ -877,6 +973,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
               </div>
             </div>
           )}
+          <QueuedBubbles items={queued} desktop />
           <div ref={bottom} />
         </Stack>
       </ScrollArea>
@@ -896,7 +993,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         <span style={{ visibility: recUi ? "hidden" : undefined, display: "contents" }}>
           <AttachButton pending={pending} />
         </span>
-        <DictateButton lang={ownLang ?? "pl"} value={body} onChange={setBody} onVoice={(f) => voice.mutate(f)} onRecUi={setRecUi} />
+        <DictateButton lang={ownLang ?? "pl"} value={body} onChange={setBody} onVoice={sendVoice} onRecUi={setRecUi} />
         {recUi && <RecLine s={recUi} />}
         <Textarea
           style={{ flex: 1, display: recUi ? "none" : undefined }}
@@ -981,6 +1078,7 @@ function MobileChat(props: {
   submit: () => void;
   sending: boolean;
   ghost: Ghost | null;
+  queued: Queued[];
   fresh: (id: number) => boolean;
   pending: Pending;
   base: string;
@@ -1034,6 +1132,7 @@ function MobileChat(props: {
           <IconDots size={24} />
         </UnstyledButton>
       </header>
+      <OfflineBar />
       <div className="ui-chat-body">
         {msgs.map((m) => {
           const dl = dayLabel(m.created_at, T);
@@ -1114,6 +1213,7 @@ function MobileChat(props: {
             </span>
           </div>
         )}
+        <QueuedBubbles items={props.queued} />
         <div ref={props.bottomRef} />
       </div>
       {props.speechNote && (

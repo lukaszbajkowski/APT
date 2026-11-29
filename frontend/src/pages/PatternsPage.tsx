@@ -380,6 +380,7 @@ function MessagingPatterns() {
     ["Wczytywanie z wyprzedzeniem", "Gdy dymek z plikiem pojawi się na ekranie – zdjęcie i 1. strona. Przy „oszczędzaniu danych” dopiero przy dotknięciu (na komputerze – najechaniu)."],
     ["Strony ze znakiem wodnym", "Komunikaty: przeglądarka ich nie zapamiętuje, trzymamy je tylko w pamięci otwartej karty (najwyżej 40 stron)."],
     ["Zamykanie", "Przenikanie 0,15 s. Przy „ograniczonym ruchu” w systemie – bez animacji."],
+    ["Bez sieci", "Wiadomość zostaje w rozmowie jako przygaszony dymek z zegarem i „Czeka na sieć” (bursztyn), nad rozmową pasek „Brak sieci”. Wysyła się sama po kolei, także po zamknięciu aplikacji (kolejka na urządzeniu, lib/outbox.ts). Odrzucona przez serwer – „Nie wysłano” (czerwień) z „Spróbuj ponownie” i „Usuń”."],
   ];
   return (
     <Stack gap="sm">

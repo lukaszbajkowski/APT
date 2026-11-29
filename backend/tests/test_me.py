@@ -633,3 +633,28 @@ def test_group_pick(me, hr, emp):  # noqa: F811
     out = r.json()
     assert out["label"].startswith("Wydział:") and emp in [p["employee_id"] for p in out["people"]]
     assert me.get(f"/api/hr-messages/group-pick?department_id={dep}").status_code in (401, 403)
+
+
+def test_queued_message_not_duplicated(me, hr, emp):  # noqa: F811
+    """Kolejka bez sieci wysyła ponownie po zerwanym połączeniu: ten sam klucz = jedna wiadomość."""
+    tid = me.post("/api/me/messages", json={"subject": "Inne", "body": "Start"}).json()["id"]
+    for _ in range(2):
+        r = me.post(f"/api/me/messages/{tid}/messages", json={"body": "Z hali", "client_key": "k-abc123"})
+        assert r.status_code == 200, r.text
+    assert [m["body"] for m in r.json()["messages"] if m["kind"] == "message"].count("Z hali") == 1
+    for _ in range(2):
+        r = me.post(
+            f"/api/me/messages/{tid}/files",
+            data={"body": "", "client_key": "k-plik1"},
+            files=[("files", ("L4.png", _png(), "image/png"))],
+        )
+        assert r.status_code == 200, r.text
+    assert sum(1 for m in r.json()["messages"] if m["files"]) == 1
+    # kadry: to samo; ten sam klucz innej osoby nie blokuje (klucz liczy się dla autora)
+    for _ in range(2):
+        r = hr.post(f"/api/hr-messages/{tid}/messages", json={"body": "Odp", "client_key": "k-abc123"})
+        assert r.status_code == 200, r.text
+    assert [m["body"] for m in r.json()["messages"]].count("Odp") == 1
+    # klucz tylko z bezpiecznych znaków
+    bad = me.post(f"/api/me/messages/{tid}/messages", json={"body": "x", "client_key": "a b"})
+    assert bad.status_code == 422

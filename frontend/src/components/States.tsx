@@ -106,7 +106,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
-function useOnline(): boolean {
+export function useOnline(): boolean {
   const [on, setOn] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   useEffect(() => {
     const up = () => setOn(true);
@@ -122,9 +122,32 @@ function useOnline(): boolean {
 }
 
 /** Offline: zostają dane z ostatniej wizyty, informujemy co działa; wolne łącze: pasek postępu zamiast pustki. */
+// otwarta rozmowa ma własny pasek „Brak sieci” (wiadomości czekają w kolejce) – wtedy bez ogólnego komunikatu
+let chatBars = 0;
+const chatSubs = new Set<() => void>();
+const chatStore = {
+  subscribe: (f: () => void) => {
+    chatSubs.add(f);
+    return () => chatSubs.delete(f);
+  },
+  get: () => chatBars,
+};
+export function useChatOfflineBar() {
+  useEffect(() => {
+    chatBars++;
+    chatSubs.forEach((f) => f());
+    return () => {
+      chatBars--;
+      chatSubs.forEach((f) => f());
+    };
+  }, []);
+}
+
 export function NetworkBanner() {
   const online = useOnline();
   const slow = useSyncExternalStore(slowStore.subscribe, slowStore.get);
+  const chat = useSyncExternalStore(chatStore.subscribe, chatStore.get);
+  if (!online && chat > 0) return null;
   if (!online) {
     return (
       <Alert color="yellow" variant="light" icon={<IconWifiOff size={18} />} py={8} mb="xs" role="status" aria-live="polite">

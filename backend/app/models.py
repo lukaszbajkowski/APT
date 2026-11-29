@@ -947,6 +947,9 @@ class HrThreadMember(Base):
 
 class HrMessage(Base):
     __tablename__ = "hr_messages"
+    __table_args__ = (
+        Index("uq_hr_messages_thread_client_key", "thread_id", "author_id", "client_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     thread_id: Mapped[int] = mapped_column(
@@ -960,6 +963,8 @@ class HrMessage(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # klucz z urządzenia (kolejka bez sieci): ponowne wysłanie tej samej wiadomości nie tworzy duplikatu
+    client_key: Mapped[str | None] = mapped_column(String(40))
     author: Mapped["User | None"] = relationship(lazy="joined")
     thread: Mapped[HrThread] = relationship(back_populates="messages")
     files: Mapped[list["HrMessageFile"]] = relationship(

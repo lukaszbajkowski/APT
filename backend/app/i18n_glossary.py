@@ -145,6 +145,15 @@ _ROWS: dict[str, tuple[str, str, str]] = {
     "Zaznaczono": ("Вибрано", "Выбрано", "Selected"),
     "z": ("з", "из", "of"),
     # wiadomości, nagrania, podgląd (11.2026) – własne tłumaczenia; do sprawdzenia przez osobę znającą język
+    "Czeka na sieć": ("Очікує на мережу", "Ожидает сети", "Waiting for network"),
+    "Nie wysłano": ("Не надіслано", "Не отправлено", "Not sent"),
+    "Spróbuj ponownie": ("Спробувати ще раз", "Попробовать снова", "Try again"),
+    "Pliki": ("Файли", "Файлы", "Files"),
+    "Brak sieci – wiadomości wyślą się same, gdy wróci": (
+        "Немає мережі – повідомлення надішлються самі, коли вона з’явиться",
+        "Нет сети – сообщения отправятся сами, когда она появится",
+        "No network – messages will send automatically when it's back",
+    ),
     "Wysłano": ("Надіслано", "Отправлено", "Sent"),
     "Wysyłanie…": ("Надсилання…", "Отправка…", "Sending…"),
     "Przeczytano": ("Прочитано", "Прочитано", "Read"),

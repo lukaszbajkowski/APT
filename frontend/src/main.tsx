@@ -22,6 +22,7 @@ import { Notifications } from "@mantine/notifications";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { App } from "./App";
+import { setOnSent } from "./lib/outbox";
 import { AuthProvider } from "./auth";
 import { ConfirmProvider } from "./lib/confirm";
 import { I18nProvider } from "./lib/i18n";
@@ -63,6 +64,13 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+// wiadomość z kolejki (wysłana bez sieci) doszła: odśwież tę rozmowę, listę i liczniki
+setOnSent((base, thread, result) => {
+  queryClient.setQueryData(["thread", base, thread], result);
+  queryClient.invalidateQueries({ queryKey: ["threads", base] });
+  queryClient.invalidateQueries({ queryKey: ["hr-count"] });
 });
 
 /** Kolor paska przeglądarki (Safari, Chrome na Androidzie) = tło strony, także po ręcznej zmianie motywu. */

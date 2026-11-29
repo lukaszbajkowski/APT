@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, setAccountId, setCsrfToken, setUnauthorizedHandler, type Me, type Role } from "./api";
+import { api, ApiError, getAccountId, setAccountId, setCsrfToken, setUnauthorizedHandler, type Me, type Role } from "./api";
+import { clearAccount as clearOutbox, setReady as setOutboxReady } from "./lib/outbox";
 import { useIdleLogout } from "./idle";
 
 export interface Account {
@@ -33,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setMe = useCallback((value: Me | null) => {
     setCsrfToken(value?.csrf_token ?? null);
+    // kolejka wiadomości bez sieci wysyła dopiero z potwierdzoną sesją (token CSRF), inaczej serwer by odrzucił
+    setOutboxReady(!!value);
     if (value) setAccountId(value.user.id);
     meRef.current = value;
     setMeState(value);
@@ -106,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // ręczne wylogowanie: wiadomości czekające na sieć znikają z tego urządzenia (po bezczynności – zostają)
+    clearOutbox(getAccountId());
     try {
       await api("/auth/logout", { method: "POST" });
     } finally {

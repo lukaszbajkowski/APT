@@ -620,6 +620,13 @@ class NewThreadIn(BaseModel):
 
 class BodyIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
+    # z kolejki na urządzeniu – drugi raz ta sama wiadomość nie powstaje (patrz _already_sent)
+    client_key: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+def _already_sent(t: HrThread, key: str | None, author_id: int) -> bool:
+    """Ta osoba wysłała już wiadomość z tym kluczem (połączenie zerwane po zapisie, wysyłka ponowna)."""
+    return bool(key) and any(m.client_key == key and m.author_id == author_id for m in t.messages)
 
 
 def _uid_of(db: DbSession, eid: int) -> int:
@@ -752,27 +759,36 @@ async def my_reply_files(
     db: DbSession,
     body: Annotated[str, Form(max_length=2000)] = "",
     files: Annotated[list[UploadFile] | None, File()] = None,
+    client_key: Annotated[str | None, Form(max_length=40, pattern=r"^[A-Za-z0-9_-]+$")] = None,
 ) -> ThreadOut:
     prepared = await _read_uploads(files)
-    return _my_reply(thread_id, body, prepared, ctx, request, db)
+    return _my_reply(thread_id, body, prepared, ctx, request, db, client_key)
 
 
 @me_router.post("/{thread_id}/messages", response_model=ThreadOut)
 def my_reply(thread_id: int, body: BodyIn, ctx: Auth, request: Request, db: DbSession) -> ThreadOut:
-    return _my_reply(thread_id, body.body, [], ctx, request, db)
+    return _my_reply(thread_id, body.body, [], ctx, request, db, body.client_key)
 
 
 def _my_reply(
-    thread_id: int, raw: str, prepared: list, ctx: Auth, request: Request, db: DbSession
+    thread_id: int,
+    raw: str,
+    prepared: list,
+    ctx: Auth,
+    request: Request,
+    db: DbSession,
+    client_key: str | None = None,
 ) -> ThreadOut:
     eid = _employee_id(ctx)
     t = _own_thread(db, eid, thread_id)
+    if _already_sent(t, client_key, ctx.user.id):
+        return _out(t, False, ctx.user.id, eid)
     text = raw.strip()
     if not text and not prepared:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wpisz treść wiadomości.")
     _check_rate(db, eid)
     now = utcnow()
-    msg = HrMessage(from_staff=False, author_id=ctx.user.id, body=text, created_at=now)
+    msg = HrMessage(from_staff=False, author_id=ctx.user.id, body=text, created_at=now, client_key=client_key)
     t.messages.append(msg)
     db.flush()
     _attach(db, t, msg, prepared)
@@ -932,25 +948,34 @@ async def staff_reply_files(
     db: DbSession,
     body: Annotated[str, Form(max_length=2000)] = "",
     files: Annotated[list[UploadFile] | None, File()] = None,
+    client_key: Annotated[str | None, Form(max_length=40, pattern=r"^[A-Za-z0-9_-]+$")] = None,
 ) -> ThreadOut:
     prepared = await _read_uploads(files)
-    return _staff_reply(thread_id, body, prepared, ctx, request, db)
+    return _staff_reply(thread_id, body, prepared, ctx, request, db, client_key)
 
 
 @staff_router.post("/{thread_id}/messages", response_model=ThreadOut)
 def staff_reply(thread_id: int, body: BodyIn, ctx: StaffAuth, request: Request, db: DbSession) -> ThreadOut:
-    return _staff_reply(thread_id, body.body, [], ctx, request, db)
+    return _staff_reply(thread_id, body.body, [], ctx, request, db, body.client_key)
 
 
 def _staff_reply(
-    thread_id: int, raw: str, prepared: list, ctx: StaffAuth, request: Request, db: DbSession
+    thread_id: int,
+    raw: str,
+    prepared: list,
+    ctx: StaffAuth,
+    request: Request,
+    db: DbSession,
+    client_key: str | None = None,
 ) -> ThreadOut:
     t = _thread(db, thread_id)
+    if _already_sent(t, client_key, ctx.user.id):
+        return _out(t, True)
     text = raw.strip()
     if not text and not prepared:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Wpisz treść odpowiedzi.")
     now = utcnow()
-    msg = HrMessage(from_staff=True, author_id=ctx.user.id, body=text, created_at=now)
+    msg = HrMessage(from_staff=True, author_id=ctx.user.id, body=text, created_at=now, client_key=client_key)
     t.messages.append(msg)
     db.flush()
     _attach(db, t, msg, prepared)

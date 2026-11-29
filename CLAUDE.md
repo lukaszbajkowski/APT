@@ -11,7 +11,9 @@ Zasady Vercela są pisane pod interfejs angielski. W APT obowiązują wyjątki �
 - **Spójność ponad nowość**: najpierw gotowe bloki z `frontend/src/components/Mobile.tsx` i istniejące klasy `.ui-*`.
 - **Zawsze zaakceptowane elementy** (zasada właściciela): gdy w aplikacji jest już sprawdzony wzór tej samej rzeczy (wiersz
   listy, pole zaznaczenia, wybór, grupa, panel, arkusz, pasek zapisu…), użyj dokładnie jego – tych samych klas i znaczników
-  (np. wiersz zadania = `.ui-cl-row` / `.ui-cl-pick` / `.ui-cl-cb` / `.ui-cl-chip` z Checklist), bez własnych odmian
+  (np. wiersz zadania = `.ui-cl-row` / `.ui-cl-pick` / `.ui-cl-cb` / `.ui-cl-chip` z Checklist; lista do zaznaczania na
+  komputerze = wpis „Lista do zaznaczania” we Wzorniku – te same klasy, zaznaczony kwadrat `.ui-cl-cb[data-on]`, na telefonie
+  `.ui-check` z „Zaznacz kilka osób”; wzór dobieraj po rodzaju rzeczy, nie po tym, co stoi obok), bez własnych odmian
   i nowych klas wyglądu. Nowy element tylko wtedy, gdy wzoru nie ma – i wtedy najpierw makieta. Po zrobieniu zmierz
   i porównaj z wzorem (położenie, wysokość, odstępy).
 

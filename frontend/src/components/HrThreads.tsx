@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Box, Button, Checkbox, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Box, Button, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
@@ -1430,27 +1430,45 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
       </Text>
     );
     if (desktop) {
-      // komputer: wiersze jak lista rozmów obok (.ui-inrow), pole zaznaczenia jak na liście Pracownicy, nagłówki grup
-      // jak w Checklistach – bez ramek w panelu (karta w karcie) i bez awatarów
-      const row = (key: string, on: boolean, toggle: () => void, name: string, sub: string) => (
-        <label key={key} className="ui-inrow" data-selected={on || undefined} onMouseDown={keepFocus} style={{ cursor: "pointer" }}>
-          <span className="ui-inrow-name">{name}</span>
-          <Checkbox checked={on} onChange={toggle} />
-          <span className="ui-inrow-sub">{sub}</span>
-        </label>
-      );
+      // komputer: lista do zaznaczania z Wzornika – grupy i wiersze jak w Checklistach (.ui-cl-*), kwadrat z zaznaczeniem
+      const all: [string, { key: string; on: boolean; toggle: () => void; name: string; sub: string }[]][] = [
+        [
+          sq ? "Listy i grupy" : "Listy",
+          groupRows.map((o) => ({ key: o.value, on: groups.some((g) => g.key === o.value.replace(":", "")), toggle: () => { setSearch(""); toggleSuggestion(o.value); }, name: o.label, sub: o.sub })),
+        ],
+        [
+          "Osoby",
+          rows.map((p) => ({ key: String(p.employee_id), on: picks.some((x) => x.id === String(p.employee_id)), toggle: () => togglePick({ id: String(p.employee_id), name: p.name, number: p.number }), name: p.name, sub: p.number ? `nr ${p.number}` : "" })),
+        ],
+      ];
+      if (search.trim() && !rows.length && !groupRows.length) return <div className="ui-nw-empty">Brak pracownika z aktywnym kontem</div>;
       return (
-        <>
-          {groupRows.length > 0 && <div className="ui-cl-glabel">{sq ? "Listy i grupy" : "Listy"}</div>}
-          {groupRows.map((o) =>
-            row(o.value, groups.some((g) => g.key === o.value.replace(":", "")), () => { setSearch(""); toggleSuggestion(o.value); }, o.label, o.sub),
-          )}
-          {rows.length > 0 && <div className="ui-cl-glabel">Osoby</div>}
-          {rows.map((p) =>
-            row(String(p.employee_id), picks.some((x) => x.id === String(p.employee_id)), () => togglePick({ id: String(p.employee_id), name: p.name, number: p.number }), p.name, p.number ? `nr ${p.number}` : ""),
-          )}
-          {search.trim() && !rows.length && !groupRows.length && <div className="ui-nw-empty">{T("Brak pracownika z aktywnym kontem")}</div>}
-        </>
+        <div className="ui-cl-list" role="group" aria-label="Wybór odbiorców">
+          {all
+            .filter(([, items]) => items.length)
+            .flatMap(([label, items]) => {
+              const n = items.filter((x) => x.on).length;
+              return [
+                <div key={`g:${label}`} className="ui-cl-glabel">
+                  {label}
+                  <small>{n ? `Zaznaczone: ${n} z ${items.length}` : items.length}</small>
+                </div>,
+                ...items.map((x, i) => (
+                  <div key={x.key} className="ui-cl-row" data-glast={i === items.length - 1 || undefined}>
+                    <button type="button" className="ui-cl-pick" role="checkbox" aria-checked={x.on} onMouseDown={keepFocus} onClick={x.toggle}>
+                      <span className="ui-cl-cb" data-on={x.on || undefined} aria-hidden>
+                        {x.on && <IconCheck size={14} stroke={3} />}
+                      </span>
+                      <span className="ui-cl-text">
+                        <span className="ui-cl-name">{x.name}</span>
+                        {x.sub && <span className="ui-cl-meta">{x.sub}</span>}
+                      </span>
+                    </button>
+                  </div>
+                )),
+              ];
+            })}
+        </div>
       );
     }
     return (
@@ -1742,7 +1760,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
         )}
       </div>
       {staff && !body.trim() && picks.length < 50 ? (
-        <div className="ui-nw-pick">
+        <div className="ui-nw-pick ui-cl-paper">
           {pickRows(8, true)}
           {error && <Alert color="red" m="sm">{error}</Alert>}
         </div>

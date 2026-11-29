@@ -31,6 +31,7 @@ from app.routers import (
     permits,
     push,
     quality,
+    recipient_lists,
     reports,
     retention,
     service_notices,
@@ -121,6 +122,7 @@ app.include_router(data_link.staff_router)
 app.include_router(data_link.public_router)
 app.include_router(hr_messages.me_router)
 app.include_router(hr_messages.staff_router)
+app.include_router(recipient_lists.router)
 app.include_router(users.router)
 app.include_router(dictionaries.router)
 app.include_router(audit_log.router)

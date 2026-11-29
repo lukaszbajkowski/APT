@@ -894,6 +894,40 @@ class HrThread(Base):
     )
 
 
+class RecipientList(Base):
+    """Lista odbiorców wiadomości (kadry): stały zestaw osób i innych list – do szybkiego wybierania w „Do”.
+
+    Prywatna (widzi tylko autor) albo wspólna dla wszystkich z kadr. Listy mogą zawierać listy, bez zapętleń.
+    """
+
+    __tablename__ = "recipient_lists"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    items: Mapped[list["RecipientListItem"]] = relationship(
+        cascade="all, delete-orphan", foreign_keys="RecipientListItem.list_id", lazy="selectin"
+    )
+    owner: Mapped["User | None"] = relationship(lazy="joined")
+
+
+class RecipientListItem(Base):
+    """Pozycja listy: osoba albo inna lista (dokładnie jedno z dwóch)."""
+
+    __tablename__ = "recipient_list_items"
+    __table_args__ = (
+        CheckConstraint("(employee_id IS NULL) <> (child_list_id IS NULL)", name="ck_recipient_item_one"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    list_id: Mapped[int] = mapped_column(ForeignKey("recipient_lists.id", ondelete="CASCADE"), index=True)
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
+    child_list_id: Mapped[int | None] = mapped_column(ForeignKey("recipient_lists.id", ondelete="CASCADE"))
+
+
 class HrThreadMember(Base):
     """Uczestnik rozmowy grupowej: własne „przeczytane do” i archiwum."""
 

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Button, Drawer, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconChevronDown, IconChevronLeft, IconDownload, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
+import { IconChevronDown, IconChevronLeft, IconDownload, IconFileTypePdf, IconX, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
 
+import { ReadInfo, Receipt } from "../components/HrThreads";
 import { ActionSheet, CompactEmpty, DangerAction, DangerZone, InfoRow, ListRow, Section, SheetHandle, StatusBadge, PageTitle, SwipeRow, useSheetResize, type RowAction } from "../components/Mobile";
 
 /** Wzornik: wszystkie wspólne klocki w jednym miejscu – do sprawdzenia na telefonie (jasny i ciemny motyw). */
@@ -15,6 +16,8 @@ export function PatternsPage() {
       <Foundations />
 
       <RecentPatterns />
+
+      <MessagingPatterns />
 
       <SimpleGrid cols={2} spacing="sm">
         <Button size="md" leftSection={<IconPrinter size={18} />}>
@@ -346,6 +349,126 @@ function RecentPatterns() {
         </span>
         <Text size="sm">Wzór: Skaner kart.</Text>
       </Group>
+    </Stack>
+  );
+}
+
+/** Wiadomości i pliki (11.2026): stan wiadomości, „kto przeczytał” w grupie, odbiorcy i listy w „Do”,
+ *  otwieranie podglądu pliku i wczytywanie z wyprzedzeniem, wczytywanie ekranów. */
+function MessagingPatterns() {
+  const [st, setSt] = useState<"sending" | "sent" | "read">("sent");
+  const [pop, setPop] = useState(false);
+  const next = () => {
+    setSt((x) => (x === "sending" ? "sent" : x === "sent" ? "read" : "sending"));
+    setPop(true);
+  };
+  // przykładowa rozmowa grupowa: 1 z 3 osób przeczytała
+  const now = new Date();
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+  const thread = {
+    hr_seen_at: null,
+    members: [
+      { name: "Kovalenko Olena", seen_at: ago(2), me: false },
+      { name: "Nowak Piotr", seen_at: null, me: false },
+      { name: "Wiśniewski Jan", seen_at: ago(90), me: false },
+    ],
+  } as unknown as Parameters<typeof ReadInfo>[0]["t"];
+  const rules: [string, string][] = [
+    ["Zdjęcie", "Leci z miniatury na środek (0,3 s), pasek i tło przenikają. Okno od razu ma pełny rozmiar – nic się nie skaluje ani nie przewija."],
+    ["PDF, Word, prezentacja", "Samo przenikanie (0,2 s). Szkielet strony A4 tylko wtedy, gdy strona jeszcze się nie wczytała."],
+    ["Wczytywanie z wyprzedzeniem", "Gdy dymek z plikiem pojawi się na ekranie – zdjęcie i 1. strona. Przy „oszczędzaniu danych” dopiero przy dotknięciu (na komputerze – najechaniu)."],
+    ["Strony ze znakiem wodnym", "Komunikaty: przeglądarka ich nie zapamiętuje, trzymamy je tylko w pamięci otwartej karty (najwyżej 40 stron)."],
+    ["Zamykanie", "Przenikanie 0,15 s. Przy „ograniczonym ruchu” w systemie – bez animacji."],
+  ];
+  return (
+    <Stack gap="sm">
+      <Title order={3}>Stan wiadomości</Title>
+      <Text size="sm" c="dimmed">
+        Jak w komunikatorach: zegar – wysyłanie, ✓ – wysłano, ✓✓ – przeczytano (w grupie dopiero, gdy przeczytają wszyscy).
+        Znaczek „wskakuje” przy zmianie. Opis w podpowiedzi i dla czytnika ekranu. Wzór: Wiadomości.
+      </Text>
+      <Group gap="md" align="center">
+        <div className="ui-chat-msg" data-mine>
+          <div className="ui-chat-bubble">Grafik na grudzień jest w załączniku.</div>
+          <span className="ui-chat-meta">
+            12:04 <Receipt key={st} state={st} pop={pop} group />
+          </span>
+        </div>
+        <Button size="xs" variant="default" onClick={next}>
+          Następny stan
+        </Button>
+      </Group>
+
+      <Title order={3}>Kto przeczytał (rozmowa grupowa)</Title>
+      <Text size="sm" c="dimmed">
+        Pod każdą moją wiadomością w grupie „Przeczytało X z Y”. Kliknięcie: komputer – okienko przy liczniku, telefon –
+        arkusz od dołu; najpierw „Przeczytali” z godziną ostatniego otwarcia rozmowy, potem „Jeszcze nie”.
+      </Text>
+      <div className="ui-chat-msg" data-mine>
+        <div className="ui-chat-bubble">Proszę o potwierdzenie godzin.</div>
+        <span className="ui-chat-meta">
+          12:04 <Receipt state="sent" group />
+        </span>
+        <ReadInfo t={thread} m={{ created_at: ago(30) }} staff />
+      </div>
+
+      <Title order={3}>Odbiorcy w „Do”</Title>
+      <Text size="sm" c="dimmed">
+        Osoba – kafelek z nazwiskiem i numerem; lista, wydział, agencja – jeden kafelek „nazwa · N os.” (najechanie lub
+        dotknięcie pokazuje, kto jest w środku). „×” usuwa, pole obok dopisuje kolejnych. Lista może zawierać inne listy,
+        ale nigdy siebie (także pośrednio); wspólna lista – tylko listy wspólne. Bez fokusu na „Do” przy otwarciu.
+      </Text>
+      <div className="ui-nw-to">
+        <span className="ui-nw-chip" tabIndex={0}>
+          Magazyn – zmiana A · 12 os.
+          <UnstyledButton className="ui-nw-chipx" aria-label="Usuń grupę – Magazyn – zmiana A">
+            <IconX size={14} />
+          </UnstyledButton>
+        </span>
+        <span className="ui-nw-chip">
+          Kovalenko Olena
+          <span className="ui-mono ui-nw-no">000001</span>
+          <UnstyledButton className="ui-nw-chipx" aria-label="Usuń odbiorcę – Kovalenko Olena">
+            <IconX size={14} />
+          </UnstyledButton>
+        </span>
+      </div>
+
+      <Title order={3}>Plik w wiadomości i jego podgląd</Title>
+      <Text size="sm" c="dimmed">
+        Zdjęcie – jako obraz w dymku; inne pliki – kafelek z ikoną typu, nazwą, rodzajem i rozmiarem. Dotknięcie otwiera
+        podgląd na pełnym ekranie (bez przewijania okna).
+      </Text>
+      <div className="ui-chat-msg" data-mine>
+        <div className="ui-mf">
+          <UnstyledButton className="ui-mf-file" aria-label="Przykład: grafik-grudzien.pdf">
+            <span className="ui-mf-ic" data-tone="red" aria-hidden>
+              <IconFileTypePdf size={20} />
+            </span>
+            <span className="ui-mf-txt">
+              <span className="ui-mf-name">grafik-grudzien.pdf</span>
+              <span className="ui-mf-size">PDF · 59 KB</span>
+            </span>
+          </UnstyledButton>
+        </div>
+      </div>
+      <Stack gap="sm">
+        {rules.map(([k, v]) => (
+          <div key={k}>
+            <Text fw={600}>{k}</Text>
+            <Text size="sm" c="dimmed">
+              {v}
+            </Text>
+          </div>
+        ))}
+      </Stack>
+
+      <Title order={3}>Wczytywanie ekranu</Title>
+      <Text size="sm" c="dimmed">
+        Ekrany pobierają się przy pierwszym wejściu: menu zostaje, w miejscu treści szkielet. Ekran z adresu pobiera się
+        równolegle ze sprawdzeniem logowania, pozostałe – w tle 3 s po wczytaniu strony (nie przy oszczędzaniu danych i 2G).
+        Po wdrożeniu nowej wersji brak starego pliku ekranu = jedno przeładowanie, bez komunikatu o błędzie.
+      </Text>
     </Stack>
   );
 }

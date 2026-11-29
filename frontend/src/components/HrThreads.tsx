@@ -100,7 +100,7 @@ const MAX_REC_S = 300;
  * kliknięcie – lista: kto przeczytał (i kiedy ostatnio otworzył rozmowę), kto jeszcze nie.
  * Komputer – okienko przy liczniku, telefon – arkusz od dołu.
  */
-function ReadInfo({ t, m, staff }: { t: Thread; m: { created_at: string }; staff: boolean }) {
+export function ReadInfo({ t, m, staff }: { t: Thread; m: { created_at: string }; staff: boolean }) {
   const T = useT();
   const phone = useIsPhone();
   const [open, setOpen] = useState(false);
@@ -171,7 +171,7 @@ type Ghost = { text: string; label: string };
 
 type RcptState = "sending" | "sent" | "read";
 /** Stan wiadomości jak w komunikatorach: zegar – wysyłanie, ✓ – wysłano, ✓✓ – przeczytano. Znaczek „wskakuje” przy zmianie. */
-function Receipt({ state, pop, seenAt, group }: { state: RcptState; pop?: boolean; seenAt?: string | null; group?: boolean }) {
+export function Receipt({ state, pop, seenAt, group }: { state: RcptState; pop?: boolean; seenAt?: string | null; group?: boolean }) {
   const T = useT();
   const first = useRef(state);
   const label = state === "sending" ? T("Wysyłanie…") : state === "sent" ? (group ? T("Wysłano – nie wszyscy jeszcze przeczytali") : T("Wysłano")) : group ? T("Przeczytali wszyscy") : seenAt ? `${T("Przeczytano")} · ${T("rozmowa otwarta")} ${hm(seenAt)}` : T("Przeczytano");

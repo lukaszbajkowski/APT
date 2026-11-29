@@ -25,6 +25,7 @@ import { useSearchParams } from "react-router-dom";
 import { ActionSheet, CompactEmpty, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
 import { IconCheck, IconChecks, IconClock, IconChevronRight, IconDots, IconChevronLeft, IconArrowRight, IconCircleCheck, IconProgress, IconInbox, IconUser } from "@tabler/icons-react";
 import { useIsPhone } from "../lib/device";
+import { plural } from "../lib/plural";
 import { MicHelp, type MicHelpState } from "./MicHelp";
 
 export interface ThreadRow {
@@ -1271,7 +1272,7 @@ function MobileChat(props: {
 type Preset = { id: string; name: string };
 
 type Pick = { id: string; name: string; number?: string };
-type PickGroup = { key: string; label: string; ids: string[] };
+type PickGroup = { key: string; label: string; ids: string[]; noacc?: number };
 
 /** Rozwinięcie wydziału / agencji (jak w Komunikatach): aktywne osoby z kontem w aplikacji. */
 type GroupPick = { label: string; people: { employee_id: number; name: string; number: string }[]; without_account: number };
@@ -1330,8 +1331,14 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     const fresh = g.people.filter((p) => !picks.some((x) => x.id === String(p.employee_id)));
     if (!g.people.length) return notifications.show({ color: "orange", message: `${g.label}: nikt nie ma konta w aplikacji.` });
     if (fresh.length > room) return notifications.show({ color: "orange", message: `Najwyżej 50 odbiorców naraz – „${g.label}” ma ${g.people.length} os.` });
-    addGroup({ key, label: g.label, ids: g.people.map((p) => String(p.employee_id)) }, g.people.map((p) => ({ id: String(p.employee_id), name: p.name, number: p.number })));
-    if (g.without_account) notifications.show({ color: "orange", message: `${g.label}: ${g.without_account} bez konta – nie dostaną wiadomości.` });
+    // „bez konta” widać w podsumowaniu pod „Do” (kto nie dostanie)
+    addGroup({ key, label: g.label, ids: g.people.map((p) => String(p.employee_id)), noacc: g.without_account }, g.people.map((p) => ({ id: String(p.employee_id), name: p.name, number: p.number })));
+  };
+  // lista / wydział / agencja jako pole zaznaczenia: drugie kliknięcie usuwa
+  const toggleSuggestion = (v: string) => {
+    const g = groups.find((x) => x.key === v.replace(":", ""));
+    if (g) dropGroup(g);
+    else void addSuggestion(v);
   };
   const sq = search.trim().toLowerCase();
   const match = (name: string) => !sq || name.toLowerCase().includes(sq);
@@ -1358,11 +1365,8 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     };
     pick(0, []);
   }
-  const dictSuggestions = sq
-    ? [...combos.slice(0, 6), ...dicts.flatMap((d) => d.items.filter((i) => match(i.name)).map((i) => ({ value: `${d.k}:${i.id}`, label: `${d.label}: ${i.name}` })))].filter(
-        (o) => !groups.some((g) => g.key === o.value.replace(":", "")),
-      )
-    : [];
+  const dictAll = sq ? [...combos.slice(0, 6), ...dicts.flatMap((d) => d.items.filter((i) => match(i.name)).map((i) => ({ value: `${d.k}:${i.id}`, label: `${d.label}: ${i.name}` })))] : [];
+  const dictSuggestions = dictAll.filter((o) => !groups.some((g) => g.key === o.value.replace(":", "")));
   // „Zapisz jako listę”: dodane listy zostają listami, reszta (osoby, wydziały) – osobami
   const listGroups = groups.filter((g) => g.key.startsWith("l"));
   const saveIds = {
@@ -1389,6 +1393,84 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
       </span>
       </Tooltip>
     ));
+  // komu dojdzie: osoby bez powtórzeń (picks) i ilu z wybranych list / grup nie ma konta
+  // shortcut: „bez konta” sumowane po grupach (serwer podaje liczbę, nie osoby) – przy nakładających się grupach
+  // może być zawyżone; gdyby przeszkadzało, group-pick i listy muszą zwracać numery osób bez konta
+  const noacc = groups.filter((g) => g.ids.some((id) => picks.some((x) => x.id === id))).reduce((n, g) => n + (g.noacc ?? 0), 0);
+  const summary = (
+    <span className="ui-form-hint" aria-live="polite">
+      {picks.length ? (
+        <>
+          Dostanie: <b>{picks.length} {plural(picks.length, "osoba", "osoby", "osób")}</b>
+          {noacc > 0 && <span className="ui-warn"> · {noacc} bez konta – nie dostaną</span>}
+        </>
+      ) : (
+        "Dostaną tylko osoby z kontem w aplikacji."
+      )}
+    </span>
+  );
+  // komputer: kliknięcie wiersza nie zabiera fokusu polu „Do” – inaczej Mantine czyści wpisane szukanie i lista
+  // przebudowuje się pod kursorem, zanim kliknięcie dojdzie
+  const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+  const check = (on: boolean) => (
+    <span className="ui-check" data-on={on || undefined} aria-hidden>
+      {on && <IconCheck size={16} stroke={3} aria-hidden />}
+    </span>
+  );
+  // listy (+ wydziały / agencje przy wyszukiwaniu) i osoby z polem zaznaczenia – wzór z „Zaznacz kilka osób” (Pracownicy)
+  const pickRows = (max: number) => {
+    const lists = (recipientLists.data ?? []).filter((l) => match(l.name)).slice(0, sq ? 8 : 5);
+    const groupRows = [...lists.map((l) => ({ value: `l:${l.id}`, label: l.name, sub: `Lista odbiorców · ${l.people.length} os.` })), ...dictAll.slice(0, 8).map((o) => ({ ...o, sub: "Wszyscy z kontem w aplikacji" }))];
+    const list = (people.data ?? []).slice(0, max);
+    const extra = picks.filter((x) => !inGroup(x.id) && !list.some((p) => String(p.employee_id) === x.id)).map((x) => ({ employee_id: Number(x.id), number: x.number ?? "", name: x.name }));
+    const rows = [...extra, ...list];
+    const head = (t: string) => (
+      <Text size="xs" fw={600} c="dimmed" mt="sm" mb={4}>
+        {t}
+      </Text>
+    );
+    return (
+      <>
+        {groupRows.length > 0 && head(sq ? "Listy i grupy" : "Listy")}
+        {groupRows.length > 0 && (
+          <div className="ui-group">
+            {groupRows.map((o) => {
+              const on = groups.some((g) => g.key === o.value.replace(":", ""));
+              return (
+                <UnstyledButton key={o.value} className="ui-pick-row" data-on={on || undefined} role="checkbox" aria-checked={on} onMouseDown={keepFocus} onClick={() => { setSearch(""); toggleSuggestion(o.value); }}>
+                  {check(on)}
+                  <span className="ui-thread-avatar" aria-hidden>{o.value.startsWith("l") ? <IconList size={20} /> : <IconUsers size={20} />}</span>
+                  <span className="ui-row-text">
+                    <span className="ui-thread-name">{o.label}</span>
+                    <span className="ui-thread-snip">{o.sub}</span>
+                  </span>
+                </UnstyledButton>
+              );
+            })}
+          </div>
+        )}
+        {rows.length > 0 && head("Osoby")}
+        {rows.length > 0 && (
+          <div className="ui-group">
+            {rows.map((p) => {
+              const on = picks.some((x) => x.id === String(p.employee_id));
+              return (
+                <UnstyledButton key={p.employee_id} className="ui-pick-row" data-on={on || undefined} role="checkbox" aria-checked={on} onMouseDown={keepFocus} onClick={() => togglePick({ id: String(p.employee_id), name: p.name, number: p.number })}>
+                  {check(on)}
+                  <span className="ui-thread-avatar" aria-hidden>{initials(p.name)}</span>
+                  <span className="ui-row-text">
+                    <span className="ui-thread-name">{p.name}</span>
+                    {p.number && <span className="ui-thread-snip">nr {p.number}</span>}
+                  </span>
+                </UnstyledButton>
+              );
+            })}
+          </div>
+        )}
+        {search.trim() && !rows.length && !groupRows.length && <span className="ui-form-hint">Brak pracownika z aktywnym kontem</span>}
+      </>
+    );
+  };
   const employee = picks[0]?.id ?? null;
   const togglePick = (p: { id: string; name: string; number?: string }) =>
     setPicks((xs) => (xs.some((x) => x.id === p.id) ? xs.filter((x) => x.id !== p.id) : xs.length >= 50 ? xs : [...xs, p]));
@@ -1466,46 +1548,10 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
             <div className="ui-form-field">
               <span className="ui-form-label">Do kogo</span>
               <TextInput size="md" placeholder="Osoba, lista, wydział lub agencja" leftSection={<IconSearch size={18} aria-hidden />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} aria-label="Szukaj pracownika" />
-              <span className="ui-form-hint">Tylko osoby z aktywnym kontem w aplikacji – inne nie przeczytałyby wiadomości. Możesz wybrać kilka osób, listę odbiorców, wydział lub agencję.</span>
+              {summary}
               {groupChips.length > 0 && <div className="ui-nw-to">{groupChips}</div>}
               {picks.length > 1 && <SaveAsList {...saveIds} />}
-              {(listSuggestions.length > 0 || dictSuggestions.length > 0) && picks.length < 50 && (
-                <div className="ui-group">
-                  {[...listSuggestions.slice(0, sq ? 8 : 5).map((l) => ({ value: `l:${l.id}`, label: l.name, sub: `Lista odbiorców · ${l.people.length} os.` })), ...dictSuggestions.slice(0, 8).map((o) => ({ ...o, sub: "Wszyscy z kontem w aplikacji" }))].map((o) => (
-                    <UnstyledButton key={o.value} className="ui-pick-row" onClick={() => { setSearch(""); void addSuggestion(o.value); }}>
-                      <span className="ui-thread-avatar" aria-hidden>{o.value.startsWith("l") ? <IconList size={20} /> : <IconUsers size={20} />}</span>
-                      <span className="ui-row-text">
-                        <span className="ui-thread-name">{o.label}</span>
-                        <span className="ui-thread-snip">{o.sub}</span>
-                      </span>
-                    </UnstyledButton>
-                  ))}
-                </div>
-              )}
-              {(() => {
-                const list = (people.data ?? []).slice(0, 8);
-                const extra = picks.filter((x) => !list.some((p) => String(p.employee_id) === x.id)).map((x) => ({ employee_id: Number(x.id), number: x.number ?? "", name: x.name }));
-                const rows = [...extra, ...list];
-                return rows.length > 0 ? (
-                  <div className="ui-group">
-                    {rows.map((p) => {
-                      const on = picks.some((x) => x.id === String(p.employee_id));
-                      return (
-                        <UnstyledButton key={p.employee_id} className="ui-pick-row" data-on={on || undefined} aria-pressed={on} onClick={() => togglePick({ id: String(p.employee_id), name: p.name, number: p.number })}>
-                          <span className="ui-thread-avatar" aria-hidden>{initials(p.name)}</span>
-                          <span className="ui-row-text">
-                            <span className="ui-thread-name">{p.name}</span>
-                            {p.number && <span className="ui-thread-snip">nr {p.number}</span>}
-                          </span>
-                          {on && <span className="ui-pick-check"><IconCheck size={20} stroke={2.4} aria-hidden /></span>}
-                        </UnstyledButton>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  search.trim() && !listSuggestions.length && !dictSuggestions.length && <span className="ui-form-hint">Brak pracownika z aktywnym kontem</span>
-                );
-              })()}
+              {picks.length < 50 && pickRows(8)}
             </div>
           ) : (
             <>
@@ -1648,9 +1694,10 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
           </div>
         )}
       </div>
-      {staff && picks.length > 1 && (
+      {staff && (
         <div className="ui-nw-save">
-          <SaveAsList {...saveIds} />
+          {summary}
+          {picks.length > 1 && <SaveAsList {...saveIds} />}
         </div>
       )}
       {many && <div className="ui-nw-field">
@@ -1670,6 +1717,12 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
           <Select style={{ flex: 1 }} aria-label={T("Temat")} placeholder={T("Wybierz")} data={(subjects.data ?? []).map((x) => ({ value: x, label: T(x) }))} value={subject} onChange={setSubject} />
         )}
       </div>
+      {staff && !body.trim() && picks.length < 50 ? (
+        <div className="ui-nw-pick">
+          {pickRows(8)}
+          {error && <Alert color="red" mt="sm">{error}</Alert>}
+        </div>
+      ) : (
       <div className="ui-nw-empty">
         <Text size="sm" c="dimmed">
           {T("Napisz pierwszą wiadomość – pojawi się tu jak w rozmowie.")}
@@ -1683,6 +1736,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
         </Text>
         {error && <Alert color="red">{error}</Alert>}
       </div>
+      )}
       <div style={{ borderTop: "1px solid var(--apt-line)" }}>
       <PendingFiles pending={pending} busy={create.isPending} />
       <Group px={20} py={12} align="flex-end" wrap="nowrap" gap={12}>
@@ -1700,7 +1754,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
           aria-label={T("Treść")}
           placeholder={T("Twoja wiadomość")}
           autosize
-          minRows={1}
+          minRows={3}
           maxRows={6}
           maxLength={2000}
           value={body}

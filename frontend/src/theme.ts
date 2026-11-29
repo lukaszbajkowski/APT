@@ -69,9 +69,10 @@ export const theme = createTheme({
   },
   components: {
     // okna dialogowe na środku ekranu – w zasięgu kciuka na telefonie
-    Modal: Modal.extend({ defaultProps: { centered: true } }),
+    // przycisk „✕” w oknach i szufladach – z nazwą dla czytnika ekranu (Mantine jej nie daje)
+    Modal: Modal.extend({ defaultProps: { centered: true, closeButtonProps: { "aria-label": "Zamknij" } } }),
     // szuflady i arkusze od dołu: krzywa arkuszy iOS – szybki start, długie, miękkie dojście; zamykanie krótsze
-    Drawer: Drawer.extend({ defaultProps: { transitionProps: { duration: 420, exitDuration: 260, timingFunction: "cubic-bezier(.32,.72,0,1)" } } }),
+    Drawer: Drawer.extend({ defaultProps: { closeButtonProps: { "aria-label": "Zamknij" }, transitionProps: { duration: 420, exitDuration: 260, timingFunction: "cubic-bezier(.32,.72,0,1)" } } }),
     // warstwy rozwijane (menu „⋯”, listy wyboru, kalendarz) z cieniem – wychodzą na pierwszy plan
     Menu: Menu.extend({ defaultProps: { shadow: "md" } }),
     Popover: Popover.extend({ defaultProps: { shadow: "md" } }),

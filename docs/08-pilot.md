@@ -43,6 +43,8 @@ wydziale, przez 3 tygodnie. Pilot ma odpowiedzieć na trzy pytania:
       użytkownik przy »Nowy dokument«”).
 - [ ] Szablony, które pracownik ma podpisać w aplikacji, mają w Wordzie znaczniki `{{ podpis_pracownika }}`
       i `{{ data_podpisu_pracownika }}` – bez nich zostaje tylko skan podpisanego papieru (szablon demo ich nie ma).
+- [ ] Checklisty: przy zadaniach „dokument X” ustawione „Odhacz automatycznie, gdy: Dokument: X” (albo „Podpisany przez
+      pracownika: X”), potem „Zastosuj do trwających checklist” – inaczej trzeba je odhaczać ręcznie.
 - [ ] Wymagane szkolenia stanowisk i dokumenty pobytowe uzupełnione dla osób w pilocie.
 
 **Konta**

@@ -177,6 +177,7 @@ function DeleteDocument({ doc, employee, opened, onClose }: { doc: GeneratedDoc;
     mutationFn: () => api(`/documents/${doc.id}/delete`, { method: "POST", body: { reason: reason.trim() } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["documents", employee.id] });
+      qc.invalidateQueries({ queryKey: ["employee-checklists"] }); // „odhacza się samo: dokument …”
       qc.invalidateQueries({ queryKey: ["employee-history", String(employee.id)] });
       qc.invalidateQueries({ queryKey: ["documents-trash", employee.id] });
       notifications.show({ color: "green", message: "Dokument przeniesiony do kosza." });
@@ -258,6 +259,7 @@ function TrashList({ employee }: { employee: Employee }) {
     mutationFn: (id: string) => api(`/documents/${id}/restore`, { method: "POST" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["documents", employee.id] });
+      qc.invalidateQueries({ queryKey: ["employee-checklists"] }); // „odhacza się samo: dokument …”
       qc.invalidateQueries({ queryKey: ["documents-trash", employee.id] });
       notifications.show({ color: "green", message: "Dokument przywrócony." });
     },
@@ -411,6 +413,7 @@ export function DocumentsCard({ employee }: { employee: Employee }) {
       }),
     onSuccess: (doc) => {
       qc.invalidateQueries({ queryKey: ["documents", employee.id] });
+      qc.invalidateQueries({ queryKey: ["employee-checklists"] }); // „odhacza się samo: dokument …”
       qc.invalidateQueries({ queryKey: ["employee-history", String(employee.id)] });
       if (askPesel && pesel.trim()) qc.invalidateQueries({ queryKey: ["employee", String(employee.id)] });
       setDone(doc);

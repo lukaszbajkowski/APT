@@ -348,6 +348,7 @@ export function SignaturesModal({ doc, employee, opened, onClose }: { doc: Gener
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["signatures", doc.id] });
     qc.invalidateQueries({ queryKey: ["documents", employee.id] });
+    qc.invalidateQueries({ queryKey: ["employee-checklists"] }); // „podpisany przez pracownika: …” (skan)
   };
   const ask = useConfirm();
   const cancel = useMutation({

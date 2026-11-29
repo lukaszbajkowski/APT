@@ -19,7 +19,7 @@ import {
 import { AttachmentViewer, type AttachmentMode } from "./AttachmentViewer";
 
 import { withAcct } from "../api";
-import { useT } from "../lib/i18n";
+import { translateText, useT } from "../lib/i18n";
 
 /** Plik w wiadomości (z serwera). */
 export interface MsgFile {
@@ -243,9 +243,10 @@ export function usePendingFiles() {
     for (const f of Array.from(list)) {
       const ext = (f.name.split(".").pop() || "").toLowerCase();
       const ok = f.type === "application/pdf" || f.type.startsWith("image/") || /^(pdf|jpe?g|png|webp|heic|heif)$/.test(ext) || OFFICE.includes(ext) || AUDIO.includes(ext) || f.type.startsWith("audio/");
-      if (!ok) err = `Pliku „${f.name}” nie da się wysłać. Dozwolone są zdjęcia, PDF, Word, Excel, PowerPoint, OpenDocument, TXT, CSV i nagrania głosowe.`;
-      else if (f.size > MAX_MB * 1024 * 1024) err = `Plik „${f.name}” jest za duży (max ${MAX_MB} MB).`;
-      else if (next.length >= MAX_FILES) err = `Najwyżej ${MAX_FILES} plików w wiadomości.`;
+      // komunikaty w języku pracownika (nazwa pliku i liczby jako zmienne – nie trafiają do tłumacza)
+      if (!ok) err = translateText("Pliku „{name}” nie da się wysłać. Dozwolone są zdjęcia, PDF, Word, Excel, PowerPoint, OpenDocument, TXT, CSV i nagrania głosowe.", { name: f.name });
+      else if (f.size > MAX_MB * 1024 * 1024) err = translateText("Plik „{name}” jest za duży (max {mb} MB).", { name: f.name, mb: MAX_MB });
+      else if (next.length >= MAX_FILES) err = translateText("Najwyżej {n} plików w wiadomości.", { n: MAX_FILES });
       else next.push({ file: f, url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null });
     }
     setError(err);

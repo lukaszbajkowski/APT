@@ -9,35 +9,35 @@ import { SheetHandle } from "./Mobile";
 
 export type MicHelpState = "ask" | "blocked" | null;
 
-/** Przeglądarka, z której ktoś korzysta: nazwa, ikona przy adresie (rysunek „gdzie stuknąć”) i kroki. */
-function browser(): { name: string; pin: ReactNode; steps: ReactNode[] } {
+/** Przeglądarka, z której ktoś korzysta: nazwa, ikona przy adresie (rysunek „gdzie stuknąć”) i kroki (w języku pracownika). */
+function browser(T: (s: string) => string): { name: string; pin: ReactNode; steps: ReactNode[] } {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios)
     return {
       name: "Safari",
       pin: <b style={{ fontSize: 11 }}>aA</b>,
-      steps: [<>Stuknij <b>aA</b> obok adresu</>, <>„Ustawienia witryny”</>, <>Mikrofon → <b>Zezwalaj</b></>],
+      steps: [T("Stuknij „aA” obok adresu"), T("Wybierz „Ustawienia witryny”"), T("Mikrofon → „Zezwalaj”")],
     };
   if (/Firefox\//.test(ua))
     return {
       name: "Firefox",
       pin: <IconMicrophoneOff size={14} />,
-      steps: [<>Kliknij przekreślony mikrofon obok adresu</>, <>Przy „Używanie mikrofonu” kliknij <b>×</b></>, <>Kliknij „Zezwól na mikrofon”</>],
+      steps: [T("Kliknij przekreślony mikrofon obok adresu"), T("Przy „Używanie mikrofonu” kliknij ×"), T("Kliknij „Zezwól na mikrofon”")],
     };
   if (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua))
     return {
       name: "Safari",
       pin: <IconLock size={14} />,
-      steps: [<>Menu Safari → „Ustawienia dla tej witryny…”</>, <>Mikrofon → <b>Zezwalaj</b></>],
+      steps: [T("Menu Safari → „Ustawienia dla tej witryny…”"), T("Mikrofon → „Zezwalaj”")],
     };
   const android = /Android/.test(ua);
   return {
     name: /Edg\//.test(ua) ? "Edge" : "Chrome",
     pin: <IconAdjustmentsHorizontal size={14} />,
     steps: android
-      ? [<>Stuknij ikonę obok adresu</>, <>„Uprawnienia” → <b>Mikrofon</b></>, <>Włącz <b>Zezwalaj</b></>]
-      : [<>Kliknij ikonę obok adresu strony</>, <>Mikrofon → <b>Zezwalaj</b></>],
+      ? [T("Stuknij ikonę obok adresu"), T("„Uprawnienia” → Mikrofon"), T("Włącz „Zezwalaj”")]
+      : [T("Kliknij ikonę obok adresu strony"), T("Mikrofon → „Zezwalaj”")],
   };
 }
 
@@ -54,7 +54,7 @@ async function ask(): Promise<boolean> {
 function Body({ state, setState, onClose }: { state: Exclude<MicHelpState, null>; setState: (s: MicHelpState) => void; onClose: () => void }) {
   const T = useT();
   const phone = useIsPhone();
-  const b = browser();
+  const b = browser(T);
   const granted = () => {
     setState(null);
     notifications.show({ color: "green", message: T("Mikrofon włączony – możesz dyktować i nagrywać.") });

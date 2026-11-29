@@ -413,6 +413,7 @@ def _attach(db: DbSession, t: HrThread, m: HrMessage, prepared: list[message_fil
         m.files.append(f)
         db.flush()
         f.file_name = message_files.write(t.id, f.id, p)
+        message_files.warm_preview(t.id, f.file_name, f.content_type)
 
 
 def _file_response(
@@ -490,7 +491,8 @@ def _preview_page(db: DbSession, file_id: int, page: int, can: Callable[[HrThrea
     if not 0 <= page < preview.page_count(data, ext):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie ma takiej strony.")
     png = preview.render_page(data, ext, page, "", mark=False)
-    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store, private"})
+    # bez znaku wodnego – jak sam plik może zostać w pamięci przeglądarki (szybkie ponowne otwarcie)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 class FileTextOut(BaseModel):

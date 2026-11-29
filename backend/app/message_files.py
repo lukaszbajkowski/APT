@@ -8,6 +8,7 @@ PDF podglądu zapisywany obok: <id>_p.pdf). Do 15 MB na plik, do 10 plików.
 
 import io
 import shutil
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -321,13 +322,40 @@ def preview_source(thread_id: int, file_name: str, content_type: str) -> tuple[b
 
     d = thread_dir(thread_id)
     cached = d / f"{file_name.split('.')[0]}_p.pdf"
-    if cached.exists():
-        return storage.read(cached), "pdf"
-    if ext in ("docx", "xlsx", "pptx"):
-        data = normalize_ooxml(data)
-    pdf = templating.to_pdf(data, suffix=ext)
-    storage.write(cached, pdf)
+    # jedna zamiana na plik naraz – otwarcie w trakcie przygotowania czeka na nią zamiast liczyć drugi raz
+    with _lock(str(cached)):
+        if cached.exists():
+            return storage.read(cached), "pdf"
+        if ext in ("docx", "xlsx", "pptx"):
+            data = normalize_ooxml(data)
+        pdf = templating.to_pdf(data, suffix=ext)
+        storage.write(cached, pdf)
     return pdf, "pdf"
+
+
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock(key: str) -> threading.Lock:
+    with _locks_guard:
+        return _locks.setdefault(key, threading.Lock())
+
+
+def warm_preview(thread_id: int, file_name: str, content_type: str) -> None:
+    """Plik biurowy: PDF do podglądu przygotowany w tle zaraz po wysłaniu – pierwsze otwarcie bez czekania."""
+    ext = file_name.rsplit(".", 1)[-1]
+    # zdjęcia i PDF idą wprost, tekst i arkusze mają własny podgląd (bez stron)
+    if ext not in ("docx", "doc", "rtf", "odt", "pptx", "ppt", "odp"):
+        return
+
+    def run() -> None:
+        try:
+            preview_source(thread_id, file_name, content_type)
+        except Exception:  # brak LibreOffice albo zły plik – podgląd policzy się przy otwarciu
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def write(thread_id: int, file_id: int, p: Prepared) -> str:

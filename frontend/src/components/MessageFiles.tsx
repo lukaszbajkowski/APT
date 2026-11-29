@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ActionIcon, Tooltip, UnstyledButton } from "@mantine/core";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   IconFileText,
   IconFileTypeCsv,
@@ -16,7 +17,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 
-import { AttachmentViewer, type AttachmentMode } from "./AttachmentViewer";
+import { AttachmentViewer, prefetchAttachment, type AttachmentMode } from "./AttachmentViewer";
 
 import { withAcct } from "../api";
 import { translateText, useT } from "../lib/i18n";
@@ -63,12 +64,13 @@ function viewMode(base: string, f: MsgFile): AttachmentMode {
   const e = (f.ext || f.name.split(".").pop() || "").toLowerCase();
   if (e === "txt") return { kind: "text", url: `${base}/files/${f.id}/text` };
   if (["csv", "xlsx", "xls", "ods"].includes(e)) return { kind: "table", url: `${base}/files/${f.id}/table` };
+  // zdjęcie: sam plik (ten, który wczytujemy z wyprzedzeniem), bez pytania o strony i renderu na serwerze
+  if (f.kind === "image") return { kind: "pages", infoUrl: "", pageUrl: () => `${base}/files/${f.id}`, image: true, pages: 1 };
   return {
     kind: "pages",
     infoUrl: `${base}/files/${f.id}/preview`,
     pageUrl: (i) => `${base}/files/${f.id}/preview/page/${i}`,
     slides: ["ppt", "pptx", "odp"].includes(e),
-    image: f.kind === "image",
   };
 }
 
@@ -165,12 +167,37 @@ export function MsgAttachments({ files, base }: { files: MsgFile[]; base: string
   const imgs = files.filter((f) => f.kind === "image");
   const auds = files.filter((f) => f.kind === "audio");
   const docs = files.filter((f) => f.kind === "file");
-  if (!files.length) return null;
   const shown = imgs.length > 4 ? imgs.slice(0, 4) : imgs;
+  const qc = useQueryClient();
+  const root = useRef<HTMLDivElement>(null);
+  const warm = (f: MsgFile) => prefetchAttachment(qc, viewMode(base, f));
+  // wczytanie z wyprzedzeniem, gdy dymek pojawi się na ekranie; przy „oszczędzaniu danych” – dopiero przy dotknięciu
+  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const ids = files.map((f) => f.id).join();
+  useEffect(() => {
+    const el = root.current;
+    if (!el || saveData || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((x) => x.isIntersecting)) return;
+      io.disconnect();
+      [...shown, ...docs].forEach(warm);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [base, ids, saveData]);
+  // przechodzenie między zdjęciami: sąsiednie gotowe przed przejściem
+  useEffect(() => {
+    if (doc?.kind !== "image" || imgs.length < 2) return;
+    const k = imgs.findIndex((x) => x.id === doc.id);
+    warm(imgs[(k + 1) % imgs.length]);
+    warm(imgs[(k - 1 + imgs.length) % imgs.length]);
+  }, [doc?.id]);
+  const intent = (f: MsgFile) => ({ onPointerEnter: () => warm(f), onPointerDown: () => warm(f), onFocus: () => warm(f) });
+  if (!files.length) return null;
   return (
-    <div className="ui-mf">
+    <div className="ui-mf" ref={root}>
       {imgs.length === 1 ? (
-        <UnstyledButton className="ui-mf-one" onClick={() => setDoc(imgs[0])} aria-label={`${T("Otwórz zdjęcie")}: ${imgs[0].name}`}>
+        <UnstyledButton className="ui-mf-one" {...intent(imgs[0])} onClick={() => setDoc(imgs[0])} aria-label={`${T("Otwórz zdjęcie")}: ${imgs[0].name}`}>
           <img
             src={url(base, imgs[0].id, true)}
             alt={imgs[0].name}
@@ -182,7 +209,7 @@ export function MsgAttachments({ files, base }: { files: MsgFile[]; base: string
       ) : imgs.length > 1 ? (
         <div className="ui-mf-grid" data-n={Math.min(imgs.length, 4)}>
           {shown.map((f, i) => (
-            <UnstyledButton key={f.id} className="ui-mf-cell" onClick={() => setDoc(f)} aria-label={`${T("Otwórz zdjęcie")}: ${f.name}`}>
+            <UnstyledButton key={f.id} className="ui-mf-cell" {...intent(f)} onClick={() => setDoc(f)} aria-label={`${T("Otwórz zdjęcie")}: ${f.name}`}>
               <img src={url(base, f.id, true)} alt={f.name} loading="lazy" {...sharpen} />
               {i === 3 && imgs.length > 4 && <span className="ui-mf-more">+{imgs.length - 4}</span>}
             </UnstyledButton>
@@ -195,7 +222,7 @@ export function MsgAttachments({ files, base }: { files: MsgFile[]; base: string
       {docs.map((f) => {
         const ft = fileType(f.name, f.ext);
         return (
-          <UnstyledButton key={f.id} className="ui-mf-file" onClick={() => setDoc(f)} aria-label={`${T("Otwórz podgląd")}: ${f.name}`}>
+          <UnstyledButton key={f.id} className="ui-mf-file" {...intent(f)} onClick={() => setDoc(f)} aria-label={`${T("Otwórz podgląd")}: ${f.name}`}>
             <span className="ui-mf-ic" data-tone={ft.tone} aria-hidden>
               <ft.Icon size={20} />
             </span>

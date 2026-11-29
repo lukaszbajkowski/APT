@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ActionIcon, Button, Modal, Skeleton, Tabs, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight, IconCopy, IconDownload, IconX, IconZoomIn, IconZoomOut } from "@tabler/icons-react";
 
@@ -11,8 +11,60 @@ import { useIsPhone } from "../lib/device";
 import { ErrorState } from "./States";
 
 /** Co pokazać w podglądzie załącznika. */
+// te same zapytania w podglądzie i we wczytywaniu z wyprzedzeniem – otwarcie bierze gotowe dane z pamięci
+const KEEP = 10 * 60_000;
+const infoQuery = (url: string) => ({
+  queryKey: ["att-info", url],
+  queryFn: () => api<{ pages: number; title: string }>(url),
+  staleTime: KEEP,
+  gcTime: KEEP,
+});
+const textQuery = (url: string) => ({
+  queryKey: ["att-text", url],
+  queryFn: () => api<{ text: string; truncated: boolean }>(url),
+  staleTime: KEEP,
+  gcTime: KEEP,
+});
+const tableQuery = (url: string) => ({
+  queryKey: ["att-table", url],
+  queryFn: () => api<{ sheets: { name: string; rows: string[][]; more: boolean }[] }>(url),
+  staleTime: KEEP,
+  gcTime: KEEP,
+});
+
+const warmed = new Set<string>();
+/** Obraz do pamięci przeglądarki (serwer pozwala go zapamiętać) – potem <img> pokazuje go od razu. */
+function warmImage(url: string) {
+  const u = withAcct(`/api${url}`);
+  if (warmed.has(u)) return;
+  warmed.add(u);
+  const im = new Image();
+  im.decoding = "async";
+  im.src = u;
+}
+
+/** Wczytanie podglądu z wyprzedzeniem: liczba stron i pierwsza strona (albo tekst / tabela). Błędy – po cichu, podgląd spróbuje sam. */
+export function prefetchAttachment(qc: QueryClient, mode: AttachmentMode) {
+  if (mode.kind === "text") return void qc.prefetchQuery(textQuery(mode.url));
+  if (mode.kind === "table") return void qc.prefetchQuery(tableQuery(mode.url));
+  if (mode.pages !== undefined) return warmImage(mode.pageUrl(0));
+  qc.fetchQuery(infoQuery(mode.infoUrl)).then(
+    (d) => d.pages > 0 && warmImage(mode.pageUrl(0)),
+    () => undefined,
+  );
+}
+
 export type AttachmentMode =
-  | { kind: "pages"; infoUrl: string; pageUrl: (i: number) => string; slides?: boolean; /** zdjęcie – bez szkieletu strony (przylatuje z miniatury) */ image?: boolean }
+  | {
+      kind: "pages";
+      infoUrl: string;
+      pageUrl: (i: number) => string;
+      slides?: boolean;
+      /** zdjęcie – bez szkieletu strony (przylatuje z miniatury) */
+      image?: boolean;
+      /** liczba stron znana z góry (zdjęcie = 1) – bez pytania serwera */
+      pages?: number;
+    }
   | { kind: "text"; url: string }
   | { kind: "table"; url: string };
 
@@ -121,13 +173,12 @@ export function AttachmentViewer({
   const [zoom, setZoomRaw] = useState(1);
   const setZoom = (z: number) => setZoomRaw(Math.min(5, Math.max(1, Math.round(z * 100) / 100)));
   const [slide, setSlide] = useState(0);
+  const known = mode.kind === "pages" ? mode.pages : undefined;
   const info = useQuery({
-    queryKey: ["att-info", mode.kind === "pages" ? mode.infoUrl : ""],
-    queryFn: () => api<{ pages: number; title: string }>((mode as { infoUrl: string }).infoUrl),
-    enabled: mode.kind === "pages",
-    gcTime: 0,
+    ...infoQuery(mode.kind === "pages" ? mode.infoUrl : ""),
+    enabled: mode.kind === "pages" && known === undefined,
   });
-  const pages = info.data?.pages ?? 0;
+  const pages = known ?? info.data?.pages ?? 0;
   const name = title ?? info.data?.title ?? T("Podgląd");
   const slides = mode.kind === "pages" && !!mode.slides && pages > 1;
   // jedna oś przechodzenia: slajdy prezentacji albo pliki (zdjęcia) w wiadomości
@@ -359,6 +410,10 @@ function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0, skeleton }: 
             src={withAcct(src(i))}
             alt=""
             draggable={false}
+            // już w pamięci przeglądarki (wczytany z wyprzedzeniem) – wymiary od razu, przed pierwszym malowaniem
+            ref={(im) => {
+              if (im?.complete && im.naturalWidth && !nat[i]) setNat((x) => ({ ...x, [i]: { w: im.naturalWidth, h: im.naturalHeight } }));
+            }}
             onLoad={(e) => {
               const im = e.currentTarget;
               setNat((x) => ({ ...x, [i]: { w: im.naturalWidth, h: im.naturalHeight } }));
@@ -373,7 +428,7 @@ function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0, skeleton }: 
 /** Plik tekstowy jako zwykły tekst: zawijany, do zaznaczenia i skopiowania. */
 function TextBody({ url, onClose }: { url: string; onClose: () => void }) {
   const T = useT();
-  const q = useQuery({ queryKey: ["att-text", url], queryFn: () => api<{ text: string; truncated: boolean }>(url), gcTime: 0 });
+  const q = useQuery(textQuery(url));
   if (q.isLoading) return <div className="ui-av-load"><Skeleton height={240} width="min(72ch, 90%)" radius="sm" /></div>;
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   return (
@@ -389,7 +444,7 @@ function TextBody({ url, onClose }: { url: string; onClose: () => void }) {
 /** Arkusz (Excel, CSV) jako tabela w aplikacji; kilka arkuszy – zakładki. Szeroka tabela przewija się w bok. */
 function TableBody({ url }: { url: string }) {
   const T = useT();
-  const q = useQuery({ queryKey: ["att-table", url], queryFn: () => api<{ sheets: { name: string; rows: string[][]; more: boolean }[] }>(url), gcTime: 0 });
+  const q = useQuery(tableQuery(url));
   const [tab, setTab] = useState<string | null>("0");
   if (q.isLoading) return <div className="ui-av-load"><Skeleton height={240} width="min(900px, 90%)" radius="sm" /></div>;
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;

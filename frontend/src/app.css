@@ -1843,6 +1843,9 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-cl-paper .ui-cl-row[data-lifted] .ui-cl-pick{outline:2px solid var(--mantine-primary-color-filled);outline-offset:-2px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
 .ui-cl-paper .ui-cl-name{font-weight:500}
 .ui-cl-cb{width:18px;height:18px;flex:none;border:1.5px solid var(--mantine-color-default-border);border-radius:var(--mantine-radius-xs);background:var(--apt-surface)}
+/* zaznaczone (lista do zaznaczania, Wzornik): wypełnione orzechem, ✓ w kolorze tekstu na orzechu */
+.ui-cl-cb{display:grid;place-items:center}
+.ui-cl-cb[data-on]{background:var(--mantine-primary-color-filled);border-color:var(--mantine-primary-color-filled);color:var(--mantine-primary-color-contrast)}
 .ui-cl-grid[data-narrow]{grid-template-columns:minmax(0,1fr)}
 /* nagłówek kartki (checklisty, edycja szablonu): opis i tytuł po lewej, Edycja / Podgląd w prawym górnym rogu */
 .ui-paper-headrow{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s-3);flex-wrap:wrap}

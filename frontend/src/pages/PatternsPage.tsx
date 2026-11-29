@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
 import { Drawer } from "../components/AptDrawer";
 import { notifications } from "@mantine/notifications";
-import { IconChevronDown, IconChevronLeft, IconDownload, IconFileTypePdf, IconX, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown, IconChevronLeft, IconDownload, IconFileTypePdf, IconX, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
 
 import { ReadInfo, Receipt } from "../components/HrThreads";
 import { ActionSheet, CompactEmpty, DangerAction, DangerZone, InfoRow, ListRow, Section, SheetHandle, StatusBadge, PageTitle, SwipeRow, useSheetResize, type RowAction } from "../components/Mobile";
@@ -19,6 +19,8 @@ export function PatternsPage() {
       <RecentPatterns />
 
       <MessagingPatterns />
+
+      <PickListPattern />
 
       <SimpleGrid cols={2} spacing="sm">
         <Button size="md" leftSection={<IconPrinter size={18} />}>
@@ -471,6 +473,49 @@ function MessagingPatterns() {
         równolegle ze sprawdzeniem logowania, pozostałe – w tle 3 s po wczytaniu strony (nie przy oszczędzaniu danych i 2G).
         Po wdrożeniu nowej wersji brak starego pliku ekranu = jedno przeładowanie, bez komunikatu o błędzie.
       </Text>
+    </Stack>
+  );
+}
+
+/** Lista do zaznaczania (komputer): grupy i wiersze jak w Checklistach, kwadrat .ui-cl-cb z zaznaczeniem.
+ *  Makieta do akceptacji przed użyciem w „Nowej wiadomości” (wybór odbiorców) i podobnych wyborach. */
+function PickListPattern() {
+  const [on, setOn] = useState<Record<string, boolean>>({ l1: true, p2: true });
+  const groups: [string, [string, string, string][]][] = [
+    ["Listy", [["l1", "Magazyn – zmiana A", "Lista odbiorców · 12 os."], ["l2", "Wózki widłowe", "Lista odbiorców · 5 os."]]],
+    ["Osoby", [["p1", "Bondarenko Mykola", "nr 000003"], ["p2", "Kovalenko Olena", "nr 000001"], ["p3", "Melnyk Andrii", "nr 000007"]]],
+  ];
+  return (
+    <Stack gap="sm">
+      <Title order={3}>Lista do zaznaczania</Title>
+      <Text size="sm" c="dimmed">
+        Komputer: grupy i wiersze jak w Checklistach – nagłówek grupy z licznikiem, kwadrat po lewej, nazwa i opis. Kliknięcie
+        w wiersz zaznacza (kwadrat wypełniony orzechem z ✓), drugie odznacza. Wewnątrz panelu, który ma już ramkę (np. „Nowa
+        wiadomość”), bez drugiej ramki. Telefon: wybór jak w „Zaznacz kilka osób” (Pracownicy).
+      </Text>
+      <div className="ui-cl-paper">
+        <div className="ui-cl-list" role="group" aria-label="Przykład listy do zaznaczania">
+          {groups.flatMap(([g, rows]) => [
+            <div key={`g:${g}`} className="ui-cl-glabel">
+              {g}
+              <small>{rows.filter(([k]) => on[k]).length ? `Zaznaczone: ${rows.filter(([k]) => on[k]).length} z ${rows.length}` : `${rows.length}`}</small>
+            </div>,
+            ...rows.map(([k, name, meta], i) => (
+              <div key={k} className="ui-cl-row" data-glast={i === rows.length - 1 || undefined}>
+                <button type="button" className="ui-cl-pick" role="checkbox" aria-checked={!!on[k]} onClick={() => setOn((o) => ({ ...o, [k]: !o[k] }))}>
+                  <span className="ui-cl-cb" data-on={on[k] || undefined} aria-hidden>
+                    {on[k] && <IconCheck size={14} stroke={3} />}
+                  </span>
+                  <span className="ui-cl-text">
+                    <span className="ui-cl-name">{name}</span>
+                    <span className="ui-cl-meta">{meta}</span>
+                  </span>
+                </button>
+              </div>
+            )),
+          ])}
+        </div>
+      </div>
     </Stack>
   );
 }

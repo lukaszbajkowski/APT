@@ -175,7 +175,7 @@ export function MyDataCards() {
             </Button>
           </Stack>
           <Stack gap={4} style={{ flex: 1 }}>
-            <Title order={4}>
+            <Title order={2} size="h4">
               {d.first_name} {d.last_name}
             </Title>
             <Row label="Numer ewidencyjny" value={d.number} />
@@ -193,7 +193,7 @@ export function MyDataCards() {
         </Group>
       </Card>
       <Card withBorder padding="lg" id="kontakt">
-        <Title order={4} mb="xs">
+        <Title order={2} size="h4" mb="xs">
           {t("Dane kontaktowe")}
         </Title>
         <Text size="xs" c="dimmed" mb="sm">
@@ -206,7 +206,7 @@ export function MyDataCards() {
       </Card>
       {history.data && (history.data.periods.length > 0 || history.data.assignments.length > 0) && (
         <Card withBorder padding="lg">
-          <Title order={4} mb="xs">
+          <Title order={2} size="h4" mb="xs">
             {t("Historia zatrudnienia")}
           </Title>
           <Table.ScrollContainer minWidth={420}>

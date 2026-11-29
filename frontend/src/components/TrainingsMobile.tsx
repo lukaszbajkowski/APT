@@ -2,7 +2,8 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Drawer, Stack, Switch, Text, UnstyledButton } from "@mantine/core";
+import { Button, Stack, Switch, Text, UnstyledButton } from "@mantine/core";
+import { Drawer } from "./AptDrawer";
 import { notifications } from "@mantine/notifications";
 import {
   IconAdjustmentsHorizontal,

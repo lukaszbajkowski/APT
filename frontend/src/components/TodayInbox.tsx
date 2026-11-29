@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Drawer, Group, Paper, SegmentedControl, Skeleton, Text, UnstyledButton } from "@mantine/core";
+import { Button, Group, Paper, SegmentedControl, Skeleton, Text, UnstyledButton } from "@mantine/core";
+import { Drawer } from "./AptDrawer";
 import { notifications } from "@mantine/notifications";
 
 import { api, errorText } from "../api";

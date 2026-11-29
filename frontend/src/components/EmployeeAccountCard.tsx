@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { DangerAction, DangerZone, InfoRow, ListRow, Section, SheetHandle, StatusBadge, SectionHead, FormDialog } from "./Mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Button, Menu, CopyButton, Drawer, Group, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Alert, Button, Menu, CopyButton, Group, Stack, Text, TextInput } from "@mantine/core";
+import { Drawer } from "./AptDrawer";
 import { IconAlertCircle, IconDots, IconKey, IconMail, IconUserOff, IconDevices } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime } from "../api";

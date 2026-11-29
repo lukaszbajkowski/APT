@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, Drawer, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
+import { Button, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
+import { Drawer } from "../components/AptDrawer";
 import { notifications } from "@mantine/notifications";
 import { IconChevronDown, IconChevronLeft, IconDownload, IconFileTypePdf, IconX, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
 

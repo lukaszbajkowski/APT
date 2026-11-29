@@ -10,7 +10,8 @@ import { createPortal } from "react-dom";
 import { useT } from "../lib/i18n";
 import { useConfirm } from "../lib/confirm";
 import { RowsSkeleton } from "./States";
-import { ActionIcon, Anchor, Button, Drawer, Group, Menu, Modal, Text, Title, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Anchor, Button, Group, Menu, Modal, Text, Title, UnstyledButton } from "@mantine/core";
+import { Drawer } from "./AptDrawer";
 import { IconAlertTriangle, IconArchive, IconCheck, IconChevronDown, IconChevronRight, IconClock, IconDots, IconX } from "@tabler/icons-react";
 import { isPhone, useIsPhone } from "../lib/device";
 

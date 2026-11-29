@@ -4,7 +4,8 @@
  * Dla każdej roli × motyw (jasny, ciemny) × urządzenie (komputer 1440 i 800, telefon w pionie i w poziomie,
  * tablet w pionie i w poziomie – zawsze wszystkie, chyba że --devices zawęzi listę):
  *   – zrzut w trakcie ładowania (odpowiedzi API celowo opóźnione) i po załadowaniu,
- *   – błędy JS, błędy w konsoli i odpowiedzi API ≥ 400.
+ *   – błędy JS, błędy w konsoli i odpowiedzi API ≥ 400,
+ *   – dostępność (axe-core, WCAG 2.2 A/AA: kontrast, etykiety, role, nazwy przycisków, kolejność nagłówków…).
  * Potem (rola po roli, jasny, 1440) klika po kolei przyciski na ekranie i zapisuje, co się zepsuło
  * (błąd JS, odpowiedź ≥ 400, czerwone powiadomienie). Pomija przyciski usuwające / wylogowujące.
  *
@@ -15,9 +16,11 @@
  * Zmienne: APT_UI_BASE (domyślnie http://localhost:5173), APT_UI_USERS (admin,kierownik,agencja).
  */
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require("playwright");
+const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 const pages = args.filter((a, i) => a.startsWith("/") && !["--out", "--users", "--devices", "--schemes"].includes(args[i - 1]));
@@ -56,6 +59,25 @@ try {
 mkdirSync(out, { recursive: true });
 const DANGER = /usuń|wyloguj|archiw|zwolnij|wyłącz|włącz|przerw|unieważ|odrzuć|trwale|resetuj|anuluj|zmień hasło|kosz|wyślij|opublikuj|importuj|zapisz|wgraj|zatwierdź|przypomnij|kopi[ęa]/i;
 const report = [];
+
+/** Dostępność ekranu (axe-core): każda naruszona reguła z pierwszymi elementami, których dotyczy. */
+async function axe(page) {
+  await page.evaluate(AXE);
+  const res = await page.evaluate(() =>
+    window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] },
+      // „cała treść w regionach”: aplikacja ma własny układ (menu + treść), sprawdzamy resztę
+      rules: { region: { enabled: false } },
+    }),
+  );
+  return res.violations.map(
+    (v) =>
+      `dostępność [${v.impact}] ${v.id}: ${v.help} – ${v.nodes
+        .slice(0, 3)
+        .map((n) => n.target.join(" "))
+        .join(" | ")}${v.nodes.length > 3 ? ` (+${v.nodes.length - 3})` : ""}`,
+  );
+}
 let clicks = 0;
 const note = (where, what) => report.push(`${where}: ${what}`);
 const slug = (p) => p.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "dzis";
@@ -174,6 +196,7 @@ for (const user of users) {
         await page.screenshot({ path: `${name}.png`, fullPage: true });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         if (overflow > 2) note(where, `strona przewija się w bok o ${overflow}px`);
+        for (const v of await axe(page)) note(where, v);
         stop();
       }
       await ctx.close();

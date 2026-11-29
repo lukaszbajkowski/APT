@@ -7,21 +7,8 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import jsQR from "jsqr";
-import {
-  Alert,
-  Anchor,
-  Box,
-  Button,
-  Drawer,
-  Group,
-  Paper,
-  Skeleton,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-  UnstyledButton,
-} from "@mantine/core";
+import { Alert, Anchor, Box, Button, Group, Paper, Skeleton, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
+import { Drawer } from "../components/AptDrawer";
 import {
   IconAlertTriangle,
   IconBolt,

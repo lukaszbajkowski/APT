@@ -4,7 +4,8 @@ import { TimezoneSetting } from "../components/TimezoneSetting";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Anchor, Button, CopyButton, Drawer, Group, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Button, CopyButton, Group, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Drawer } from "../components/AptDrawer";
 import { IconAlertCircle, IconDeviceMobilePlus, IconDevices, IconFingerprint, IconTrash } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime, MFA_PATH, type Me } from "../api";

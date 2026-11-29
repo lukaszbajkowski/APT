@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Anchor, Button, CopyButton, Drawer, Group, Stack, Text, TextInput } from "@mantine/core";
+import { Alert, Anchor, Button, CopyButton, Group, Stack, Text, TextInput } from "@mantine/core";
+import { Drawer } from "./AptDrawer";
 import { notifications } from "@mantine/notifications";
 import { ListRow, Section, SheetHandle, FormDialog } from "./Mobile";
 import { IconAlertCircle, IconCheck, IconCopy } from "@tabler/icons-react";

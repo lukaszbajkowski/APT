@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { ActionIcon, Button, Modal, Skeleton, Tabs, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Button, Skeleton, Tabs, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { Modal } from "./AptDrawer";
 import { IconChevronLeft, IconChevronRight, IconCopy, IconDownload, IconX, IconZoomIn, IconZoomOut } from "@tabler/icons-react";
 
 import { notifications } from "@mantine/notifications";
@@ -170,6 +171,15 @@ export function AttachmentViewer({
   const T = useT();
   const phone = useIsPhone();
   useFlyIn(mode.kind === "pages" && !!mode.image);
+  // po zamknięciu fokus wraca tam, skąd podgląd otwarto (kafelek pliku) – klawiatura i czytnik nie gubią miejsca
+  const opener = useRef(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
+  useEffect(
+    () => () => {
+      const el = opener.current;
+      if (el && el !== document.body) setTimeout(() => el.isConnected && el.focus({ preventScroll: true }), 0);
+    },
+    [],
+  );
   const [closing, setClosing] = useState(false);
   const onClose = () => {
     if (closing) return;

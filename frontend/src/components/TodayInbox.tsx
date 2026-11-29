@@ -114,27 +114,23 @@ export function TodayInbox() {
   );
   const row = (c: Case) => (
     // klik w wiersz: panel z boku ze wszystkimi sprawami tej osoby
-    <div
-      key={c.key}
-      className="ui-case ui-case-click"
-      role="button"
-      tabIndex={0}
-      aria-label={`${c.name}: wszystkie sprawy`}
-      onClick={() => setPerson(pkey(c))}
-      onKeyDown={(ev) => {
-        if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
-          ev.preventDefault();
-          setPerson(pkey(c));
-        }
-      }}
-    >
+    // mysz: cały wiersz; klawiatura i czytnik: nazwisko jest przyciskiem (bez przycisku w przycisku – akcja obok)
+    <div key={c.key} className="ui-case ui-case-click" onClick={() => setPerson(pkey(c))}>
       <span className="ui-case-ini" aria-hidden>
         {initials(c.name)}
       </span>
-      <div className="ui-case-name">
+      <button
+        type="button"
+        className="ui-case-name ui-case-open"
+        aria-label={`${c.name}: wszystkie sprawy`}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          setPerson(pkey(c));
+        }}
+      >
         {c.name}
         {c.sub && <span className="ui-case-sub ui-mono">{c.sub}</span>}
-      </div>
+      </button>
       <div className="ui-case-what">{cap(c.what)}</div>
       <div className={c.overdue ? "ui-case-when ui-warn" : "ui-case-when"}>{c.when}</div>
       <div className="ui-case-act">{act(c, c.key === primaryKey)}</div>

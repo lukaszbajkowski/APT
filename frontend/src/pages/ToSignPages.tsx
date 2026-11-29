@@ -99,7 +99,7 @@ export function ToSignListPage() {
       ))}
       {list.data && list.data.signed.length > 0 && (
         <>
-          <Title order={4} mt="md">
+          <Title order={2} size="h4" mt="md">
             {t("Podpisane")}
           </Title>
           {list.data.signed.map((s, i) => (

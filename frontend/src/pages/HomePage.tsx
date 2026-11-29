@@ -431,7 +431,7 @@ function BackupCard({ status }: { status: BackupStatus | null }) {
   return (
     <Card withBorder padding="lg">
       <Group justify="space-between" mb="xs">
-        <Title order={4}>Kopie zapasowe</Title>
+        <Title order={2} size="h4">Kopie zapasowe</Title>
         <ThemeIcon variant="light" color={problems.length ? "orange" : "green"} size="md">
           {problems.length ? <IconAlertTriangle size={16} /> : <IconCircleCheck size={16} />}
         </ThemeIcon>

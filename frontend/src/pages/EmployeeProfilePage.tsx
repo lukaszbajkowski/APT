@@ -271,11 +271,14 @@ export function EmployeeProfilePage() {
   if (employee.error || !employee.data)
     return employee.error instanceof ApiError && employee.error.status === 404 ? (
       // spoza zakresu roli albo usunięty: zwykły pusty stan z powrotem, nie czerwony błąd
+      <>
+      <h1 className="ui-sr-only">Karta pracownika</h1>
       <EmptyState
         title="Nie ma takiej osoby na Twojej liście"
         text="Pracownik został usunięty albo jest poza Twoim zakresem (agencja, wydział)."
         action={{ label: "Wróć do listy pracowników", onClick: () => navigate("/pracownicy") }}
       />
+      </>
     ) : (
       <Alert color="red">{employee.error ? errorText(employee.error) : "Brak danych."}</Alert>
     );
@@ -459,7 +462,8 @@ export function EmployeeProfilePage() {
           </Group>
         )}
 
-        <Tabs value={tab} onChange={(v) => setTab(v ?? "dane")} className="profile-tabs">
+        {/* stałe id: zakładki wskazują (aria-controls) na strony przewijanego pagera poniżej */}
+        <Tabs id="karta" value={tab} onChange={(v) => setTab(v ?? "dane")} className="profile-tabs">
           <Tabs.List>
             {tabs.map((t) => (
               <Tabs.Tab
@@ -479,7 +483,7 @@ export function EmployeeProfilePage() {
           </Tabs.List>
           <SwipePager index={idx} onIndex={(i) => setTab(tabs[i].v)}>
             {tabs.map((t) => (
-              <div key={t.v} style={{ paddingTop: 16 }}>
+              <div key={t.v} style={{ paddingTop: 16 }} id={`karta-panel-${t.v}`} role="tabpanel" aria-labelledby={`karta-tab-${t.v}`}>
                 {t.v === "dane" && (
                   <>
             <Stack gap="lg">

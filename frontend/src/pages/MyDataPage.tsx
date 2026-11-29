@@ -177,7 +177,7 @@ export function MyDataPage() {
           {d.has_photo ? (
             <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt={t("Twoje zdjęcie")} width={64} height={85} style={{ borderRadius: 6, objectFit: "cover", display: "block" }} />
           ) : (
-            <div className="photo-placeholder" style={{ width: 64, height: 85, borderRadius: 6, display: "grid", placeItems: "center" }} aria-label={t("Brak zdjęcia")}>
+            <div className="photo-placeholder" style={{ width: 64, height: 85, borderRadius: 6, display: "grid", placeItems: "center" }} role="img" aria-label={t("Brak zdjęcia")}>
               <span aria-hidden style={{ fontSize: 23, fontWeight: 700, color: "var(--mantine-color-dimmed)" }}>
                 {d.first_name[0]}
                 {d.last_name[0]}

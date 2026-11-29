@@ -1244,6 +1244,8 @@ body[data-slide="r"] .ui-group, body[data-slide="r"] .ui-empty { animation: ui-i
 .ui-up-row a:hover{text-decoration:underline}
 .ui-case-click{cursor:pointer;transition:background-color .15s}
 .ui-case-click:hover{background:var(--mantine-color-default-hover)}
+.ui-case-open{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:600;color:inherit;text-align:left;cursor:pointer;border-radius:4px}
+.ui-case-open:focus-visible{outline:2px solid var(--mantine-primary-color-filled);outline-offset:2px}
 
 /* tabele: etykiet nie ucinamy (tłumaczenia bywają dłuższe) – plakietka zawija się, login nie łamie się w środku */
 .mantine-Table-td .mantine-Badge-root{height:auto;max-width:100%;padding-block:2px;overflow:visible}

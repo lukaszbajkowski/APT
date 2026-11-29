@@ -11,6 +11,7 @@ export function EmployeePhoto({ employee, width }: { employee: Employee; width: 
         h={height}
         className="photo-placeholder"
         style={{ borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}
+        role="img"
         aria-label="Brak zdjęcia"
       >
         {width >= 28 ? (

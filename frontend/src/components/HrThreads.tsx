@@ -1516,7 +1516,6 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
                 aria-label="Pracownik"
                 placeholder={picks.length ? "Dodaj osobę" : "Wpisz nazwisko"}
                 searchable
-                autoFocus={!picks.length}
                 data={(people.data ?? [])
                   .filter((p) => !picks.some((x) => x.id === String(p.employee_id)))
                   .map((p) => ({ value: String(p.employee_id), label: `${p.name} · ${p.number}` }))}

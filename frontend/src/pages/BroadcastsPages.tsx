@@ -8,6 +8,8 @@ import { IconArrowLeft, IconArrowRight, IconChevronRight, IconPaperclip, IconFil
 import { api, errorText, formatDateTime, shortTime, type DictionaryItem } from "../api";
 import { useAuth } from "../auth";
 import { PageSheet } from "../components/PageSheet";
+import { infoQuery } from "../components/AttachmentViewer";
+import { loadPage } from "../lib/pageCache";
 import { breakableName, DocumentViewer } from "../components/DocumentViewer";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
@@ -56,8 +58,26 @@ interface Recipient {
  */
 function InlineDoc({ base, compact, size }: { base: string; compact?: boolean; size?: number }) {
   const t = useT();
-  const info = useQuery({ queryKey: ["bc-doc", base], queryFn: () => api<{ pages: number; title: string }>(base), gcTime: 0 });
+  // to samo zapytanie co w podglądzie – pełny ekran bierze liczbę stron z pamięci
+  const info = useQuery(infoQuery(base));
   const [full, setFull] = useState(false);
+  const tile = useRef<HTMLDivElement>(null);
+  const warm = () => void loadPage(`/api${base}/page/0`).catch(() => undefined);
+  // kafelek załącznika: 1. strona (ze znakiem wodnym) do pamięci aplikacji, gdy kafelek pojawi się na ekranie;
+  // przy „oszczędzaniu danych” – dopiero przy dotknięciu
+  const ready = !!info.data && info.data.pages > 0;
+  useEffect(() => {
+    const el = tile.current;
+    const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!el || !ready || saveData || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((x) => x.isIntersecting)) return;
+      io.disconnect();
+      warm();
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [base, ready]);
   if (info.isLoading) return <Loading />;
   if (info.error || !info.data) return <Alert color="red">{errorText(info.error)}</Alert>;
   const { title, pages } = info.data;
@@ -69,7 +89,7 @@ function InlineDoc({ base, compact, size }: { base: string; compact?: boolean; s
   if (compact)
     // załącznik jak w poczcie: ikona, nazwa, liczba stron i rozmiar, „Otwórz” (pełny ekran, bez pobierania)
     return (
-      <div className="ui-attach">
+      <div className="ui-attach" ref={tile} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}>
         <span className="ui-attach-ico" aria-hidden>
           {ext ?? "PLIK"}
         </span>
@@ -105,7 +125,7 @@ function InlineDoc({ base, compact, size }: { base: string; compact?: boolean; s
         aria-hidden
       >
         {Array.from({ length: pages }, (_, i) => (
-          <PageSheet key={i} index={i} src={`/api${base}/page/${i}`} />
+          <PageSheet key={i} index={i} src={`/api${base}/page/${i}`} keep />
         ))}
       </div>
       {full && <DocumentViewer docId={base} opened onClose={() => setFull(false)} base={base} variant="attachment" image={image} />}

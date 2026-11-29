@@ -8,12 +8,13 @@ import { notifications } from "@mantine/notifications";
 import { api, withAcct } from "../api";
 import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
+import { loadPage, usePageSrc } from "../lib/pageCache";
 import { ErrorState } from "./States";
 
 /** Co pokazać w podglądzie załącznika. */
 // te same zapytania w podglądzie i we wczytywaniu z wyprzedzeniem – otwarcie bierze gotowe dane z pamięci
 const KEEP = 10 * 60_000;
-const infoQuery = (url: string) => ({
+export const infoQuery = (url: string) => ({
   queryKey: ["att-info", url],
   queryFn: () => api<{ pages: number; title: string }>(url),
   staleTime: KEEP,
@@ -49,7 +50,11 @@ export function prefetchAttachment(qc: QueryClient, mode: AttachmentMode) {
   if (mode.kind === "table") return void qc.prefetchQuery(tableQuery(mode.url));
   if (mode.pages !== undefined) return warmImage(mode.pageUrl(0));
   qc.fetchQuery(infoQuery(mode.infoUrl)).then(
-    (d) => d.pages > 0 && warmImage(mode.pageUrl(0)),
+    (d) => {
+      if (d.pages < 1) return;
+      if (mode.keep) loadPage(`/api${mode.pageUrl(0)}`).catch(() => undefined);
+      else warmImage(mode.pageUrl(0));
+    },
     () => undefined,
   );
 }
@@ -64,6 +69,8 @@ export type AttachmentMode =
       image?: boolean;
       /** liczba stron znana z góry (zdjęcie = 1) – bez pytania serwera */
       pages?: number;
+      /** strony ze znakiem wodnym (serwer zabrania zapamiętania) – z wyprzedzeniem do pamięci aplikacji */
+      keep?: boolean;
     }
   | { kind: "text"; url: string }
   | { kind: "table"; url: string };
@@ -406,22 +413,31 @@ function FitPages({ pages, src, zoom, setZoom, onClose, bottom = 0, skeleton }: 
           style={dims(i) ?? { width: "min(60%, 480px)", aspectRatio: "210 / 297", maxHeight: "100%", visibility: skeleton ? undefined : "hidden" }}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <img
-            src={withAcct(src(i))}
-            alt=""
-            draggable={false}
-            // już w pamięci przeglądarki (wczytany z wyprzedzeniem) – wymiary od razu, przed pierwszym malowaniem
-            ref={(im) => {
-              if (im?.complete && im.naturalWidth && !nat[i]) setNat((x) => ({ ...x, [i]: { w: im.naturalWidth, h: im.naturalHeight } }));
-            }}
-            onLoad={(e) => {
-              const im = e.currentTarget;
-              setNat((x) => ({ ...x, [i]: { w: im.naturalWidth, h: im.naturalHeight } }));
-            }}
+          <PageImg
+            src={src(i)}
+            known={!!nat[i]}
+            onSize={(w, h) => setNat((x) => ({ ...x, [i]: { w, h } }))}
           />
         </div>
       ))}
     </div>
+  );
+}
+
+/** Obraz strony: z pamięci aplikacji, gdy strona została tam wczytana wcześniej (komunikaty), inaczej zwykły adres. */
+function PageImg({ src, known, onSize }: { src: string; known: boolean; onSize: (w: number, h: number) => void }) {
+  const url = usePageSrc(src);
+  return (
+    <img
+      src={url}
+      alt=""
+      draggable={false}
+      // już wczytany (z wyprzedzeniem) – wymiary od razu, przed pierwszym malowaniem
+      ref={(im) => {
+        if (im?.complete && im.naturalWidth && !known) onSize(im.naturalWidth, im.naturalHeight);
+      }}
+      onLoad={(e) => onSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+    />
   );
 }
 

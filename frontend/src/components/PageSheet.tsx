@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Box, type BoxProps } from "@mantine/core";
 
-import { withAcct } from "../api";
+import { usePageSrc } from "../lib/pageCache";
 
 /**
  * Jedna strona dokumentu jako „biała kartka” (obraz z serwera, ze znakiem wodnym, bez możliwości pobrania:
  * obraz nie reaguje na dotyk ani przeciąganie). Do wczytania kartka ma proporcje A4, potem proporcje strony –
  * strona pozioma (np. rzut mieszkania) nie zostawia pod sobą pustego pola.
  */
-export function PageSheet({ index, src, ...rest }: { index: number; src: string } & BoxProps) {
+/** `keep` – strona trafia do pamięci aplikacji, więc pełny ekran pokaże ją bez ponownego pobierania. */
+export function PageSheet({ index, src, keep, ...rest }: { index: number; src: string; keep?: boolean } & BoxProps) {
   const [loaded, setLoaded] = useState(false);
+  const url = usePageSrc(src, keep);
   return (
     <Box
       role="img"
@@ -26,7 +28,7 @@ export function PageSheet({ index, src, ...rest }: { index: number; src: string 
       }}
     >
       <img
-        src={withAcct(src)}
+        src={url}
         alt=""
         draggable={false}
         onLoad={() => setLoaded(true)}

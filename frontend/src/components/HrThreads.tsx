@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Alert, Anchor, Box, Button, Drawer, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
+import { IconList, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
 
 import { EmptyState } from "./States";
 import { api, errorText, shortTime, type DictionaryItem, type Employee } from "../api";
@@ -17,6 +17,7 @@ import { canDictate, canSpeak, dictate, speak, speechLang, stopSpeaking } from "
 import { MasterDetail, useNarrowArea } from "./MasterDetail";
 import { AttachButton, MsgAttachments, PendingFiles, usePendingFiles, type MsgFile, type Pending } from "./MessageFiles";
 import { EmployeeAside } from "./EmployeeAside";
+import { RecipientListsDialog, SaveAsList, useRecipientLists } from "./RecipientLists";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
 import { ActionSheet, CompactEmpty, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
@@ -1171,94 +1172,8 @@ type Preset = { id: string; name: string };
 type Pick = { id: string; name: string; number?: string };
 type PickGroup = { key: string; label: string; ids: string[] };
 
-/**
- * „+ Grupa” w Nowej wiadomości: agencja / wydział (jak w Komunikatach) → wszystkie osoby z kontem w aplikacji.
- * Komputer – okienko przy linku, telefon – arkusz od dołu.
- */
-function GroupAdd({ phone, room, onAdd }: { phone?: boolean; room: number; onAdd: (g: PickGroup, people: Pick[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const [agency, setAgency] = useState<string | null>(null);
-  const [dept, setDept] = useState<string | null>(null);
-  const agencies = useQuery({ queryKey: ["agencies"], queryFn: () => api<DictionaryItem[]>("/agencies"), enabled: open });
-  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api<DictionaryItem[]>("/departments"), enabled: open });
-  const opts = (d?: DictionaryItem[]) => (d ?? []).filter((x) => x.is_active).map((x) => ({ value: String(x.id), label: x.name }));
-  const q = new URLSearchParams();
-  if (agency) q.set("agency_id", agency);
-  if (dept) q.set("department_id", dept);
-  const res = useQuery({
-    queryKey: ["group-pick", agency, dept],
-    queryFn: () => api<{ label: string; people: { employee_id: number; name: string; number: string }[]; without_account: number }>(`/hr-messages/group-pick?${q}`),
-    enabled: open && !!(agency || dept),
-  });
-  const n = res.data?.people.length ?? 0;
-  const tooMany = n > room;
-  const close = () => {
-    setOpen(false);
-    setAgency(null);
-    setDept(null);
-  };
-  const add = () => {
-    if (!res.data) return;
-    onAdd(
-      { key: `${agency ?? ""}-${dept ?? ""}`, label: res.data.label, ids: res.data.people.map((p) => String(p.employee_id)) },
-      res.data.people.map((p) => ({ id: String(p.employee_id), name: p.name, number: p.number })),
-    );
-    close();
-  };
-  const body = (
-    <Stack gap="sm">
-      <Select size={phone ? "md" : "sm"} label="Agencja" placeholder="Wszystkie" clearable data={opts(agencies.data)} value={agency} onChange={setAgency} comboboxProps={{ withinPortal: !!phone }} />
-      <Select size={phone ? "md" : "sm"} label="Wydział" placeholder="Wszystkie" clearable data={opts(departments.data)} value={dept} onChange={setDept} comboboxProps={{ withinPortal: !!phone }} />
-      {res.data && (
-        <Text size="sm" c="dimmed">
-          {n === 0 ? "Nikt z tej grupy nie ma konta w aplikacji." : `${n} os. z kontem w aplikacji`}
-        </Text>
-      )}
-      {!!res.data?.without_account && <span className="ui-hint-warn">{res.data.without_account} bez konta – nie dostaną wiadomości.</span>}
-      {tooMany && <span className="ui-hint-warn">Najwyżej 50 odbiorców naraz – zawęź grupę.</span>}
-      <div className="ui-mich-actions" data-phone={phone || undefined}>
-        <Button variant="default" size={phone ? "md" : "sm"} onClick={close}>
-          Anuluj
-        </Button>
-        <Button size={phone ? "md" : "sm"} disabled={!n || tooMany} loading={res.isFetching} onClick={add}>
-          {n ? `Dodaj ${n} os.` : "Dodaj"}
-        </Button>
-      </div>
-    </Stack>
-  );
-  if (phone)
-    return (
-      <>
-        <Button variant="default" size="md" fullWidth onClick={() => setOpen(true)}>
-          + Dodaj grupę (agencja, wydział)
-        </Button>
-        <Drawer opened={open} onClose={close} position="bottom" size="auto" radius="lg" withCloseButton={false} classNames={{ content: "ui-sheet" }} aria-label="Dodaj grupę">
-          <SheetHandle onClose={close} />
-          <div className="ui-readinfo-sheet">
-            <Text fw={600} size="lg" mb="sm">
-              Dodaj grupę
-            </Text>
-            {body}
-          </div>
-        </Drawer>
-      </>
-    );
-  return (
-    <Popover opened={open} onChange={(o) => (o ? setOpen(true) : close())} position="bottom-start" shadow="lg" radius="md" width={340} trapFocus closeOnEscape transitionProps={{ transition: "pop", duration: 180 }}>
-      <Popover.Target>
-        <button type="button" className="ui-chat-link ui-nw-grp" onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open}>
-          + Grupa
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown p="md">
-        <Text fw={600} mb="sm">
-          Dodaj grupę
-        </Text>
-        {body}
-      </Popover.Dropdown>
-    </Popover>
-  );
-}
+/** Rozwinięcie wydziału / agencji (jak w Komunikatach): aktywne osoby z kontem w aplikacji. */
+type GroupPick = { label: string; people: { employee_id: number; name: string; number: string }[]; without_account: number };
 
 function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: boolean; preset?: Preset; onCreated: (id: number) => void; onCancel: () => void; mobile?: boolean }) {
   const T = useT();
@@ -1281,6 +1196,53 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     setPicks((xs) => xs.filter((x) => !g.ids.includes(x.id) || others.has(x.id)));
   };
   const inGroup = (id: string) => groups.some((g) => g.ids.includes(id));
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  // podpowiedzi w „Do” (wariant A): osoby, listy odbiorców, wydziały i agencje w jednym polu
+  const recipientLists = useRecipientLists(staff);
+  const agencies = useQuery({ queryKey: ["agencies"], queryFn: () => api<DictionaryItem[]>("/agencies"), enabled: staff });
+  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api<DictionaryItem[]>("/departments"), enabled: staff });
+  const addSuggestion = async (v: string) => {
+    const [k, raw] = v.split(":");
+    const id = Number(raw);
+    const room = 50 - picks.length;
+    let g: GroupPick;
+    let key: string;
+    if (k === "l") {
+      const l = recipientLists.data?.find((x) => x.id === id);
+      if (!l) return;
+      g = { label: l.name, people: l.people, without_account: l.without_account };
+      key = `l${id}`;
+    } else {
+      try {
+        g = await api<GroupPick>(`/hr-messages/group-pick?${k === "d" ? "department_id" : "agency_id"}=${id}`);
+      } catch (e) {
+        setError(errorText(e));
+        return;
+      }
+      key = `${k}${id}`;
+    }
+    const fresh = g.people.filter((p) => !picks.some((x) => x.id === String(p.employee_id)));
+    if (!g.people.length) return notifications.show({ color: "orange", message: `${g.label}: nikt nie ma konta w aplikacji.` });
+    if (fresh.length > room) return notifications.show({ color: "orange", message: `Najwyżej 50 odbiorców naraz – „${g.label}” ma ${g.people.length} os.` });
+    addGroup({ key, label: g.label, ids: g.people.map((p) => String(p.employee_id)) }, g.people.map((p) => ({ id: String(p.employee_id), name: p.name, number: p.number })));
+    if (g.without_account) notifications.show({ color: "orange", message: `${g.label}: ${g.without_account} bez konta – nie dostaną wiadomości.` });
+  };
+  const sq = search.trim().toLowerCase();
+  const match = (name: string) => !sq || name.toLowerCase().includes(sq);
+  const listSuggestions = (recipientLists.data ?? []).filter((l) => !groups.some((g) => g.key === `l${l.id}`) && match(l.name));
+  const dictSuggestions = sq
+    ? [
+        ...(departments.data ?? []).filter((d) => d.is_active && match(d.name)).map((d) => ({ value: `d:${d.id}`, label: `Wydział: ${d.name}` })),
+        ...(agencies.data ?? []).filter((d) => d.is_active && match(d.name)).map((d) => ({ value: `a:${d.id}`, label: `Agencja: ${d.name}` })),
+      ].filter((o) => !groups.some((g) => g.key === o.value.replace(":", "")))
+    : [];
+  // „Zapisz jako listę”: dodane listy zostają listami, reszta (osoby, wydziały) – osobami
+  const listGroups = groups.filter((g) => g.key.startsWith("l"));
+  const saveIds = {
+    employeeIds: picks.filter((x) => !listGroups.some((g) => g.ids.includes(x.id))).map((x) => Number(x.id)),
+    listIds: listGroups.filter((g) => g.ids.some((id) => picks.some((x) => x.id === id))).map((g) => Number(g.key.slice(1))),
+  };
   const groupChips = groups
     .map((g) => ({ g, n: g.ids.filter((id) => picks.some((x) => x.id === id)).length }))
     .filter((x) => x.n > 0)
@@ -1296,11 +1258,9 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
   const togglePick = (p: { id: string; name: string; number?: string }) =>
     setPicks((xs) => (xs.some((x) => x.id === p.id) ? xs.filter((x) => x.id !== p.id) : xs.length >= 50 ? xs : [...xs, p]));
   const many = picks.length > 1;
-  const [search, setSearch] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const [body, setBody] = useDraft(`apt-draft-${staff ? "hr" : "me"}-new${preset ? `-${preset.id}` : ""}`);
   const [step, setStep] = useState<1 | 2>(preset ? 2 : 1);
-  const [error, setError] = useState<string | null>(null);
   const subjects = useQuery({ queryKey: ["thread-subjects"], queryFn: () => api<string[]>("/me/messages/subjects"), enabled: !staff });
   const people = useQuery({
     queryKey: ["thread-people", search],
@@ -1369,11 +1329,24 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
         <div className="ui-chat-body ui-form-body">
           {!onTresc ? (
             <div className="ui-form-field">
-              <span className="ui-form-label">Pracownik</span>
-              <TextInput size="md" placeholder="Wpisz nazwisko" leftSection={<IconSearch size={18} aria-hidden />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} aria-label="Szukaj pracownika" />
-              <span className="ui-form-hint">Tylko osoby z aktywnym kontem w aplikacji – inne nie przeczytałyby wiadomości. Możesz wybrać kilka osób.</span>
+              <span className="ui-form-label">Do kogo</span>
+              <TextInput size="md" placeholder="Osoba, lista, wydział lub agencja" leftSection={<IconSearch size={18} aria-hidden />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} aria-label="Szukaj pracownika" />
+              <span className="ui-form-hint">Tylko osoby z aktywnym kontem w aplikacji – inne nie przeczytałyby wiadomości. Możesz wybrać kilka osób, listę odbiorców, wydział lub agencję.</span>
               {groupChips.length > 0 && <div className="ui-nw-to">{groupChips}</div>}
-              {picks.length < 50 && <GroupAdd phone room={50 - picks.length} onAdd={addGroup} />}
+              {picks.length > 1 && <SaveAsList {...saveIds} />}
+              {(listSuggestions.length > 0 || dictSuggestions.length > 0) && picks.length < 50 && (
+                <div className="ui-group">
+                  {[...listSuggestions.slice(0, sq ? 8 : 5).map((l) => ({ value: `l:${l.id}`, label: l.name, sub: `Lista odbiorców · ${l.people.length} os.` })), ...dictSuggestions.slice(0, 6).map((o) => ({ ...o, sub: "Wszyscy z kontem w aplikacji" }))].map((o) => (
+                    <UnstyledButton key={o.value} className="ui-pick-row" onClick={() => { setSearch(""); void addSuggestion(o.value); }}>
+                      <span className="ui-thread-avatar" aria-hidden>{o.value.startsWith("l") ? <IconList size={20} /> : <IconUsers size={20} />}</span>
+                      <span className="ui-row-text">
+                        <span className="ui-thread-name">{o.label}</span>
+                        <span className="ui-thread-snip">{o.sub}</span>
+                      </span>
+                    </UnstyledButton>
+                  ))}
+                </div>
+              )}
               {(() => {
                 const list = (people.data ?? []).slice(0, 8);
                 const extra = picks.filter((x) => !list.some((p) => String(p.employee_id) === x.id)).map((x) => ({ employee_id: Number(x.id), number: x.number ?? "", name: x.name }));
@@ -1514,27 +1487,37 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
               <Select
                 className="ui-nw-add"
                 aria-label="Pracownik"
-                placeholder={picks.length ? "Dodaj osobę" : "Wpisz nazwisko"}
+                placeholder={picks.length ? "Dopisz osobę lub listę" : "Osoba, lista, wydział lub agencja"}
                 searchable
-                data={(people.data ?? [])
-                  .filter((p) => !picks.some((x) => x.id === String(p.employee_id)))
-                  .map((p) => ({ value: String(p.employee_id), label: `${p.name} · ${p.number}` }))}
+                data={[
+                  ...(listSuggestions.length ? [{ group: "Listy odbiorców", items: listSuggestions.map((l) => ({ value: `l:${l.id}`, label: `${l.name} · ${l.people.length} os.` })) }] : []),
+                  ...((people.data ?? []).some((p) => !picks.some((x) => x.id === String(p.employee_id)))
+                    ? [{ group: "Osoby", items: (people.data ?? []).filter((p) => !picks.some((x) => x.id === String(p.employee_id))).map((p) => ({ value: `p:${p.employee_id}`, label: `${p.name} · ${p.number}` })) }]
+                    : []),
+                  ...(dictSuggestions.length ? [{ group: "Wydział / agencja", items: dictSuggestions }] : []),
+                ]}
                 value={null}
                 onChange={(v) => {
-                  const p = (people.data ?? []).find((x) => String(x.employee_id) === v);
-                  if (p) togglePick({ id: v!, name: p.name, number: p.number });
+                  if (!v) return;
                   setSearch("");
+                  if (!v.startsWith("p:")) return void addSuggestion(v);
+                  const p = (people.data ?? []).find((x) => `p:${x.employee_id}` === v);
+                  if (p) togglePick({ id: String(p.employee_id), name: p.name, number: p.number });
                 }}
                 searchValue={search}
                 onSearchChange={setSearch}
-                nothingFoundMessage="Brak pracownika z aktywnym kontem"
+                nothingFoundMessage="Brak osoby, listy ani wydziału"
                 filter={({ options }) => options}
               />
             )}
-            {picks.length < 50 && <GroupAdd room={50 - picks.length} onAdd={addGroup} />}
           </div>
         )}
       </div>
+      {staff && picks.length > 1 && (
+        <div className="ui-nw-save">
+          <SaveAsList {...saveIds} />
+        </div>
+      )}
       {many && <div className="ui-nw-field">
         <span className="ui-nw-label">{T("Tryb")}</span>
         {modeSwitch}
@@ -1609,6 +1592,7 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
   const base = staff ? "/hr-messages" : "/me/messages";
   const mobile = useIsPhone();
   const [openId, setOpenId] = useUrlOpen();
+  const [listsOpen, setListsOpen] = useState(false);
   const [composing, setComposing] = useState(!!preset);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -1705,7 +1689,9 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
           title={T("Wiadomości")}
           subtitle={view === "active" && unreadN ? `${unreadN} ${T("nieprzeczytane")}` : undefined}
           action={{ label: T("Nowa wiadomość"), icon: <IconPencil size={22} />, onClick: compose }}
+          extra={staff ? { label: "Listy odbiorców", icon: <IconList size={22} />, onClick: () => setListsOpen(true) } : undefined}
         />
+        {staff && <RecipientListsDialog opened={listsOpen} onClose={() => setListsOpen(false)} />}
         {staff && (
           <TextInput size="md" aria-label="Szukaj wiadomości" placeholder="Nazwisko lub temat" leftSection={<IconSearch size={18} aria-hidden />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
         )}
@@ -1804,7 +1790,11 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
       head={
         <div className="ui-inbox-head">
           <Title order={1}>{staff ? "Wiadomości" : T("Napisz do kadr")}</Title>
-          <Button onClick={compose}>{T("Nowa wiadomość")}</Button>
+          <Group gap={8} wrap="nowrap">
+            <Button onClick={compose}>{T("Nowa wiadomość")}</Button>
+            {staff && <RowMenu label="Wiadomości" items={[{ label: "Listy odbiorców", icon: <IconList size={16} />, onClick: () => setListsOpen(true) }]} />}
+          </Group>
+          {staff && <RecipientListsDialog opened={listsOpen} onClose={() => setListsOpen(false)} />}
         </div>
       }
       aside={staff && !composing && openRow?.employee_id ? <EmployeeAside employeeId={openRow.employee_id} threadId={openRow.id} /> : undefined}

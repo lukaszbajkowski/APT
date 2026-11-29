@@ -2422,3 +2422,5 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-av-page[data-loading] img{opacity:0}
 @keyframes ui-av-skel{to{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.ui-av-page[data-loading]{animation:none}}
+/* Nowa wiadomość: „Zapisz jako listę” pod polem „Do” (wcięcie jak wartości pól) */
+.ui-nw-save{padding:0 var(--s-5) var(--s-2) calc(var(--s-5) + var(--s-7) + var(--s-2) + var(--s-3))}

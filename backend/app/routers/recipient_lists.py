@@ -154,12 +154,21 @@ def _apply(db: DbSession, ctx: StaffAuth, rl: RecipientList, body: ListIn) -> No
                 status.HTTP_400_BAD_REQUEST,
                 detail=f"Wspólna lista może zawierać tylko listy wspólne („{vis[c].name}” jest prywatna).",
             )
-    if rl.id is not None and not body.shared:
-        parents = [x for x in vis.values() if x.shared and any(i.child_list_id == rl.id for i in x.items)]
-        if parents:
+    if rl.id is not None and body.shared != rl.shared and rl.owner_id != ctx.user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Tylko autor listy może zmienić, kto ją widzi.")
+    if rl.id is not None and rl.shared and not body.shared:
+        # sprawdzamy wszystkie listy (także cudze prywatne) – inaczej po cichu straciłyby te osoby
+        parents = db.scalars(
+            select(RecipientList)
+            .join(RecipientListItem, RecipientListItem.list_id == RecipientList.id)
+            .where(RecipientListItem.child_list_id == rl.id)
+        ).unique()
+        bad = [x for x in parents if x.shared or x.owner_id != rl.owner_id]
+        if bad:
+            where = f"listy „{bad[0].name}”" if bad[0].id in vis else "listy innej osoby z kadr"
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                detail=f"Lista jest częścią wspólnej listy „{parents[0].name}” – musi zostać wspólna.",
+                detail=f"Lista jest częścią {where} – musi zostać wspólna (inaczej tamta straci te osoby).",
             )
     emp_ids = list(dict.fromkeys(body.employee_ids))
     if emp_ids:

@@ -33,7 +33,7 @@ export function useRecipientLists(enabled = true) {
 const osob = (n: number) => `${n} os.`;
 
 /** Nazwa + kto widzi – wspólne pola zapisu i edycji. */
-function NameShared({ name, setName, shared, setShared, phone }: { name: string; setName: (v: string) => void; shared: boolean; setShared: (v: boolean) => void; phone?: boolean }) {
+function NameShared({ name, setName, shared, setShared, phone, lockedBy }: { name: string; setName: (v: string) => void; shared: boolean; setShared: (v: boolean) => void; phone?: boolean; /** cudza lista – „kto widzi” zmienia tylko autor */ lockedBy?: string | null }) {
   return (
     <>
       <TextInput size={phone ? "md" : "sm"} label="Nazwa" placeholder="Np. Brygadziści – zmiana A" maxLength={120} value={name} onChange={(e) => setName(e.currentTarget.value)} />
@@ -46,11 +46,17 @@ function NameShared({ name, setName, shared, setShared, phone }: { name: string;
           size={phone ? "md" : "sm"}
           value={shared ? "shared" : "mine"}
           onChange={(v) => setShared(v === "shared")}
+          disabled={lockedBy !== undefined}
           data={[
             { value: "mine", label: "Tylko ja" },
             { value: "shared", label: "Wszyscy z kadr" },
           ]}
         />
+        {lockedBy !== undefined && (
+          <Text size="xs" c="dimmed">
+            Zmienia tylko autor{lockedBy ? `: ${lockedBy}` : ""}.
+          </Text>
+        )}
       </Stack>
     </>
   );
@@ -118,11 +124,35 @@ export function SaveAsList({ employeeIds, listIds }: { employeeIds: number[]; li
 
 type Member = { kind: "person" | "list"; id: number; name: string; number?: string | null };
 
+/** Usuwanie listy z potwierdzeniem – z menu wiersza i z okna edycji. */
+function useDeleteList(lists: RecipientList[], onDone?: () => void) {
+  const qc = useQueryClient();
+  const confirm = useConfirm();
+  const del = useMutation({
+    mutationFn: (l: RecipientList) => api(`/recipient-lists/${l.id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["recipient-lists"] });
+      onDone?.();
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
+  });
+  const ask = (l: RecipientList) => {
+    const parents = lists.filter((x) => x.contains.includes(l.id) && x.items.some((i) => i.kind === "list" && i.id === l.id));
+    confirm({
+      title: `Usunąć listę „${l.name}”?`,
+      message: parents.length ? `Zniknie też z list: ${parents.map((p) => `„${p.name}”`).join(", ")}. Wysłane wiadomości zostają.` : "Wysłane wiadomości zostają.",
+      confirmLabel: "Usuń listę",
+      danger: true,
+    }).then((ok) => ok && del.mutate(l));
+  };
+  return { ask, pending: del.isPending };
+}
+
 /** Edycja (albo nowa) lista: nazwa, kto widzi, odbiorcy – osoby i inne listy z jednego pola podpowiedzi. */
 function ListEditor({ list, lists, onClose }: { list: RecipientList | null; lists: RecipientList[]; onClose: () => void }) {
   const phone = useIsPhone();
   const qc = useQueryClient();
-  const confirm = useConfirm();
+  const remove = useDeleteList(lists, onClose);
   const [name, setName] = useState(list?.name ?? "");
   const [shared, setShared] = useState(list?.shared ?? false);
   const [members, setMembers] = useState<Member[]>(list?.items.map((i) => ({ kind: i.kind, id: i.id, name: i.name, number: i.number })) ?? []);
@@ -159,15 +189,6 @@ function ListEditor({ list, lists, onClose }: { list: RecipientList | null; list
     },
     onError: (e) => setError(errorText(e)),
   });
-  const del = useMutation({
-    mutationFn: () => api(`/recipient-lists/${list!.id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["recipient-lists"] });
-      onClose();
-    },
-    onError: (e) => setError(errorText(e)),
-  });
-  const parents = list ? lists.filter((l) => l.contains.includes(list.id)) : [];
   return (
     <FormDialog
       opened
@@ -178,7 +199,7 @@ function ListEditor({ list, lists, onClose }: { list: RecipientList | null; list
     >
       <Stack gap="sm">
         {error && <Alert color="red">{error}</Alert>}
-        <NameShared name={name} setName={setName} shared={shared} setShared={setShared} phone={phone} />
+        <NameShared name={name} setName={setName} shared={shared} setShared={setShared} phone={phone} lockedBy={list && !list.mine ? list.owner_name : undefined} />
         <Stack gap={4}>
           <Text size="sm" fw={600}>
             Odbiorcy
@@ -237,15 +258,8 @@ function ListEditor({ list, lists, onClose }: { list: RecipientList | null; list
             color="red"
             leftSection={<IconTrash size={16} />}
             style={{ alignSelf: "flex-start" }}
-            loading={del.isPending}
-            onClick={() =>
-              confirm({
-                title: `Usunąć listę „${list.name}”?`,
-                message: parents.length ? `Zniknie też z list: ${parents.map((p) => `„${p.name}”`).join(", ")}. Wysłane wiadomości zostają.` : "Wysłane wiadomości zostają.",
-                confirmLabel: "Usuń listę",
-                danger: true,
-              }).then((ok) => ok && del.mutate())
-            }
+            loading={remove.pending}
+            onClick={() => remove.ask(list)}
           >
             Usuń listę
           </Button>
@@ -260,6 +274,7 @@ export function RecipientListsDialog({ opened, onClose }: { opened: boolean; onC
   const lists = useRecipientLists(opened);
   const [editing, setEditing] = useState<RecipientList | "new" | null>(null);
   const rows = lists.data ?? [];
+  const remove = useDeleteList(rows);
   return (
     <>
       <FormDialog opened={opened && !editing} onClose={onClose} title="Listy odbiorców" subtitle="Do szybkiego wybierania w polu „Do”" cancel={false} primary={{ label: "Nowa lista", onClick: () => setEditing("new") }}>
@@ -285,7 +300,7 @@ export function RecipientListsDialog({ opened, onClose }: { opened: boolean; onC
                 trailing={
                   <span style={{ display: "flex", gap: "var(--s-2)", alignItems: "center", flex: "none" }}>
                     <StatusBadge tone="neutral">{l.shared ? "Wspólna" : "Twoja"}</StatusBadge>
-                    <RowMenu label={l.name} items={[{ label: "Edytuj", icon: <IconEdit size={16} />, onClick: () => setEditing(l) }]} />
+                    <RowMenu label={l.name} items={[{ label: "Edytuj", icon: <IconEdit size={16} />, onClick: () => setEditing(l) }]} danger={{ label: "Usuń", icon: <IconTrash size={16} />, onClick: () => remove.ask(l) }} />
                   </span>
                 }
               />

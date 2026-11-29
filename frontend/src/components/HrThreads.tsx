@@ -1247,12 +1247,21 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     .map((g) => ({ g, n: g.ids.filter((id) => picks.some((x) => x.id === id)).length }))
     .filter((x) => x.n > 0)
     .map(({ g, n }) => (
-      <span className="ui-nw-chip" key={`g${g.key}`}>
+      // najechanie / dotknięcie kafelka pokazuje, kto jest w środku
+      <Tooltip
+        key={`g${g.key}`}
+        multiline
+        w={260}
+        events={{ hover: true, focus: true, touch: true }}
+        label={picks.filter((x) => g.ids.includes(x.id)).map((x) => x.name).slice(0, 15).join(", ") + (n > 15 ? ` i ${n - 15} innych` : "")}
+      >
+      <span className="ui-nw-chip" tabIndex={0}>
         {g.label} · {n} os.
         <UnstyledButton className="ui-nw-chipx" onClick={() => dropGroup(g)} aria-label={`Usuń grupę – ${g.label}`}>
           <IconX size={14} />
         </UnstyledButton>
       </span>
+      </Tooltip>
     ));
   const employee = picks[0]?.id ?? null;
   const togglePick = (p: { id: string; name: string; number?: string }) =>

@@ -40,7 +40,7 @@ def test_lists_private_shared_nested(hr, emp, make_user):  # noqa: F811
     assert r.status_code == 400
     # lista w wspólnej liście nie może stać się prywatna
     r = _put(hr, a["id"], name="Zmiana A", shared=False, employee_ids=[emp])
-    assert r.status_code == 400 and "wspólnej" in r.json()["detail"]
+    assert r.status_code == 400 and "musi zostać wspólna" in r.json()["detail"]
     # prywatna lista: inny pracownik kadr jej nie widzi i nie może jej użyć
     mine = hr.post("/api/recipient-lists", json={"name": "Moja", "employee_ids": [eid2]}).json()
     other = _other_hr(make_user)
@@ -54,6 +54,24 @@ def test_lists_private_shared_nested(hr, emp, make_user):  # noqa: F811
     assert hr.delete(f"/api/recipient-lists/{a['id']}").status_code == 204
     b2 = next(x for x in hr.get("/api/recipient-lists").json() if x["id"] == b["id"])
     assert b2["contains"] == [] and [i["kind"] for i in b2["items"]] == ["person"]
+
+
+def test_list_sharing_rules(hr, emp, make_user):  # noqa: F811
+    eid2, _ = _second_account(hr)
+    body = {"name": "Wspólna", "shared": True, "employee_ids": [eid2]}
+    shared = hr.post("/api/recipient-lists", json=body).json()
+    other = _other_hr(make_user)
+    # tylko autor zmienia „kto widzi”
+    r = _put(other, shared["id"], name="Wspólna", shared=False, employee_ids=[eid2])
+    assert r.status_code == 403
+    # cudza prywatna lista zawiera wspólną – wspólna nie może stać się prywatna (tamta straciłaby osoby)
+    p = other.post("/api/recipient-lists", json={"name": "Moja", "list_ids": [shared["id"]]})
+    assert p.status_code == 201, p.text
+    r = _put(hr, shared["id"], name="Wspólna", shared=False, employee_ids=[eid2])
+    assert r.status_code == 400 and "innej osoby" in r.json()["detail"]
+    # zmiana składu przez kogoś z kadr (bez zmiany „kto widzi”) jest dozwolona
+    r = _put(other, shared["id"], name="Wspólna 2", shared=True, employee_ids=[eid2, emp])
+    assert r.status_code == 200
 
 
 def test_lists_need_staff_and_items(hr, emp):  # noqa: F811

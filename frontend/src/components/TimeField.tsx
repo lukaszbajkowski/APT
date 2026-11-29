@@ -166,6 +166,8 @@ export function TimeField({ value, onChange, minuteStep = 1, style, className, .
       <Popover.Target>
         <TextInput
           {...rest}
+          // otwiera listę godzin (Popover dodaje aria-expanded / aria-haspopup) – dla czytnika to lista rozwijana
+          role="combobox"
           inputMode={touch ? "none" : "numeric"}
           readOnly={touch || rest.readOnly}
           autoComplete="off"

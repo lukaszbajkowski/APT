@@ -44,6 +44,7 @@ export interface ThreadRow {
   is_group?: boolean;
   member_count?: number;
   batch_size?: number | null;
+  group_name?: string | null;
 }
 interface Thread {
   id: number;
@@ -257,7 +258,7 @@ function GroupNameDialog({ t, base, opened, onClose, onSaved }: { t: Thread; bas
       {error && <Alert color="red">{error}</Alert>}
       <TextInput data-autofocus size={phone ? "md" : "sm"} label="Nazwa grupy" placeholder={(t.members ?? []).slice(0, 3).map((m) => m.name).join(", ")} maxLength={80} value={name} onChange={(e) => setName(e.currentTarget.value)} />
       <Text size="xs" c="dimmed">
-        Widzą ją tylko kadry. Puste pole – nazwiska uczestników.
+        Widzą ją wszyscy w rozmowie. Puste pole – nazwiska uczestników.
       </Text>
     </>
   );
@@ -284,6 +285,9 @@ function GroupNameDialog({ t, base, opened, onClose, onSaved }: { t: Thread; bas
     </FormDialog>
   );
 }
+
+/** Tytuł rozmowy u pracownika: nazwa grupy (nadana przez kadry), inaczej temat. */
+const ownTitle = (t: { subject: string; group_name?: string | null }) => t.group_name || t.subject;
 
 /** Szkielet rozmowy do wczytania – dymki naprzemiennie, jak w rozmowie (bez przeskoku po wczytaniu). */
 const chatSkeleton = (
@@ -909,7 +913,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
               {t.employee_name}
             </Anchor>
           ) : (
-            <Text fw={600}>{staff ? (t?.employee_name ?? "…") : (t?.subject ?? "…")}</Text>
+            <Text fw={600}>{staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}</Text>
           )}
           {staff && t?.employee_number && (
             <Text span size="sm" c="dimmed" className="ui-mono">
@@ -921,7 +925,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             {t?.is_group
               ? staff
                 ? [t.subject, groupNote(t, T)].join(" · ")
-                : [T("Kadry"), ...(t.members ?? []).map((x) => x.name)].join(", ")
+                : [t.group_name ? t.subject : null, [T("Kadry"), ...(t.members ?? []).map((x) => x.name)].join(", ")].filter(Boolean).join(" · ")
               : staff
                 ? [t?.subject, t ? groupNote(t, T) : null, emp.data ? [emp.data.position?.name, emp.data.department?.name, emp.data.agency?.name].filter(Boolean).join(", ") : null].filter(Boolean).join(" · ")
                 : T("Kadry")}
@@ -945,8 +949,6 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 {T(THREAD_STATUS[t.status].label)}
               </Text>
             )}
-            {staff && !t.is_group && t.employee_id && <AsideToggle show="Pokaż pasek pracownika" hide="Schowaj pasek pracownika" />}
-            {staff && t.is_group && <AsideToggle show="Pokaż uczestników" hide="Schowaj uczestników" />}
             <RowMenu
               label={t.subject}
               items={[
@@ -956,6 +958,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 { label: T("Archiwizuj"), icon: <IconArchive size={16} />, onClick: () => archive.mutate(true), hidden: t.archived || t.status !== "done" },
               ]}
             />
+            {staff && !t.is_group && t.employee_id && <AsideToggle show="Pokaż pasek pracownika" hide="Schowaj pasek pracownika" />}
+            {staff && t.is_group && <AsideToggle show="Pokaż uczestników" hide="Schowaj uczestników" />}
           </Group>
         )}
       </div>
@@ -1211,9 +1215,9 @@ function MobileChat(props: {
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
         <span className={t ? "ui-chat-title ui-chat-in" : "ui-chat-title"}>
-          <span className="ui-chat-name">{staff ? (t?.employee_name ?? "…") : (t?.subject ?? "…")}</span>
+          <span className="ui-chat-name">{staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}</span>
           <span className="ui-chat-sub">
-            {staff ? `${t?.subject ?? ""}${t?.employee_number ? ` · nr ${t.employee_number}` : ""}` : T("Kadry")}
+            {staff ? `${t?.subject ?? ""}${t?.employee_number ? ` · nr ${t.employee_number}` : ""}` : `${t?.group_name ? `${t.subject} · ` : ""}${T("Kadry")}`}
             {t ? ` · ${T(THREAD_STATUS[t.status].label)}` : ""}
           </span>
         </span>
@@ -1349,7 +1353,7 @@ function MobileChat(props: {
         <ActionSheet
           opened={menu}
           onClose={() => setMenu(false)}
-          title={staff ? (t.employee_name ?? "") : t.subject}
+          title={staff ? (t.employee_name ?? "") : ownTitle(t)}
           subtitle={`${T("Status")}: ${T(THREAD_STATUS[t.status].label).toLowerCase()}${tl ? ` · ${tl.exhausted ? T("Miesięczny limit tłumaczeń wykorzystany – wróci od początku miesiąca.") : T("„Przetłumacz” wysyła treść jednej wiadomości do Google Cloud Translation.")}` : ""}`}
           actions={[
             ...statusActions,
@@ -2027,6 +2031,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
     setOpenId(null);
     setComposing(false);
   };
+  // pasek obok rozmowy z samej rozmowy (ta sama pamięć co rozmowa) – także gdy nie ma jej w bieżącej zakładce listy
+  const openThread = useQuery({ queryKey: ["thread", base, openId], queryFn: () => api<Thread>(`${base}/${openId}`), enabled: staff && !mobile && !!openId });
   if (mobile && showList) {
     const unreadN = rows.filter((t) => t.unread).length;
     const newN = counts.data?.new ?? 0;
@@ -2080,7 +2086,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                   <div className="ui-group">
                     {rs.map((t) => {
                       // pracownik rozmawia zawsze z kadrami, więc wiersz rozpoznaje po temacie
-                      const name = staff ? (t.employee_name ?? "") : t.subject;
+                      const name = staff ? (t.employee_name ?? "") : ownTitle(t);
                       const snip = (t.last_from_staff === staff ? T("Ty:") + " " : "") + (t.preview || t.subject);
                       return (
                         <SwipeRow key={`${t.id}${bumpOf(t) ?? ""}`} actions={rowActions(t)} menuTitle={name} menuSubtitle={t.subject !== name ? t.subject : undefined}>
@@ -2092,7 +2098,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                               <span className="ui-thread-time">{shortTime(t.updated_at)}</span>
                             </span>
                             <span className="ui-thread-line">
-                              <span className="ui-thread-snip">{[staff ? t.subject : null, groupNote(t, T), snip].filter(Boolean).join(" · ")}</span>
+                              <span className="ui-thread-snip">{[staff || t.group_name ? t.subject : null, groupNote(t, T), snip].filter(Boolean).join(" · ")}</span>
                               {t.unread ? (
                                 <span className="ui-thread-count" aria-label={`${T("Nieprzeczytane")}: ${t.unread_count || 1}`}>{t.unread_count || 1}</span>
                               ) : null}
@@ -2130,8 +2136,6 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
     setOpenId(null);
   };
   const openRow = rows.find((r) => r.id === openId);
-  // pasek obok rozmowy z samej rozmowy (ta sama pamięć co rozmowa) – także gdy nie ma jej w bieżącej zakładce listy
-  const openThread = useQuery({ queryKey: ["thread", base, openId], queryFn: () => api<Thread>(`${base}/${openId}`), enabled: staff && !mobile && !!openId });
   const side = openThread.data?.id === openId ? openThread.data : openRow;
   return (
     <div ref={pageRef}>
@@ -2202,7 +2206,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                 />
               ))}
             {rows.map((t) => {
-              const name = staff ? (t.employee_name ?? "") : t.subject;
+              const name = staff ? (t.employee_name ?? "") : ownTitle(t);
               return (
                 <UnstyledButton
                   key={`${t.id}${bumpOf(t) ?? ""}`}
@@ -2221,7 +2225,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                   </span>
                   <span className="ui-inrow-time">{shortTime(t.updated_at)}</span>
                   {(staff || groupNote(t, T)) && (
-                    <span className="ui-inrow-sub">{[staff ? t.subject : null, groupNote(t, T)].filter(Boolean).join(" · ")}</span>
+                    <span className="ui-inrow-sub">{[staff || t.group_name ? t.subject : null, groupNote(t, T)].filter(Boolean).join(" · ")}</span>
                   )}
                   <span className="ui-inrow-pv">{(t.last_from_staff === staff ? T("Ty:") + " " : "") + t.preview}</span>
                   {t.status === "done" && <span className="ui-inrow-st">{T("zakończona")}</span>}

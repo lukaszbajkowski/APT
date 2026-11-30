@@ -111,6 +111,7 @@ class ThreadRow(BaseModel):
     is_group: bool = False
     member_count: int = 0
     batch_size: int | None = None
+    group_name: str | None = None
 
 
 def _ename(e: Employee) -> str:
@@ -244,7 +245,7 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         employee_number=format_number(t.employee.number) if staff and t.employee else None,
         # ✓✓: w grupie dopiero, gdy przeczytali wszyscy pozostali (najwcześniejszy odczyt)
         hr_seen_at=t.staff_seen_at if t.is_group and not staff else None,
-        group_name=t.group_name if staff else None,
+        group_name=t.group_name,
         other_seen_at=None if not others_seen or None in others_seen else min(others_seen),
     )
 
@@ -384,6 +385,7 @@ def _row(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         is_group=t.is_group,
         member_count=len(t.members),
         batch_size=t.batch_size if staff else None,
+        group_name=t.group_name,
     )
 
 

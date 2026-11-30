@@ -875,7 +875,7 @@ class HrThread(Base):
     batch_size: Mapped[int | None] = mapped_column(Integer)
     is_group: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     subject: Mapped[str] = mapped_column(String(80), nullable=False)
-    # rozmowa grupowa: własna nazwa od kadr (widzą ją tylko kadry; bez niej – nazwiska uczestników)
+    # rozmowa grupowa: własna nazwa od kadr (widzą ją wszyscy w rozmowie; bez niej – nazwiska)
     group_name: Mapped[str | None] = mapped_column(String(80))
     status: Mapped[str] = mapped_column(String(12), default="new", nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(

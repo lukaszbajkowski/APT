@@ -435,8 +435,9 @@ def test_group_name(me, hr, emp):  # noqa: F811
     assert r.json()["employee_name"] == "Brygada A"
     row = next(x for x in hr.get("/api/hr-messages", params={"q": "Brygada"}).json() if x["id"] == tid)
     assert row["employee_name"] == "Brygada A"
-    # nazwa tylko dla kadr; pusta przywraca nazwiska
-    assert me.get(f"/api/me/messages/{tid}").json()["group_name"] is None
+    # nazwę widzą też uczestnicy (rozmowa i lista); pusta przywraca nazwiska
+    assert me.get(f"/api/me/messages/{tid}").json()["group_name"] == "Brygada A"
+    assert next(x for x in me.get("/api/me/messages").json() if x["id"] == tid)["group_name"] == "Brygada A"
     assert hr.post(f"/api/hr-messages/{tid}/name", json={"name": ""}).json()["group_name"] is None
     one = hr.post("/api/hr-messages", json={"employee_ids": [emp], "subject": "Inna", "body": "x"}).json()
     assert hr.post(f"/api/hr-messages/{one['id']}/name", json={"name": "X"}).status_code == 400

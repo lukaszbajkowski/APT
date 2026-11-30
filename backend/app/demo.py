@@ -655,6 +655,7 @@ def restore_snapshot(db: Session) -> None:
 
 SCENARIOS: dict[str, dict] = {
     "nowa-osoba": {
+        "summary": "Zgłoszenie od agencji → przyjęcie → zdjęcie → wydruk karty",
         "title": "Nowa osoba od zgłoszenia do karty",
         "steps": [
             "Zgłoszenia nowych osób → otwórz zgłoszenie od agencji i przyjmij je.",
@@ -664,6 +665,7 @@ SCENARIOS: dict[str, dict] = {
         "link": "/zgloszenia",
     },
     "wygasajace": {
+        "summary": "Kilka osób z terminem za 2–7 dni w „Dziś → Odnów”",
         "title": "Wygasające badania i szkolenia",
         "steps": [
             "Dziś → sekcja „Odnów”: kilka osób ma badania i szkolenia ważne jeszcze tylko kilka dni.",
@@ -673,6 +675,7 @@ SCENARIOS: dict[str, dict] = {
         "link": "/",
     },
     "komunikat": {
+        "summary": "Po kilku sekundach część osób potwierdza przeczytanie",
         "title": "Komunikat do wydziału z potwierdzeniem",
         "steps": [
             "Komunikaty → Nowy komunikat do wydziału Produkcja (wymaga potwierdzenia).",
@@ -682,6 +685,7 @@ SCENARIOS: dict[str, dict] = {
         "link": "/komunikaty",
     },
     "rozmowa": {
+        "summary": "Odpowiedz – pracownik odpisze po chwili",
         "title": "Rozmowa z pracownikiem",
         "steps": [
             "Wiadomości → odpowiedz na pytanie o grafik.",

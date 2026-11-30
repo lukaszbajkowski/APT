@@ -3,9 +3,8 @@
  * pasek nad treścią, „Otwórz tryb demo” w menu konta, pytanie o losowe dane w formularzu, ekran logowania piaskownicy.
  */
 import { useRef, useState } from "react";
-import { Alert, Anchor, Button, Group, Menu, Text } from "@mantine/core";
+import { Alert, Anchor, Button, Group, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconFlask } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth";
@@ -39,14 +38,13 @@ export function DemoBanner() {
   );
 }
 
-/** Pozycja w menu konta (prawdziwa aplikacja, administrator): piaskownica w nowej karcie, wejście przepustką. */
-export function OpenDemoItem({ onDone }: { onDone?: () => void }) {
+/** Wejście do piaskownicy – celowo dyskretne: mały link na dole „Stanu systemu” (tylko administrator, tylko gdy
+ *  demo jest włączone na serwerze). Karta otwierana od razu, adres z przepustką – gdy przyjdzie z serwera. */
+export function OpenDemoLink() {
   const { me } = useAuth();
   if (!me?.demo_url) return null;
   const open = () => {
-    // karta otwierana od razu (po await przeglądarka zablokowałaby okno), adres – gdy przyjdzie przepustka
     const w = window.open("about:blank", "_blank");
-    onDone?.();
     api<{ url: string }>("/demo/handoff", { method: "POST" })
       .then(({ url }) => {
         if (w) {
@@ -60,9 +58,12 @@ export function OpenDemoItem({ onDone }: { onDone?: () => void }) {
       });
   };
   return (
-    <Menu.Item leftSection={<IconFlask size={16} />} onClick={open}>
-      Otwórz tryb demo
-    </Menu.Item>
+    <Text size="xs" c="dimmed">
+      <Anchor component="button" type="button" size="xs" c="dimmed" underline="always" onClick={open}>
+        Tryb demo (piaskownica)
+      </Anchor>{" "}
+      – osobne dane testowe, otwiera się w nowej karcie.
+    </Text>
   );
 }
 

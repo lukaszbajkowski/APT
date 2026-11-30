@@ -35,6 +35,7 @@ import {
 } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useIsPhone } from "../lib/device";
+import { OpenDemoLink } from "../components/Demo";
 
 function runState(run: Run | null | undefined, staleHours: number) {
   const stale = run
@@ -372,6 +373,7 @@ export function SystemStatusPage() {
           subtitle={detail?.info}
           actions={[]}
         />
+        <OpenDemoLink />
       </Stack>
     );
   }
@@ -588,6 +590,7 @@ export function SystemStatusPage() {
           </Paper>
         </section>
       </div>
+      <OpenDemoLink />
     </Stack>
   );
 }

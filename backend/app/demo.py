@@ -15,6 +15,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -29,6 +30,12 @@ log = logging.getLogger("uvicorn.error")
 KEEP = {"alembic_version", "countries", "training_types", "checklist_template_items", "demo_marker"}
 
 DEMO_ADMIN = "admin"
+TZ = ZoneInfo("Europe/Warsaw")  # godzina resetu po polsku (kontener działa w UTC)
+
+
+def _today() -> date:
+    return datetime.now(TZ).date()
+
 
 FIRST_M = [
     "Piotr",
@@ -79,7 +86,11 @@ def is_sandbox(db: Session) -> bool:
 def ensure_marker(db: Session) -> None:
     """Przy starcie kontenera demo: znacznik bazy piaskownicy (jedyne miejsce, gdzie powstaje)."""
     db.execute(text("CREATE TABLE IF NOT EXISTS demo_marker (id int PRIMARY KEY, last_reset date)"))
-    db.execute(text("INSERT INTO demo_marker (id) VALUES (1) ON CONFLICT DO NOTHING"))
+    # data startu jako „ostatni reset” – pierwszy start po godzinie resetu nie czyści świeżych danych
+    db.execute(
+        text("INSERT INTO demo_marker (id, last_reset) VALUES (1, :d) ON CONFLICT DO NOTHING"),
+        {"d": _today()},
+    )
     db.commit()
 
 
@@ -203,7 +214,7 @@ def reset(db: Session) -> None:
         if r[0] not in KEEP
     ]
     db.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
-    db.execute(text("UPDATE demo_marker SET last_reset = CURRENT_DATE"))
+    db.execute(text("UPDATE demo_marker SET last_reset = :d"), {"d": _today()})
     db.commit()
     db.expunge_all()  # obiekty sprzed czyszczenia (np. admin z tej sesji) już nie istnieją
     data = Path(get_settings().data_dir)
@@ -225,7 +236,7 @@ def start(session_factory) -> None:  # noqa: ANN001
         while True:
             time.sleep(300)
             try:
-                now = datetime.now()
+                now = datetime.now(TZ)
                 with session_factory() as db:
                     last = db.scalar(text("SELECT last_reset FROM demo_marker WHERE id = 1"))
                     if now.hour >= hour and last != now.date():

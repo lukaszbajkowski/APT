@@ -272,6 +272,29 @@ Na końcu wypisuje **klucz `APT_DATA_KEY` – zapisz go w menedżerze haseł**.
 Kopie: codziennie o 2:30 do `/var/backups/apt`, przechowywane 14 dni (baza `baza.dump` + pliki
 `pliki.tar.gz`). Wynik ostatniej kopii (także błędy) Administrator widzi na stronie startowej.
 
+### Tryb demo (piaskownica dla administratora)
+
+Ta sama aplikacja pod osobnym adresem, z własną bazą (`db-demo`) i wolumenem – bez dostępu do prawdziwej bazy,
+bez poczty, SMS i tłumacza. Wejście tylko z aplikacji: menu konta administratora → „Otwórz tryb demo”
+(jednorazowa przepustka na 60 s). Symulacja ról działa w demo jak zwykle. Dane: 40 losowych pracowników na start,
+reset codziennie o 3:00 (albo od razu: „Dane demo”). W formularzu „Nowy pracownik” – „Wypełnić przykładowymi danymi?”.
+
+Włączenie (sekretów nie trzeba – demo losuje własne klucze):
+
+1. Rekord DNS `A` dla adresu demo (np. `demo.aptid.pl`) na ten sam serwer. Poczekaj, aż się rozejdzie
+   (`dig +short demo.aptid.pl` pokazuje adres serwera) – inaczej Let's Encrypt odrzuci certyfikat.
+2. W `/opt/apt/.env` dopisz:
+   ```
+   APT_DEMO_DOMAIN=demo.aptid.pl
+   COMPOSE_PROFILES=demo
+   ```
+3. `aptid-aktualizuj`
+
+Wyłączenie: usuń obie linie z `.env` i `aptid-aktualizuj` (dane demo zostają w wolumenie `pgdata_demo`;
+usunięcie: `docker compose --profile demo down` i `docker volume rm apt_pgdata_demo apt_demodata`).
+Jeśli blok Caddy dla demo byłby błędny, serwer WWW startuje bez demo (prawdziwa aplikacja działa dalej) –
+szczegóły w `docker compose logs web`.
+
 ### Kopie poza serwerem (FTP / SFTP, np. hosting home.pl)
 
 ```bash

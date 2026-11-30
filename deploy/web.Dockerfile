@@ -13,4 +13,8 @@ RUN host="$(printf '%s' "$APT_DOMAIN" | cut -d, -f1 | tr -d ' ')"; \
 # Etap 2: Caddy serwuje frontend i przekazuje /api do backendu
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/demo.caddy /etc/caddy/demo.caddy
+COPY deploy/web-start.sh /usr/local/bin/web-start.sh
 COPY --from=build /app/dist /srv
+# bez APT_DEMO_DOMAIN – ta sama konfiguracja co dotąd; z nią – doklejony blok trybu demo (po walidacji)
+CMD ["/bin/sh", "/usr/local/bin/web-start.sh"]

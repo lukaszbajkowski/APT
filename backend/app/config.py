@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     demo_domain: str = ""
     # demo: adres prawdziwej aplikacji (powrót) i wewnętrzny adres jej API (realizacja przepustki)
     demo_home_url: str = ""
+    demo_home_domain: str = ""  # zapas, gdy w .env nie ma APT_PUBLIC_URL: domena aplikacji (APT_DOMAIN)
     demo_redeem_url: str = "http://api:8000"
     # demo: godzina nocnego resetu danych (czas serwera)
     demo_reset_hour: int = 3
@@ -116,4 +117,7 @@ def get_settings() -> Settings:
     s = Settings()
     if s.demo:
         _demo_keys(s)
+        host = s.demo_home_domain.split(",")[0].strip()
+        if not s.demo_home_url.startswith("https://") and host and host != "localhost":
+            s.demo_home_url = f"https://{host}"
     return s

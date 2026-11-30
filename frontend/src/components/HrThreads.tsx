@@ -5,7 +5,7 @@ import { ActionIcon, Alert, Anchor, Box, Button, Group, Popover, ScrollArea, Seg
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
+import { IconAddressBook, IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
 
 import { EmptyState, useChatOfflineBar, useOnline } from "./States";
 import { enqueue, isRetryable, newKey as newMessageKey, post as postQueued, remove as removeQueued, retry as retryQueued, useOutbox, type Queued } from "../lib/outbox";
@@ -19,7 +19,7 @@ import { canDictate, canSpeak, dictate, speak, speechLang, stopSpeaking } from "
 import { MasterDetail, useNarrowArea } from "./MasterDetail";
 import { AttachButton, MsgAttachments, PendingFiles, usePendingFiles, type MsgFile, type Pending } from "./MessageFiles";
 import { EmployeeAside } from "./EmployeeAside";
-import { RecipientListsDialog, SaveAsList, useRecipientLists } from "./RecipientLists";
+import { SaveAsList, useRecipientLists } from "./RecipientLists";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
 import { ActionSheet, CompactEmpty, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
@@ -1277,7 +1277,7 @@ type PickGroup = { key: string; label: string; ids: string[]; noacc?: number };
 /** Rozwinięcie wydziału / agencji (jak w Komunikatach): aktywne osoby z kontem w aplikacji. */
 type GroupPick = { label: string; people: { employee_id: number; name: string; number: string }[]; without_account: number };
 
-function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: boolean; preset?: Preset; onCreated: (id: number) => void; onCancel: () => void; mobile?: boolean }) {
+function NewThread({ staff, preset, presetList, onCreated, onCancel, mobile }: { staff: boolean; preset?: Preset; presetList?: number; onCreated: (id: number) => void; onCancel: () => void; mobile?: boolean }) {
   const T = useT();
   const { me: account } = useAuth();
   const qc = useQueryClient();
@@ -1367,6 +1367,13 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
   }
   const dictAll = sq ? [...combos.slice(0, 6), ...dicts.flatMap((d) => d.items.filter((i) => match(i.name)).map((i) => ({ value: `${d.k}:${i.id}`, label: `${d.label}: ${i.name}` })))] : [];
   const dictSuggestions = dictAll.filter((o) => !groups.some((g) => g.key === o.value.replace(":", "")));
+  // „Napisz do listy” (strona list odbiorców): lista od razu w „Do”, raz – po wczytaniu list
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (!presetList || presetDone.current || !recipientLists.data) return;
+    presetDone.current = true;
+    void addSuggestion(`l:${presetList}`);
+  }, [presetList, recipientLists.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // „Zapisz jako listę”: dodane listy zostają listami, reszta (osoby, wydziały) – osobami
   const listGroups = groups.filter((g) => g.key.startsWith("l"));
   const saveIds = {
@@ -1424,6 +1431,12 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
         {t}
       </Text>
     );
+    // skrót do strony list odbiorców – kto akurat wybiera, może poprawić listę
+    const manage = (
+      <Anchor component={Link} to="/listy-odbiorcow" size="xs" underline="always">
+        Zarządzaj ›
+      </Anchor>
+    );
     if (desktop) {
       // komputer: lista do zaznaczania z Wzornika – grupy i wiersze jak w Checklistach (.ui-cl-*), kwadrat z zaznaczeniem
       const all: [string, { key: string; on: boolean; toggle: () => void; name: string; sub: string }[]][] = [
@@ -1446,7 +1459,10 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
               return [
                 <div key={`g:${label}`} className="ui-cl-glabel">
                   {label}
-                  <small>{n ? `Zaznaczone: ${n} z ${items.length}` : items.length}</small>
+                  <small>
+                    {n ? `Zaznaczone: ${n} z ${items.length}` : items.length}
+                    {label !== "Osoby" && <> · {manage}</>}
+                  </small>
                 </div>,
                 ...items.map((x, i) => (
                   <div key={x.key} className="ui-cl-row" data-glast={i === items.length - 1 || undefined}>
@@ -1468,7 +1484,12 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
     }
     return (
       <>
-        {groupRows.length > 0 && head(sq ? "Listy i grupy" : "Listy")}
+        {groupRows.length > 0 && (
+          <Group justify="space-between" align="baseline">
+            {head(sq ? "Listy i grupy" : "Listy")}
+            {manage}
+          </Group>
+        )}
         {groupRows.length > 0 && (
           <div className="ui-group">
             {groupRows.map((o) => {
@@ -1813,13 +1834,13 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
 }
 
 /** Skrzynka w stylu komunikatora: lista rozmów po lewej, rozmowa po prawej (na telefonie jedno okno naraz). */
-export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }) {
+export function Messenger({ staff, preset, presetList }: { staff: boolean; preset?: Preset; /** „Napisz do listy” ze strony list odbiorców */ presetList?: number }) {
   const T = useT();
   const base = staff ? "/hr-messages" : "/me/messages";
   const mobile = useIsPhone();
+  const navigate = useNavigate();
   const [openId, setOpenId] = useUrlOpen();
-  const [listsOpen, setListsOpen] = useState(false);
-  const [composing, setComposing] = useState(!!preset);
+  const [composing, setComposing] = useState(!!preset || !!presetList);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [view, setView] = useUrlTab("widok", ["active", "archive"] as const, "active");
@@ -1915,9 +1936,8 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
           title={T("Wiadomości")}
           subtitle={view === "active" && unreadN ? `${unreadN} ${T("nieprzeczytane")}` : undefined}
           action={{ label: T("Nowa wiadomość"), icon: <IconPencil size={22} />, onClick: compose }}
-          extra={staff ? { label: "Listy odbiorców", icon: <IconList size={22} />, onClick: () => setListsOpen(true) } : undefined}
+          extra={staff ? { label: "Listy odbiorców", icon: <IconAddressBook size={22} />, onClick: () => navigate("/listy-odbiorcow") } : undefined}
         />
-        {staff && <RecipientListsDialog opened={listsOpen} onClose={() => setListsOpen(false)} />}
         {staff && (
           <TextInput size="md" aria-label="Szukaj wiadomości" placeholder="Nazwisko lub temat" leftSection={<IconSearch size={18} aria-hidden />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
         )}
@@ -2018,10 +2038,9 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
           <Title order={1}>{staff ? "Wiadomości" : T("Napisz do kadr")}</Title>
           <Group gap={8} wrap="nowrap">
             <Button onClick={compose}>{T("Nowa wiadomość")}</Button>
-            {staff && <RowMenu label="Wiadomości" items={[{ label: "Listy odbiorców", icon: <IconList size={16} />, onClick: () => setListsOpen(true) }]} />}
+            {staff && <RowMenu label="Wiadomości" items={[{ label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") }]} />}
           </Group>
-          {staff && <RecipientListsDialog opened={listsOpen} onClose={() => setListsOpen(false)} />}
-        </div>
+          </div>
       }
       aside={staff && !composing && openRow?.employee_id ? <EmployeeAside employeeId={openRow.employee_id} threadId={openRow.id} /> : undefined}
       list={
@@ -2098,7 +2117,7 @@ export function Messenger({ staff, preset }: { staff: boolean; preset?: Preset }
       }
       detail={
         composing ? (
-          <NewThread staff={staff} preset={preset} onCreated={(id) => { setComposing(false); setOpenId(id); }} onCancel={back} mobile={!!mobile} />
+          <NewThread staff={staff} preset={preset} presetList={presetList} onCreated={(id) => { setComposing(false); setOpenId(id); }} onCancel={back} mobile={!!mobile} />
         ) : openId !== null ? (
           <Conversation key={openId} base={base} id={openId} staff={staff} onBack={back} showBack={single} mobile={!!mobile} />
         ) : staff && (deskCounts.data?.new ?? 0) > 0 ? (

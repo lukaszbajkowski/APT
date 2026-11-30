@@ -44,6 +44,7 @@ const PermitsReportPage = page(() => import("./pages/PermitsReportPage"), (m) =>
 const ServiceNoticesPage = page(() => import("./pages/ServiceNoticesPage"), (m) => m.ServiceNoticesPage);
 const MyDataPage = page(() => import("./pages/MyDataPage"), (m) => m.MyDataPage);
 const SystemStatusPage = page(() => import("./pages/SystemStatusPage"), (m) => m.SystemStatusPage);
+const RecipientListsPage = page(() => import("./pages/RecipientListsPage"), (m) => m.RecipientListsPage);
 const PatternsPage = page(() => import("./pages/PatternsPage"), (m) => m.PatternsPage);
 const WorkQueuePage = page(() => import("./pages/WorkQueuePage"), (m) => m.WorkQueuePage);
 const AccessReviewPage = page(() => import("./pages/AccessReviewPage"), (m) => m.AccessReviewPage);
@@ -342,6 +343,14 @@ export function App() {
           element={
             <RequireAuth roles={["admin", "hr"]}>
               <BroadcastsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="listy-odbiorcow"
+          element={
+            <RequireAuth roles={["admin", "hr"]}>
+              <RecipientListsPage />
             </RequireAuth>
           }
         />

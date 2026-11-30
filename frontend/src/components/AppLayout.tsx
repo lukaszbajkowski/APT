@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react
 import { ActionIcon, AppShell, Avatar, Badge, Box, Group, Menu, NavLink, ScrollArea, SegmentedControl, Stack, Text, Tooltip, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { useMediaQuery } from "@mantine/hooks";
-import {
+import { IconAddressBook,
   IconBook,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -81,6 +81,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/do-zrobienia": "Do zrobienia",
   "/wiadomosci": "Wiadomości",
   "/komunikaty": "Komunikaty",
+  "/listy-odbiorcow": "Listy odbiorców",
   "/zadania": "Zadania",
   "/szkolenia": "Szkolenia",
   "/szkolenia/import": "Import szkoleń",
@@ -352,6 +353,7 @@ function AppLayoutInner() {
 
     { to: "/wiadomosci", label: "Wiadomości", icon: IconMessage, show: staff, badge: count.data?.unread ?? 0, group: "Komunikacja" },
     { to: "/komunikaty", label: "Komunikaty", icon: IconSpeakerphone, show: staff, group: "Komunikacja" },
+    { to: "/listy-odbiorcow", label: "Listy odbiorców", icon: IconAddressBook, show: staff, group: "Komunikacja" },
 
     { to: "/zadania", label: "Zadania", icon: IconListCheck, show: hasRole("admin", "hr", "manager"), group: "Kadry" },
     { to: "/szkolenia", label: "Szkolenia", icon: IconSchool, show: hasRole("admin", "hr", "manager"), group: "Kadry" },

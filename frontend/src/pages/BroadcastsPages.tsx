@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Alert, Anchor, Progress, Avatar, Badge, Box, Button, ScrollArea, UnstyledButton, Checkbox, FileButton, FileInput, Group, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { Select } from "../components/AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconArrowLeft, IconArrowRight, IconChevronRight, IconPaperclip, IconFileText, IconMaximize, IconPlus, IconSearch, IconPlayerStop, IconSpeakerphone, IconVolume, IconUsers, IconArchive, IconArchiveOff, IconBell } from "@tabler/icons-react";
+import { IconAddressBook, IconArrowLeft, IconArrowRight, IconChevronRight, IconPaperclip, IconFileText, IconMaximize, IconPlus, IconSearch, IconPlayerStop, IconSpeakerphone, IconVolume, IconUsers, IconArchive, IconArchiveOff, IconBell } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime, shortTime, type DictionaryItem } from "../api";
 import { useAuth } from "../auth";
+import { useNavigate } from "react-router-dom";
 import { PageSheet } from "../components/PageSheet";
 import { infoQuery } from "../components/AttachmentViewer";
 import { loadPage } from "../lib/pageCache";
@@ -265,12 +266,15 @@ export function BroadcastsPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [tab, setTab] = useState<"content" | "read">("content");
   useEffect(() => setTab("content"), [openId]);
-  const [composing, setComposing] = useState(false);
+  // „Komunikat do listy” ze strony list odbiorców: ?lista=ID – od razu nowy komunikat do tej listy
+  const presetList = new URLSearchParams(window.location.search).get("lista");
+  const navigate = useNavigate();
+  const [composing, setComposing] = useState(!!presetList);
   const [agency, setAgency] = useState<string | null>(null);
   const [dept, setDept] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
   // lista odbiorców (jak w „Nowa wiadomość”) – zamiast agencji / wydziału
-  const [rlist, setRlist] = useState<string | null>(null);
+  const [rlist, setRlist] = useState<string | null>(presetList && /^\d+$/.test(presetList) ? presetList : null);
   const rlists = useRecipientLists();
   const pickList = (v: string | null) => {
     setRlist(v);
@@ -501,6 +505,7 @@ export function BroadcastsPage() {
           title="Komunikaty"
           subtitle="Do grup pracowników"
           action={{ label: "Nowy komunikat", icon: <IconPlus size={22} />, onClick: () => { setComposing(true); setOpenId(null); } }}
+          extra={{ label: "Listy odbiorców", icon: <IconAddressBook size={22} />, onClick: () => navigate("/listy-odbiorcow") }}
         />
         <Segments
           value={seg}
@@ -577,7 +582,10 @@ export function BroadcastsPage() {
       head={
         <div className="ui-inbox-head">
           <Title order={1}>Komunikaty</Title>
-          <Button onClick={() => { setOpenId(null); setComposing(true); }}>Nowy komunikat</Button>
+          <Group gap={8} wrap="nowrap">
+            <Button onClick={() => { setOpenId(null); setComposing(true); }}>Nowy komunikat</Button>
+            <RowMenu label="Komunikaty" items={[{ label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") }]} />
+          </Group>
         </div>
       }
       list={

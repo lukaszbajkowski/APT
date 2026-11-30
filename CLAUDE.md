@@ -127,6 +127,8 @@ które zasady wymagają, zrób sam od razu, zamiast wypisywać je jako „nieobe
   Google Translate dla stałych tekstów. Wymaga klucza API (właściciel wpisuje go sam w `.env`, nie prosić o niego)
   i dopisania dostawcy jako podmiotu przetwarzającego w informacji RODO. Dziś jakość poprawiają: słownik
   `backend/app/i18n_glossary.py` (uk, ru, en) i ekran administratora „Tłumaczenia” (`/tlumaczenia`).
+- **Podgląd roli „Pracownik”** w „Symuluj uprawnienia” (prośba właściciela, 11.2026): admin wybiera osobę i widzi jej
+  ekrany `/moje-konto` tylko do odczytu – bez podpisywania i wysyłania w jej imieniu.
 - **Słownik dla kolejnych języków** (be, ka, hi…) – tylko z tłumaczeniem sprawdzonym przez osobę znającą język.
 - Z listy „przed startem”: pilot na jednej agencji – plan i lista kontrolna w `docs/08-pilot.md`. Test obciążenia podglądu PDF zrobiony (11.2026,
   `backend/scripts/pdf_load.py`, jeden proces uvicorn): pdfium (po kolei) to tylko ~20 ms na stronę; czas zjadały znak

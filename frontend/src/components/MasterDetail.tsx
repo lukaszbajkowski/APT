@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, Paper, Stack } from "@mantine/core";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 
 /**
  * Układ „skrzynka” (komputer): nagłówek strony z jedną akcją główną, pod nim ramka z listą po lewej,
@@ -49,7 +50,7 @@ export function MasterDetail({
         {showRight && (
           <Box style={{ flex: 1, minWidth: 0, minHeight: 0, ...(plainDetail ? {} : { display: "flex", flexDirection: "column" }) }}>{detail}</Box>
         )}
-        {aside && <aside className="ui-inbox-aside">{aside}</aside>}
+        {aside && <InboxAside>{aside}</InboxAside>}
       </Paper>
     </div>
   );
@@ -68,4 +69,38 @@ export function useNarrowArea(mobile: boolean) {
     return () => ro.disconnect();
   }, [mobile]);
   return [ref, narrow && !mobile] as const;
+}
+
+const ASIDE_KEY = "apt-aside-closed";
+
+/** Kolumna kontekstu z uchwytem na lewej krawędzi: klik chowa / pokazuje; wybór zapamiętany na tym urządzeniu. */
+function InboxAside({ children }: { children: ReactNode }) {
+  const [closed, setClosed] = useState(() => {
+    try {
+      return localStorage.getItem(ASIDE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setClosed((c) => {
+      try {
+        localStorage.setItem(ASIDE_KEY, c ? "0" : "1");
+      } catch {
+        /* bez pamięci – działa do końca wizyty */
+      }
+      return !c;
+    });
+  const label = closed ? "Pokaż pasek pracownika" : "Schowaj pasek pracownika";
+  const Icon = closed ? IconChevronLeft : IconChevronRight;
+  return (
+    <div className="ui-inbox-side" data-closed={closed || undefined}>
+      <button type="button" className="ui-inbox-grip" onClick={toggle} aria-expanded={!closed} aria-controls="ui-inbox-aside" aria-label={label} title={label}>
+        <Icon size={14} stroke={2} aria-hidden />
+      </button>
+      <aside id="ui-inbox-aside" className="ui-inbox-aside">
+        {children}
+      </aside>
+    </div>
+  );
 }

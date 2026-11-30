@@ -289,6 +289,9 @@ function GroupNameDialog({ t, base, opened, onClose, onSaved }: { t: Thread; bas
 /** Tytuł rozmowy u pracownika: nazwa grupy (nadana przez kadry), inaczej temat. */
 const ownTitle = (t: { subject: string; group_name?: string | null }) => t.group_name || t.subject;
 
+/** Uczestnicy w podpisie: trzy nazwiska i „+N” (jak nazwa grupy bez własnej nazwy) – przy 20 osobach bez ściany nazwisk. */
+const shortNames = (m: { name: string }[]) => m.slice(0, 3).map((x) => x.name).join(", ") + (m.length > 3 ? ` +${m.length - 3}` : "");
+
 /** Szkielet rozmowy do wczytania – dymki naprzemiennie, jak w rozmowie (bez przeskoku po wczytaniu). */
 const chatSkeleton = (
   <div aria-busy="true" aria-label="Wczytywanie rozmowy" style={{ display: "flex", flexDirection: "column", gap: "var(--s-3)", paddingTop: "var(--s-4)" }}>
@@ -913,7 +916,9 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
               {t.employee_name}
             </Anchor>
           ) : (
-            <Text fw={600}>{staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}</Text>
+            <Text fw={600} {...(renameDialog ? { onDoubleClick: () => setRenaming(true), title: "Kliknij dwukrotnie, aby zmienić nazwę grupy", style: { cursor: "text" } } : {})}>
+              {staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}
+            </Text>
           )}
           {staff && t?.employee_number && (
             <Text span size="sm" c="dimmed" className="ui-mono">
@@ -925,7 +930,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             {t?.is_group
               ? staff
                 ? [t.subject, groupNote(t, T)].join(" · ")
-                : [t.group_name ? t.subject : null, [T("Kadry"), ...(t.members ?? []).map((x) => x.name)].join(", ")].filter(Boolean).join(" · ")
+                : [t.group_name ? t.subject : null, [T("Kadry"), shortNames(t.members ?? [])].join(", ")].filter(Boolean).join(" · ")
               : staff
                 ? [t?.subject, t ? groupNote(t, T) : null, emp.data ? [emp.data.position?.name, emp.data.department?.name, emp.data.agency?.name].filter(Boolean).join(", ") : null].filter(Boolean).join(" · ")
                 : T("Kadry")}
@@ -1215,9 +1220,13 @@ function MobileChat(props: {
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
         <span className={t ? "ui-chat-title ui-chat-in" : "ui-chat-title"}>
-          <span className="ui-chat-name">{staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}</span>
+          <span className="ui-chat-name" onDoubleClick={props.rename}>
+            {staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}
+          </span>
           <span className="ui-chat-sub">
-            {staff ? `${t?.subject ?? ""}${t?.employee_number ? ` · nr ${t.employee_number}` : ""}` : `${t?.group_name ? `${t.subject} · ` : ""}${T("Kadry")}`}
+            {staff
+              ? [t?.subject, t?.employee_number ? `nr ${t.employee_number}` : null, t?.is_group ? `${t.members?.length ?? 0} os.` : null].filter(Boolean).join(" · ")
+              : `${t?.group_name ? `${t.subject} · ` : ""}${T("Kadry")}`}
             {t ? ` · ${T(THREAD_STATUS[t.status].label)}` : ""}
           </span>
         </span>

@@ -16,7 +16,7 @@ import { useUrlOpen, useUrlTab } from "../lib/urlState";
 import { useDraft } from "../lib/draft";
 import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
 import { canDictate, canSpeak, dictate, speak, speechLang, stopSpeaking } from "../lib/speech";
-import { MasterDetail, useNarrowArea } from "./MasterDetail";
+import { AsideToggle, MasterDetail, useNarrowArea } from "./MasterDetail";
 import { AttachButton, MsgAttachments, PendingFiles, usePendingFiles, type MsgFile, type Pending } from "./MessageFiles";
 import { EmployeeAside } from "./EmployeeAside";
 import { SaveAsList, useRecipientLists } from "./RecipientLists";
@@ -874,6 +874,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 {T(THREAD_STATUS[t.status].label)}
               </Text>
             )}
+            {staff && !t.is_group && t.employee_id && <AsideToggle show="Pokaż pasek pracownika" hide="Schowaj pasek pracownika" />}
             <RowMenu
               label={t.subject}
               items={[

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Box, Paper, Stack } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ActionIcon, Box, Paper, Stack, Tooltip } from "@mantine/core";
+import { IconLayoutSidebarRight } from "@tabler/icons-react";
 
 /**
  * Układ „skrzynka” (komputer): nagłówek strony z jedną akcją główną, pod nim ramka z listą po lewej,
@@ -72,35 +72,54 @@ export function useNarrowArea(mobile: boolean) {
 }
 
 const ASIDE_KEY = "apt-aside-closed";
+const asideSubs = new Set<() => void>();
+let asideClosed = (() => {
+  try {
+    return localStorage.getItem(ASIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+})();
 
-/** Kolumna kontekstu z uchwytem na lewej krawędzi: klik chowa / pokazuje; wybór zapamiętany na tym urządzeniu. */
-function InboxAside({ children }: { children: ReactNode }) {
-  const [closed, setClosed] = useState(() => {
+/** Czy kolumna kontekstu jest schowana – wspólne dla przycisku w nagłówku i ramki; zapamiętane na tym urządzeniu. */
+export function useAsideClosed() {
+  const closed = useSyncExternalStore(
+    (cb) => {
+      asideSubs.add(cb);
+      return () => asideSubs.delete(cb);
+    },
+    () => asideClosed,
+  );
+  const toggle = () => {
+    asideClosed = !asideClosed;
     try {
-      return localStorage.getItem(ASIDE_KEY) === "1";
+      localStorage.setItem(ASIDE_KEY, asideClosed ? "1" : "0");
     } catch {
-      return false;
+      /* bez pamięci – działa do końca wizyty */
     }
-  });
-  const toggle = () =>
-    setClosed((c) => {
-      try {
-        localStorage.setItem(ASIDE_KEY, c ? "0" : "1");
-      } catch {
-        /* bez pamięci – działa do końca wizyty */
-      }
-      return !c;
-    });
-  const label = closed ? "Pokaż pasek pracownika" : "Schowaj pasek pracownika";
-  const Icon = closed ? IconChevronLeft : IconChevronRight;
+    asideSubs.forEach((f) => f());
+  };
+  return [closed, toggle] as const;
+}
+
+function InboxAside({ children }: { children: ReactNode }) {
+  const [closed] = useAsideClosed();
   return (
-    <div className="ui-inbox-side" data-closed={closed || undefined}>
-      <button type="button" className="ui-inbox-grip" onClick={toggle} aria-expanded={!closed} aria-controls="ui-inbox-aside" aria-label={label} title={label}>
-        <Icon size={14} stroke={2} aria-hidden />
-      </button>
-      <aside id="ui-inbox-aside" className="ui-inbox-aside">
-        {children}
-      </aside>
-    </div>
+    <aside id="ui-inbox-aside" className="ui-inbox-aside" data-closed={closed || undefined}>
+      {children}
+    </aside>
+  );
+}
+
+/** Przycisk „panel boczny” w nagłówku szczegółów – chowa / pokazuje kolumnę kontekstu (widoczny tylko tam, gdzie ona). */
+export function AsideToggle({ show, hide }: { show: string; hide: string }) {
+  const [closed, toggle] = useAsideClosed();
+  const label = closed ? show : hide;
+  return (
+    <Tooltip label={label} withArrow>
+      <ActionIcon variant="default" size={30} className="ui-aside-toggle" data-on={!closed || undefined} onClick={toggle} aria-label={label} aria-expanded={!closed} aria-controls="ui-inbox-aside">
+        <IconLayoutSidebarRight size={16} />
+      </ActionIcon>
+    </Tooltip>
   );
 }

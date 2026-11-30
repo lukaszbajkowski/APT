@@ -1397,18 +1397,13 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
   // shortcut: „bez konta” sumowane po grupach (serwer podaje liczbę, nie osoby) – przy nakładających się grupach
   // może być zawyżone; gdyby przeszkadzało, group-pick i listy muszą zwracać numery osób bez konta
   const noacc = groups.filter((g) => g.ids.some((id) => picks.some((x) => x.id === id))).reduce((n, g) => n + (g.noacc ?? 0), 0);
-  const summary = (
+  // dopiero po wyborze (do osób bez konta i tak nie da się wysłać – nie ma czego objaśniać wcześniej)
+  const summary = picks.length ? (
     <span className="ui-form-hint" aria-live="polite">
-      {picks.length ? (
-        <>
-          Dostanie: <b>{picks.length} {plural(picks.length, "osoba", "osoby", "osób")}</b>
-          {noacc > 0 && <span className="ui-warn"> · {noacc} bez konta – nie dostaną</span>}
-        </>
-      ) : (
-        "Dostaną tylko osoby z kontem w aplikacji."
-      )}
+      Dostanie: <b>{picks.length} {plural(picks.length, "osoba", "osoby", "osób")}</b>
+      {noacc > 0 && <span className="ui-warn"> · {noacc} bez konta – nie dostaną</span>}
     </span>
-  );
+  ) : null;
   // komputer: kliknięcie wiersza nie zabiera fokusu polu „Do” – inaczej Mantine czyści wpisane szukanie i lista
   // przebudowuje się pod kursorem, zanim kliknięcie dojdzie
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
@@ -1733,7 +1728,7 @@ function NewThread({ staff, preset, onCreated, onCancel, mobile }: { staff: bool
                 filter={({ options }) => options}
               />
             )}
-            <span style={{ flexBasis: "100%" }}>{summary}</span>
+            {summary && <span style={{ flexBasis: "100%" }}>{summary}</span>}
           </div>
         )}
       </div>

@@ -1091,6 +1091,9 @@ body[data-slide="r"] .ui-group, body[data-slide="r"] .ui-empty { animation: ui-i
 .ui-nw-chipx:focus-visible{outline:2px solid var(--mantine-primary-color-filled);outline-offset:1px}
 .ui-nw-count{flex:none}
 .ui-nw-to{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2)}
+/* „Do” przy pierwszym wierszu adresatów (nie w połowie wysokości kafelków i pola) */
+.ui-nw-field:has(> .ui-nw-to){align-items:flex-start}
+.ui-nw-field:has(> .ui-nw-to) > .ui-nw-label{padding-top:var(--s-2)}
 .ui-nw-add{flex:1;min-width:200px}
 .ui-nw-mode{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2) var(--s-3);min-width:0}
 :where(:root[data-device="phone"]) .ui-nw-mode{display:flex;flex-direction:column;align-items:stretch}

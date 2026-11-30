@@ -16,7 +16,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from app import demo
+from app import demo, demo_training
 from app.audit import audit, client_ip, user_agent
 from app.config import get_settings
 from app.deps import AdminAuth, Auth, AuthContext, DbSession, require_roles, set_session_cookies, utcnow
@@ -83,8 +83,8 @@ def _redeem_remote(token: str) -> bool:
         return False
 
 
-def _admin_session(db: DbSession, request: Request, response: Response) -> None:
-    admin = demo.ensure_admin(db)
+def _admin_session(db: DbSession, request: Request, response: Response, user=None) -> None:  # noqa: ANN001
+    admin = user or demo.ensure_admin(db)
     now = utcnow()
     token = new_token()
     db.add(
@@ -206,3 +206,91 @@ def scenario(key: str, ctx: AdminAuth, db: DbSession) -> dict:
     if key not in demo.SCENARIOS:
         raise NOT_FOUND
     return demo.prepare_scenario(db, key)
+
+
+# ---------------------------------------------------------------- ćwiczenia szkoleniowe
+
+ROLES = "^(hr|manager|agency)$"
+
+
+class InviteIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    role: str = Field(pattern=ROLES)
+
+
+@router.post("/invites")
+def create_invite(body: InviteIn, ctx: AdminAuth, request: Request, db: DbSession) -> dict:
+    _sandbox(db)
+    token = demo_training.create_invite(db, body.name.strip(), body.role)
+    # adres strony, z której admin tworzy zaproszenie (za serwerem pośredniczącym Host bywa wewnętrzny)
+    base = (request.headers.get("origin") or get_settings().public_url or str(request.base_url)).rstrip("/")
+    return {"url": f"{base}/api/demo/join?t={token}", "days": demo_training.INVITE_DAYS}
+
+
+@router.get("/invites")
+def invites(ctx: AdminAuth, db: DbSession) -> list[dict]:
+    _sandbox(db)
+    return demo_training.list_invites(db)
+
+
+@router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_invite(invite_id: int, ctx: AdminAuth, db: DbSession) -> None:
+    _sandbox(db)
+    demo_training.delete_invite(db, invite_id)
+
+
+@router.get("/join")
+def join(t: str, request: Request, db: DbSession) -> RedirectResponse:
+    """Link z zaproszenia (7 dni): uczestnik wchodzi do piaskownicy w swojej roli, prosto do ćwiczeń."""
+    _sandbox(db)
+    user = demo_training.trainee_user(db, t)
+    if user is None:
+        return RedirectResponse("/login?demo=wygasla", status_code=status.HTTP_303_SEE_OTHER)
+    resp = RedirectResponse("/cwiczenia", status_code=status.HTTP_303_SEE_OTHER)
+    _admin_session(db, request, resp, user)
+    return resp
+
+
+def _key(key: str, ctx_user) -> None:  # noqa: ANN001
+    if key not in demo_training.available(ctx_user):
+        raise NOT_FOUND
+
+
+@router.get("/exercises")
+def exercises(ctx: Auth, db: DbSession) -> list[dict]:
+    _sandbox(db)
+    return demo_training.list_for(db, ctx.session.user)
+
+
+@router.post("/exercises/{key}/start")
+def exercise_start(key: str, ctx: Auth, db: DbSession) -> dict:
+    _sandbox(db)
+    _key(key, ctx.session.user)
+    return demo_training.start(db, ctx.session.user, key)
+
+
+@router.get("/exercises/{key}")
+def exercise_state(key: str, ctx: Auth, db: DbSession) -> dict:
+    _sandbox(db)
+    _key(key, ctx.session.user)
+    return demo_training.state(db, ctx.session.user, key)
+
+
+class AnswersIn(BaseModel):
+    answers: list[int] = Field(max_length=20)
+
+
+@router.post("/exercises/{key}/finish")
+def exercise_finish(key: str, body: AnswersIn, ctx: Auth, db: DbSession) -> dict:
+    _sandbox(db)
+    _key(key, ctx.session.user)
+    try:
+        return demo_training.finish(db, ctx.session.user, key, body.answers)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/results")
+def results(ctx: AdminAuth, db: DbSession) -> list[dict]:
+    _sandbox(db)
+    return demo_training.results(db)

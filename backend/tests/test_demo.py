@@ -157,3 +157,48 @@ def test_sandbox_rich_data_echo_outbox_snapshot(admin_client, sandbox):
         mailer.outbox, sms.outbox, push.notify_users = saved
         with engine.begin() as conn:
             conn.execute(text("DROP SCHEMA IF EXISTS demo_snapshot CASCADE"))
+
+
+def test_training_invite_exercise_quiz(admin_client, sandbox, client):
+    from fastapi.testclient import TestClient
+
+    from app import demo_training
+    from app.main import app
+
+    with SessionLocal() as db:
+        demo_training.ensure_schema(db)
+        demo._ensure_dictionaries(db)
+        db.commit()
+    try:
+        r = admin_client.post("/api/demo/invites", json={"name": "Jan Kursant", "role": "hr"})
+        assert r.status_code == 200, r.text
+        token = r.json()["url"].split("t=", 1)[1]
+        assert admin_client.get("/api/demo/invites").json()[0]["name"] == "Jan Kursant"
+        # uczestnik wchodzi linkiem – prosto do ćwiczeń, w roli Kadry
+        t = TestClient(app)
+        j = t.get(f"/api/demo/join?t={token}", follow_redirects=False)
+        assert j.status_code == 303 and j.headers["location"] == "/cwiczenia"
+        me = t.get("/api/auth/me").json()
+        assert me["user"]["role"] == "hr" and me["demo"] is True
+        t.headers["X-CSRF-Token"] = me["csrf_token"]
+        keys = [e["key"] for e in t.get("/api/demo/exercises").json()]
+        assert "przyjecie" in keys and "agencja" not in keys
+        st = t.post("/api/demo/exercises/przyjecie/start").json()
+        assert st["started"] and not any(x["done"] for x in st["tasks"])
+        # zadanie wykonane w aplikacji → odhacza się samo, a „co się zmieniło” pokazuje zdarzenie
+        req_id = t.get("/api/employee-requests").json()[0]["id"]
+        assert t.post(f"/api/employee-requests/{req_id}/approve", json={}).status_code == 200
+        st = t.get("/api/demo/exercises/przyjecie").json()
+        assert st["tasks"][0]["done"] and any(
+            c["action"] == "employee_request_approved" for c in st["changes"]
+        )
+        done = t.post("/api/demo/exercises/przyjecie/finish", json={"answers": [1, 0]}).json()
+        assert done["finished"] and done["score"] == 2
+        res = admin_client.get("/api/demo/results").json()
+        assert res[0]["name"] == "Jan Kursant" and res[0]["quiz"] == "2/2"
+        # zły albo przeterminowany link – bez wejścia
+        bad = TestClient(app).get("/api/demo/join?t=zly-token-1234567890", follow_redirects=False)
+        assert bad.headers["location"].startswith("/login")
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA IF EXISTS demo_meta CASCADE"))

@@ -2461,3 +2461,13 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 [data-demo-filled] :is(input, textarea){animation:ui-demo-fill .9s ease-out}
 @keyframes ui-demo-fill{from{background-color:var(--mantine-color-orange-light)}}
 @media (prefers-reduced-motion:reduce){[data-demo-filled] :is(input, textarea){animation:none}}
+
+/* tryb demo – ćwiczenie: panel przy prawej krawędzi (komputer), pasek nad menu dolnym (telefon) */
+.ui-ex-panel{position:fixed;right:var(--s-5);bottom:var(--s-5);width:360px;max-height:calc(100dvh - 2 * var(--s-6));overflow:auto;z-index:150}
+.ui-ex-bar{position:fixed;left:var(--s-4);right:var(--s-4);bottom:calc(var(--apt-nav-h, 58px) + var(--s-2));z-index:150;display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);min-height:44px;padding:0 var(--s-4);border-radius:var(--mantine-radius-md);background:var(--mantine-primary-color-filled);color:var(--mantine-primary-color-contrast);font-weight:600;font-size:15px;line-height:22px}
+/* tryb prezentacji pokazu */
+.ui-present{background:var(--apt-ground)}
+.ui-present-in{max-width:72ch;margin:0 auto;min-height:90dvh;display:flex;flex-direction:column;justify-content:center;padding:var(--s-6) var(--s-5)}
+.ui-present-meta{color:var(--mantine-color-dimmed)}
+h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(--s-3) 0}
+.ui-present-step{font-size:18px;line-height:24px}

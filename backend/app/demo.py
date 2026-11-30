@@ -428,6 +428,9 @@ def start(session_factory) -> None:  # noqa: ANN001
     install_outbox()
     with session_factory() as db:
         ensure_marker(db)
+        from app import demo_training
+
+        demo_training.ensure_schema(db)
         seed(db)
 
     def loop() -> None:

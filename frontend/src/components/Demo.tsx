@@ -22,12 +22,15 @@ export function DemoBanner() {
           <b>Tryb demo</b> · Dane testowe – czyszczone co noc. E-maile, SMS-y i powiadomienia nie są wysyłane.
         </Text>
         <Group gap="md" wrap="nowrap">
+          <Anchor component={Link} to="/cwiczenia" size="sm" c="inherit" underline="always">
+            Ćwiczenia
+          </Anchor>
           {admin && (
             <Anchor component={Link} to="/dane-demo" size="sm" c="inherit" underline="always">
               Dane demo
             </Anchor>
           )}
-          {me.demo_home_url && (
+          {me.demo_home_url && me.real_role === "admin" && (
             <Anchor href={me.demo_home_url} size="sm" c="inherit" underline="always">
               Wróć do aplikacji
             </Anchor>

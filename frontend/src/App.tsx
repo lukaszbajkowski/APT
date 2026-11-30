@@ -45,6 +45,7 @@ const ServiceNoticesPage = page(() => import("./pages/ServiceNoticesPage"), (m) 
 const MyDataPage = page(() => import("./pages/MyDataPage"), (m) => m.MyDataPage);
 const SystemStatusPage = page(() => import("./pages/SystemStatusPage"), (m) => m.SystemStatusPage);
 const DemoDataPage = page(() => import("./pages/DemoDataPage"), (m) => m.DemoDataPage);
+const ExercisesPage = page(() => import("./pages/ExercisesPage"), (m) => m.ExercisesPage);
 const RecipientListsPage = page(() => import("./pages/RecipientListsPage"), (m) => m.RecipientListsPage);
 const PatternsPage = page(() => import("./pages/PatternsPage"), (m) => m.PatternsPage);
 const WorkQueuePage = page(() => import("./pages/WorkQueuePage"), (m) => m.WorkQueuePage);
@@ -384,6 +385,14 @@ export function App() {
           element={
             <RequireAuth roles={["admin"]}>
               <ServiceNoticesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="cwiczenia"
+          element={
+            <RequireAuth roles={["admin", "hr", "manager", "agency", "viewer"]}>
+              <ExercisesPage />
             </RequireAuth>
           }
         />

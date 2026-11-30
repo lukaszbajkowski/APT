@@ -55,6 +55,7 @@ import { useAuth } from "../auth";
 import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
+import { ExercisePanel } from "./DemoTraining";
 import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
@@ -101,6 +102,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/retencja": "Retencja danych",
   "/stan-systemu": "Stan systemu",
   "/dane-demo": "Dane demo",
+  "/cwiczenia": "Ćwiczenia",
   "/komunikaty-techniczne": "Komunikaty techniczne",
   "/tlumaczenia": "Tłumaczenia",
   "/dziennik": "Dziennik zdarzeń",
@@ -539,6 +541,7 @@ function AppLayoutInner() {
             <span>{t("Tłumaczenie automatyczne. W razie wątpliwości wiążąca jest polska wersja dokumentów i wiadomości.")}</span>
           </p>
         )}
+        <ExercisePanel />
       </AppShell.Main>
     </AppShell>
   );

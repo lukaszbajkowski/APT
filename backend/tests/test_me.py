@@ -422,6 +422,26 @@ def test_message_to_several_group(me, hr, emp):  # noqa: F811
     assert other.get("/api/me/messages/count").status_code == 200
 
 
+def test_group_name(me, hr, emp):  # noqa: F811
+    eid2, _other = _second_account(hr)
+    t = hr.post(
+        "/api/hr-messages",
+        json={"employee_ids": [emp, eid2], "mode": "group", "subject": "Zmiana", "body": "x"},
+    ).json()
+    tid = t["id"]
+    assert t["group_name"] is None and "place" in t["members"][0]
+    r = hr.post(f"/api/hr-messages/{tid}/name", json={"name": "  Brygada A "})
+    assert r.status_code == 200 and r.json()["group_name"] == "Brygada A"
+    assert r.json()["employee_name"] == "Brygada A"
+    row = next(x for x in hr.get("/api/hr-messages", params={"q": "Brygada"}).json() if x["id"] == tid)
+    assert row["employee_name"] == "Brygada A"
+    # nazwa tylko dla kadr; pusta przywraca nazwiska
+    assert me.get(f"/api/me/messages/{tid}").json()["group_name"] is None
+    assert hr.post(f"/api/hr-messages/{tid}/name", json={"name": ""}).json()["group_name"] is None
+    one = hr.post("/api/hr-messages", json={"employee_ids": [emp], "subject": "Inna", "body": "x"}).json()
+    assert hr.post(f"/api/hr-messages/{one['id']}/name", json={"name": "X"}).status_code == 400
+
+
 def test_message_to_several_needs_accounts(me, hr, emp):  # noqa: F811
     no_account = _second_employee()
     r = hr.post(

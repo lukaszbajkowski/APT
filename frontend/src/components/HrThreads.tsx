@@ -18,11 +18,11 @@ import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
 import { canDictate, canSpeak, dictate, speak, speechLang, stopSpeaking } from "../lib/speech";
 import { AsideToggle, MasterDetail, useNarrowArea } from "./MasterDetail";
 import { AttachButton, MsgAttachments, PendingFiles, usePendingFiles, type MsgFile, type Pending } from "./MessageFiles";
-import { EmployeeAside, warmEmployee } from "./EmployeeAside";
+import { EmployeeAside, GroupAside, warmEmployee } from "./EmployeeAside";
 import { SaveAsList, useRecipientLists } from "./RecipientLists";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
-import { ActionSheet, CompactEmpty, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
+import { ActionSheet, CompactEmpty, FormDialog, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
 import { IconCheck, IconChecks, IconClock, IconChevronRight, IconDots, IconChevronLeft, IconArrowRight, IconCircleCheck, IconProgress, IconInbox, IconUser } from "@tabler/icons-react";
 import { useIsPhone } from "../lib/device";
 import { plural } from "../lib/plural";
@@ -52,8 +52,9 @@ interface Thread {
   archived: boolean;
   messages: { id: number; from_staff: boolean; mine?: boolean; files?: MsgFile[]; kind: "message" | "status"; author_name: string | null; body: string; created_at: string }[];
   is_group?: boolean;
-  members?: { employee_id: number | null; name: string; number: string | null; seen_at?: string | null; me?: boolean }[];
+  members?: { employee_id: number | null; name: string; number: string | null; seen_at?: string | null; me?: boolean; has_photo?: boolean; photo_version?: string | null; place?: string | null }[];
   hr_seen_at?: string | null;
+  group_name?: string | null;
   batch_size?: number | null;
   employee_name: string | null;
   employee_number: string | null;
@@ -227,6 +228,60 @@ function QueuedBubbles({ items, desktop }: { items: Queued[]; desktop?: boolean 
         );
       })}
     </>
+  );
+}
+
+/** Nazwa rozmowy grupowej (tylko dla kadr); pusta – wracają nazwiska uczestników. */
+function GroupNameDialog({ t, base, opened, onClose, onSaved }: { t: Thread; base: string; opened: boolean; onClose: () => void; onSaved: (t: Thread) => void }) {
+  const phone = useIsPhone();
+  const [name, setName] = useState(t.group_name ?? "");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (opened) {
+      setName(t.group_name ?? "");
+      setError(null);
+    }
+  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = useMutation({
+    mutationFn: () => api<Thread>(`${base}/${t.id}/name`, { method: "POST", body: { name: name.trim() } }),
+    onSuccess: (nt) => {
+      onSaved(nt);
+      notifications.show({ color: "green", message: nt.group_name ? `Zmieniono nazwę na „${nt.group_name}”.` : "Przywrócono nazwę z nazwisk uczestników." });
+      onClose();
+    },
+    onError: (e) => setError(errorText(e)),
+  });
+  const unchanged = name.trim() === (t.group_name ?? "");
+  const fields = (
+    <>
+      {error && <Alert color="red">{error}</Alert>}
+      <TextInput data-autofocus size={phone ? "md" : "sm"} label="Nazwa grupy" placeholder={(t.members ?? []).slice(0, 3).map((m) => m.name).join(", ")} maxLength={80} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+      <Text size="xs" c="dimmed">
+        Widzą ją tylko kadry. Puste pole – nazwiska uczestników.
+      </Text>
+    </>
+  );
+  // telefon: arkusz od dołu (nad pełnoekranową rozmową), komputer: zwykłe okno formularza
+  if (phone)
+    return (
+      <Drawer opened={opened} onClose={onClose} position="bottom" size="auto" radius="lg" withCloseButton={false} classNames={{ content: "ui-sheet" }} aria-label="Zmień nazwę grupy">
+        <SheetHandle onClose={onClose}>
+          <div className="ui-sheet-head">
+            <div className="ui-sheet-title">Zmień nazwę grupy</div>
+          </div>
+        </SheetHandle>
+        <Stack gap="md" px={8} pb="md">
+          {fields}
+          <Button size="md" fullWidth loading={save.isPending} disabled={unchanged} onClick={() => save.mutate()}>
+            Zapisz nazwę
+          </Button>
+        </Stack>
+      </Drawer>
+    );
+  return (
+    <FormDialog opened={opened} onClose={onClose} title="Zmień nazwę grupy" primary={{ label: "Zapisz nazwę", onClick: () => save.mutate(), loading: save.isPending, disabled: unchanged }}>
+      <Stack gap="sm">{fields}</Stack>
+    </FormDialog>
   );
 }
 
@@ -692,6 +747,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     qc.invalidateQueries({ queryKey: ["hr-count"] });
   };
   const pending = usePendingFiles();
+  const [renaming, setRenaming] = useState(false);
+  const renameDialog = staff && t?.is_group ? <GroupNameDialog t={t} base={base} opened={renaming} onClose={() => setRenaming(false)} onSaved={refresh} /> : null;
   const [recUi, setRecUi] = useState<RecUi | null>(null);
   // treść znika z pola od razu i stoi w rozmowie jako przygaszony dymek z zegarem, aż serwer potwierdzi
   const queued = useOutbox(base, id);
@@ -775,7 +832,10 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   }, [queued.length]);
   if (mobile) {
     return (
+      <>
+      {renameDialog}
       <MobileChat
+        rename={renameDialog ? () => setRenaming(true) : undefined}
         t={t}
         staff={staff}
         onBack={onBack}
@@ -799,6 +859,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         translate={cfg.data?.enabled ? { exhausted: cfg.data.exhausted, tr, run: translateMessage, hide: (mid) => setTr((x) => { const { [mid]: _d, ...rest } = x; return rest; }), langName } : null}
         listen={!staff && canSpeak() ? { speakingId, run: listen } : null}
       />
+      </>
     );
   }
   // komputer: nagłówek z osobą (link do karty), separatory dni, godzina bez strefy przy dymku
@@ -829,6 +890,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         }
       }}
     >
+      {renameDialog}
       <div className="ui-dchat-head">
         {showBack && (
           <ActionIcon variant="subtle" color="gray" size="lg" onClick={onBack} aria-label={T("Wróć do wiadomości")} style={{ flex: "none" }}>
@@ -884,9 +946,11 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
               </Text>
             )}
             {staff && !t.is_group && t.employee_id && <AsideToggle show="Pokaż pasek pracownika" hide="Schowaj pasek pracownika" />}
+            {staff && t.is_group && <AsideToggle show="Pokaż uczestników" hide="Schowaj uczestników" />}
             <RowMenu
               label={t.subject}
               items={[
+                { label: "Zmień nazwę grupy", icon: <IconPencil size={16} />, onClick: () => setRenaming(true), hidden: !renameDialog },
                 { label: "Oznacz jako w toku", icon: <IconProgress size={16} />, onClick: () => setStatus.mutate("in_progress"), hidden: !staff || t.status === "in_progress" },
                 { label: T("Przywróć z archiwum"), icon: <IconArchiveOff size={16} />, onClick: () => archive.mutate(false), hidden: !t.archived },
                 { label: T("Archiwizuj"), icon: <IconArchive size={16} />, onClick: () => archive.mutate(true), hidden: t.archived || t.status !== "done" },
@@ -1092,6 +1156,8 @@ function useChatViewport(box: React.RefObject<HTMLDivElement>, on = true) {
 
 /** Rozmowa na telefonie: pełny ekran jak w komunikatorze (makieta „Listy · Rozmowa”). */
 function MobileChat(props: {
+  /** kadry, rozmowa grupowa: „Zmień nazwę grupy” w menu */
+  rename?: () => void;
   t: Thread | undefined;
   staff: boolean;
   onBack: () => void;
@@ -1119,6 +1185,7 @@ function MobileChat(props: {
   const T = useT();
   const nav = useNavigate();
   const [menu, setMenu] = useState(false);
+  const [people, setPeople] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useChatViewport(box);
   const { me: account } = useAuth();
@@ -1270,6 +1337,14 @@ function MobileChat(props: {
           <IconArrowRight size={20} stroke={2.2} />
         </ActionIcon>
       </div>
+      {staff && t?.is_group && (
+        <Drawer opened={people} onClose={() => setPeople(false)} position="bottom" size="auto" radius="lg" withCloseButton={false} classNames={{ content: "ui-sheet" }} aria-label="Uczestnicy">
+          <SheetHandle onClose={() => setPeople(false)} />
+          <div style={{ padding: "0 var(--s-2) var(--s-4)" }}>
+            <GroupAside base={props.base} threadId={t.id} />
+          </div>
+        </Drawer>
+      )}
       {t && (
         <ActionSheet
           opened={menu}
@@ -1279,6 +1354,8 @@ function MobileChat(props: {
           actions={[
             ...statusActions,
             ...(staff && t.employee_id ? [{ label: "Otwórz kartę pracownika", icon: <IconUser size={20} />, onClick: () => nav(`/pracownicy/${t.employee_id}`) }] : []),
+            ...(staff && t.is_group ? [{ label: "Uczestnicy", icon: <IconUsers size={20} />, onClick: () => setPeople(true) }] : []),
+            ...(props.rename ? [{ label: "Zmień nazwę grupy", icon: <IconPencil size={20} />, onClick: props.rename }] : []),
             ...(t.archived
               ? [{ label: T("Przywróć z archiwum"), icon: <IconArchiveOff size={20} />, onClick: () => props.archive(false) }]
               : t.status === "done"
@@ -2053,6 +2130,9 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
     setOpenId(null);
   };
   const openRow = rows.find((r) => r.id === openId);
+  // pasek obok rozmowy z samej rozmowy (ta sama pamięć co rozmowa) – także gdy nie ma jej w bieżącej zakładce listy
+  const openThread = useQuery({ queryKey: ["thread", base, openId], queryFn: () => api<Thread>(`${base}/${openId}`), enabled: staff && !mobile && !!openId });
+  const side = openThread.data?.id === openId ? openThread.data : openRow;
   return (
     <div ref={pageRef}>
     <MasterDetail
@@ -2070,7 +2150,13 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
           </Group>
           </div>
       }
-      aside={staff && !composing && openRow?.employee_id ? <EmployeeAside employeeId={openRow.employee_id} threadId={openRow.id} /> : undefined}
+      aside={
+        staff && !composing && side?.employee_id ? (
+          <EmployeeAside employeeId={side.employee_id} threadId={side.id} />
+        ) : staff && !composing && side?.is_group ? (
+          <GroupAside base={base} threadId={side.id} />
+        ) : undefined
+      }
       list={
         <>
           <div className="ui-inbox-tools">

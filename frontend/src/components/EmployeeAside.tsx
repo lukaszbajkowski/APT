@@ -104,3 +104,59 @@ export function EmployeeAside({ employeeId, threadId }: { employeeId: number; th
     </div>
   );
 }
+
+type GroupMember = { employee_id: number | null; name: string; number: string | null; has_photo?: boolean; photo_version?: string | null; place?: string | null };
+
+/** Kolumna przy rozmowie grupowej: uczestnicy tak jak nagłówek paska pracownika (zdjęcie, nazwisko → karta, numer, miejsce). */
+export function GroupAside({ base, threadId }: { base: string; threadId: number }) {
+  // ta sama pamięć co rozmowa obok – bez osobnego zapytania
+  const q = useQuery({ queryKey: ["thread", base, threadId], queryFn: () => api<{ members?: GroupMember[] }>(`${base}/${threadId}`) });
+  const members = q.data?.members;
+  if (!members)
+    return (
+      <div aria-busy="true" aria-label="Ładowanie">
+        <Skeleton height={72} width={56} mb="sm" />
+        <Skeleton height={12} width="70%" mb={8} />
+        <Skeleton height={10} width="50%" />
+      </div>
+    );
+  return (
+    <div key={threadId} className="ui-chat-in">
+      <div className="ui-aside-sec" style={{ marginTop: 0 }}>
+        <h3>Uczestnicy · {members.length}</h3>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--s-4)" }}>
+        {members.map((m) => {
+          const [last = "", ...rest] = m.name.split(" ");
+          const photo = { id: m.employee_id, has_photo: !!m.has_photo, photo_version: m.photo_version ?? null, first_name: rest.join(" "), last_name: last } as unknown as Employee;
+          return (
+            <div key={m.employee_id ?? m.name} style={{ display: "flex", gap: 12 }}>
+              <div style={{ width: 56, flex: "none" }}>
+                <EmployeePhoto employee={photo} width={56} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                {m.employee_id ? (
+                  <Anchor component={Link} to={`/pracownicy/${m.employee_id}`} fw={600} c="var(--mantine-color-text)" className="ui-aside-person">
+                    {m.name}
+                  </Anchor>
+                ) : (
+                  <Text fw={600}>{m.name}</Text>
+                )}
+                {m.number && (
+                  <Text size="sm" c="dimmed" className="ui-mono">
+                    {m.number}
+                  </Text>
+                )}
+                {m.place && (
+                  <Text size="sm" c="dimmed">
+                    {m.place}
+                  </Text>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

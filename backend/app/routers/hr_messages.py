@@ -79,6 +79,7 @@ class ThreadOut(BaseModel):
     is_group: bool = False
     members: list["MemberOut"] = []
     batch_size: int | None = None
+    group_name: str | None = None
 
 
 class MemberOut(BaseModel):
@@ -88,6 +89,10 @@ class MemberOut(BaseModel):
     # ostatnie otwarcie rozmowy – „kto jeszcze nie przeczytał” w grupie
     seen_at: datetime | None = None
     me: bool = False
+    # kadry: zdjęcie i miejsce pracy – lista uczestników przy rozmowie grupowej
+    has_photo: bool = False
+    photo_version: str | None = None
+    place: str | None = None
 
 
 class ThreadRow(BaseModel):
@@ -113,6 +118,8 @@ def _ename(e: Employee) -> str:
 
 
 def _group_label(t: HrThread) -> str:
+    if t.group_name:
+        return t.group_name
     names = [_ename(m.employee) for m in t.members]
     head = ", ".join(names[:3])
     return f"{head} +{len(names) - 3}" if len(names) > 3 else head
@@ -187,6 +194,14 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
                 number=format_number(m.employee.number) if staff else None,
                 seen_at=m.seen_at,
                 me=not staff and m.employee_id == eid,
+                has_photo=staff and m.employee.photo is not None,
+                photo_version=str(m.employee.photo.id) if staff and m.employee.photo else None,
+                place=" · ".join(
+                    x.name for x in (m.employee.position, m.employee.department, m.employee.agency) if x
+                )
+                or None
+                if staff
+                else None,
             )
             for m in t.members
         ],
@@ -229,6 +244,7 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         employee_number=format_number(t.employee.number) if staff and t.employee else None,
         # ✓✓: w grupie dopiero, gdy przeczytali wszyscy pozostali (najwcześniejszy odczyt)
         hr_seen_at=t.staff_seen_at if t.is_group and not staff else None,
+        group_name=t.group_name if staff else None,
         other_seen_at=None if not others_seen or None in others_seen else min(others_seen),
     )
 
@@ -846,7 +862,12 @@ def staff_threads(
     if q and q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(
-            or_(Employee.last_name.ilike(like), Employee.first_name.ilike(like), HrThread.subject.ilike(like))
+            or_(
+                Employee.last_name.ilike(like),
+                Employee.first_name.ilike(like),
+                HrThread.subject.ilike(like),
+                HrThread.group_name.ilike(like),
+            )
         )
     rows = db.scalars(stmt.order_by(HrThread.updated_at.desc()).limit(300)).unique()
     return [_row(t, True) for t in rows]
@@ -1032,6 +1053,25 @@ def set_status(thread_id: int, body: StatusIn, ctx: StaffAuth, request: Request,
         entity_id=t.employee_id,
         details={"thread": t.id, "status": body.status},
     )
+    db.commit()
+    db.refresh(t)
+    return _out(t, True)
+
+
+class GroupNameIn(BaseModel):
+    # pusta – wraca nazwa z nazwisk uczestników
+    name: str = Field(default="", max_length=80)
+
+
+@staff_router.post("/{thread_id}/name", response_model=ThreadOut)
+def set_group_name(
+    thread_id: int, body: GroupNameIn, ctx: StaffAuth, request: Request, db: DbSession
+) -> ThreadOut:
+    t = _thread(db, thread_id)
+    if not t.is_group:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nazwę można nadać tylko rozmowie grupowej.")
+    t.group_name = body.name.strip() or None
+    audit(db, request, "hr_thread_name", user=ctx.user, details={"thread": t.id, "name": t.group_name})
     db.commit()
     db.refresh(t)
     return _out(t, True)

@@ -20,7 +20,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:8000",
+      // lokalna piaskownica demo: APT_API_PROXY=http://localhost:8001 npx vite --port 5174
+      "/api": (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.APT_API_PROXY ?? "http://localhost:8000",
     },
   },
 });

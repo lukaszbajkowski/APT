@@ -44,6 +44,7 @@ from app.routers import (
     users,
     work_queue,
 )
+from app.routers import demo as demo_router
 
 _settings = get_settings()
 app = FastAPI(
@@ -101,6 +102,17 @@ def _check_secrets() -> None:
 
 
 @app.on_event("startup")
+def _demo_start() -> None:
+    """Tylko kontener piaskownicy (APT_DEMO=true): znacznik bazy, dane startowe, nocny reset."""
+    if not get_settings().demo:
+        return
+    from app import demo
+    from app.db import SessionLocal
+
+    demo.start(SessionLocal)
+
+
+@app.on_event("startup")
 def _apply_planned_changes() -> None:
     """Zaległe zaplanowane zmiany (np. gdy serwer był wyłączony w nocy, gdy działa zadanie dzienne)."""
     from app import lifecycle
@@ -113,6 +125,7 @@ def _apply_planned_changes() -> None:
         pass
 
 
+app.include_router(demo_router.router)
 app.include_router(app_errors.router)
 app.include_router(auth.router)
 app.include_router(passkeys.router)

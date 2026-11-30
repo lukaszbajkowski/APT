@@ -40,6 +40,10 @@ export interface Me {
   sim_role?: Role | null;
   sim_agency_id?: number | null;
   sim_department_id?: number | null;
+  /** piaskownica demo (pasek, generator) / adres piaskownicy dla administratora / powrót do aplikacji */
+  demo?: boolean;
+  demo_url?: string | null;
+  demo_home_url?: string | null;
 }
 
 export interface DictionaryItem {
@@ -525,6 +529,7 @@ export const ACTION_LABELS: Record<string, string> = {
   employee_request_approved: "Zatwierdzenie zgłoszenia agencji",
   employee_request_rejected: "Odrzucenie zgłoszenia agencji",
   role_simulation: "Symulacja uprawnień",
+  demo_opened: "Otwarcie trybu demo",
   employee_updated: "Zmiana danych pracownika",
   employee_terminated: "Przeniesienie do archiwum",
   employee_restored: "Przywrócenie z archiwum",

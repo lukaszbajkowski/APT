@@ -1,0 +1,100 @@
+"""Tryb demo: przepustka admina, adresy piaskownicy niewidoczne poza nią, bezpieczniki resetu."""
+
+import pytest
+from sqlalchemy import text
+
+from app import demo
+from app.config import get_settings
+from app.db import SessionLocal, engine
+from app.models import Role
+from app.pesel import parse
+from tests.conftest import login
+
+
+@pytest.fixture
+def prod_with_demo(monkeypatch):
+    monkeypatch.setattr(get_settings(), "demo_domain", "demo.example.test")
+
+
+@pytest.fixture
+def sandbox(monkeypatch):
+    """Ta sama baza testowa udaje piaskownicę: APT_DEMO=true i znacznik (sprzątany po teście)."""
+    monkeypatch.setattr(get_settings(), "demo", True)
+    with SessionLocal() as db:
+        demo.ensure_marker(db)
+    yield
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS demo_marker"))
+
+
+def test_handoff_hidden_without_demo_domain(admin_client):
+    assert admin_client.post("/api/demo/handoff").status_code == 404
+    assert admin_client.get("/api/auth/me").json()["demo_url"] is None
+
+
+def test_handoff_admin_only_one_time(prod_with_demo, admin_client, make_user, client):
+    assert admin_client.get("/api/auth/me").json()["demo_url"] == "https://demo.example.test"
+    # symulacja innej roli nie odbiera adminowi trybu demo (liczy się prawdziwa rola)
+    admin_client.post("/api/auth/simulate", json={"role": "hr"})
+    r = admin_client.post("/api/demo/handoff")
+    assert r.status_code == 200, r.text
+    url = r.json()["url"]
+    assert url.startswith("https://demo.example.test/api/demo/enter?t=")
+    token = url.split("t=", 1)[1]
+    assert client.post("/api/demo/redeem", json={"token": token}).status_code == 200
+    # jednorazowa
+    assert client.post("/api/demo/redeem", json={"token": token}).status_code == 404
+
+
+def test_handoff_refused_for_staff(prod_with_demo, client, make_user):
+    make_user("kadry", Role.hr)
+    login(client, "kadry")
+    assert client.get("/api/auth/me").json()["demo_url"] is None
+    assert client.post("/api/demo/handoff").status_code == 403
+
+
+def test_pass_expires(monkeypatch):
+    token = demo.mint_pass("Admin")
+    monkeypatch.setattr(demo, "PASS_TTL", -1)
+    expired = demo.mint_pass("Admin")
+    assert demo.redeem_pass(expired) is None
+    assert demo.redeem_pass(token) == "Admin"
+
+
+def test_sandbox_endpoints_hidden_outside_demo(admin_client, monkeypatch):
+    assert admin_client.get("/api/demo/fake-employee").status_code == 404
+    assert admin_client.post("/api/demo/reset").status_code == 404
+    # APT_DEMO=true bez znacznika bazy (np. pomyłka na produkcji) – dalej nic
+    monkeypatch.setattr(get_settings(), "demo", True)
+    assert admin_client.get("/api/demo/fake-employee").status_code == 404
+    assert admin_client.post("/api/demo/reset").status_code == 404
+    with SessionLocal() as db, pytest.raises(RuntimeError):
+        demo.reset(db)
+
+
+def test_sandbox_generator_and_password_login_off(admin_client, sandbox, client):
+    with SessionLocal() as db:
+        demo._ensure_dictionaries(db)
+        db.commit()
+    p = admin_client.get("/api/demo/fake-employee").json()
+    assert p["first_name"] and p["last_name"] and p["department_id"]
+    if p["pesel"]:
+        info = parse(p["pesel"])
+        assert info.birth_date.isoformat() == p["birth_date"]
+        assert info.sex == p["sex"]
+    # formularz przyjmuje wylosowane dane
+    assert admin_client.post("/api/employees", json=p).status_code == 201, p
+    assert admin_client.post("/api/demo/employees", json={"count": 3}).json()["added"] == 3
+    # w piaskownicy hasłem nikt się nie zaloguje
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "x" * 12})
+    assert r.status_code == 403
+
+
+def test_sandbox_reset_keeps_admin_logged_in(admin_client, sandbox):
+    admin_client.post("/api/demo/employees", json={"count": 2})
+    r = admin_client.post("/api/demo/reset")
+    assert r.status_code == 204, r.text
+    # nowa sesja w odpowiedzi – dalej zalogowany (nowy token CSRF z /me)
+    me = admin_client.get("/api/auth/me")
+    assert me.status_code == 200 and me.json()["demo"] is True
+    assert admin_client.get("/api/employees").status_code == 200

@@ -71,7 +71,49 @@ class Settings(BaseSettings):
     # model do wycinania postaci przy automatycznej poprawie zdjęcia (pobierany przy budowie obrazu)
     photo_seg_model: str = "/opt/models/u2net_human_seg.onnx"
 
+    # Tryb demo (piaskownica z własną bazą). Tylko w kontenerze api-demo – NIGDY na prawdziwej instancji.
+    demo: bool = False
+    # produkcja: domena piaskownicy (np. demo.aptid.pl) – pokazuje adminowi „Otwórz tryb demo”
+    demo_domain: str = ""
+    # demo: adres prawdziwej aplikacji (powrót) i wewnętrzny adres jej API (realizacja przepustki)
+    demo_home_url: str = ""
+    demo_redeem_url: str = "http://api:8000"
+    # demo: godzina nocnego resetu danych (czas serwera)
+    demo_reset_hour: int = 3
+
+    @property
+    def demo_url(self) -> str:
+        host = self.demo_domain.split(",")[0].strip()
+        return f"https://{host}" if host else ""
+
+
+def _demo_keys(s: Settings) -> None:
+    """Demo bez sekretów od właściciela: klucze losowane przy pierwszym starcie, trzymane w wolumenie demo."""
+    import base64
+    import json
+    import os
+    from pathlib import Path
+
+    path = Path(s.data_dir) / "demo-keys.json"
+    try:
+        keys = json.loads(path.read_text())
+    except (OSError, ValueError):
+        keys = {
+            "secret_key": base64.urlsafe_b64encode(os.urandom(48)).decode(),
+            "data_key": base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("="),
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(keys))
+        path.chmod(0o600)
+    if not s.data_key:
+        s.data_key = keys["data_key"]
+    if s.secret_key == "dev-only-change-me":
+        s.secret_key = keys["secret_key"]
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    if s.demo:
+        _demo_keys(s)
+    return s

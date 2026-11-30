@@ -40,7 +40,7 @@ def _set_email(username: str, email: str) -> None:
 def test_reset_flow(client: TestClient, make_user, _mail):
     make_user("jan", Role.hr)
     _set_email("jan", "jan@firma.pl")
-    assert client.get("/api/auth/config").json() == {"password_reset": True}
+    assert client.get("/api/auth/config").json()["password_reset"] is True
 
     r = client.post("/api/auth/password-reset/request", json={"login": "JAN@firma.pl"})
     assert r.status_code == 202
@@ -134,7 +134,7 @@ def test_security_notice_on_lock(client: TestClient, make_user, _mail):
 def test_mail_disabled(client: TestClient, make_user):
     s = get_settings()
     s.smtp_host = ""
-    assert client.get("/api/auth/config").json() == {"password_reset": False}
+    assert client.get("/api/auth/config").json()["password_reset"] is False
     assert client.post("/api/auth/password-reset/request", json={"login": "x"}).status_code == 400
 
 

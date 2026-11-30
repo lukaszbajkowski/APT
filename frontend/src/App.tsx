@@ -44,6 +44,7 @@ const PermitsReportPage = page(() => import("./pages/PermitsReportPage"), (m) =>
 const ServiceNoticesPage = page(() => import("./pages/ServiceNoticesPage"), (m) => m.ServiceNoticesPage);
 const MyDataPage = page(() => import("./pages/MyDataPage"), (m) => m.MyDataPage);
 const SystemStatusPage = page(() => import("./pages/SystemStatusPage"), (m) => m.SystemStatusPage);
+const DemoDataPage = page(() => import("./pages/DemoDataPage"), (m) => m.DemoDataPage);
 const RecipientListsPage = page(() => import("./pages/RecipientListsPage"), (m) => m.RecipientListsPage);
 const PatternsPage = page(() => import("./pages/PatternsPage"), (m) => m.PatternsPage);
 const WorkQueuePage = page(() => import("./pages/WorkQueuePage"), (m) => m.WorkQueuePage);
@@ -383,6 +384,14 @@ export function App() {
           element={
             <RequireAuth roles={["admin"]}>
               <ServiceNoticesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="dane-demo"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <DemoDataPage />
             </RequireAuth>
           }
         />

@@ -8,6 +8,7 @@ import { IconUserCog } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth";
+import { OpenDemoItem } from "./Demo";
 import { api, errorText, ROLE_LABELS, type DictionaryItem, type Me, type Role } from "../api";
 
 function useSimulate(onDone?: () => void) {
@@ -93,6 +94,7 @@ export function SimulationMenu({ onDone }: { onDone?: () => void }) {
           />
         )}
       </Box>
+      <OpenDemoItem onDone={onDone} />
       <Menu.Divider />
     </>
   );

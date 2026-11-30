@@ -1,4 +1,5 @@
 import { BrandMark } from "../components/AppLayout";
+import { DemoLogin } from "../components/Demo";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -152,7 +153,7 @@ export function LoginPage() {
   const adding = params.get("dodaj") === "1"; // kolejne konto obok już zalogowanego
   const config = useQuery({
     queryKey: ["auth-config"],
-    queryFn: () => api<{ password_reset: boolean }>("/auth/config"),
+    queryFn: () => api<{ password_reset: boolean; demo?: boolean; demo_home_url?: string | null }>("/auth/config"),
     staleTime: Infinity,
   });
 
@@ -215,7 +216,9 @@ export function LoginPage() {
 
   return (
     <AuthShell title="Logowanie" footer={<InstallApp compact />}>
-        {me?.mfa_pending ? (
+        {config.data?.demo && !me ? (
+          <DemoLogin homeUrl={config.data.demo_home_url ?? null} expired={params.get("demo") === "wygasla"} />
+        ) : me?.mfa_pending ? (
           <CodeStep onDone={(result) => navigate(nextPath(result, from), { replace: true })} />
         ) : (
           <form onSubmit={submit}>

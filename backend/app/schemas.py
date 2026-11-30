@@ -59,6 +59,10 @@ class MeOut(BaseModel):
     sim_role: str | None = None
     sim_agency_id: int | None = None
     sim_department_id: int | None = None
+    # tryb demo: piaskownica (pasek, generator) / prawdziwa aplikacja – adres piaskownicy dla administratora
+    demo: bool = False
+    demo_url: str | None = None
+    demo_home_url: str | None = None
 
 
 class ScopesIn(BaseModel):

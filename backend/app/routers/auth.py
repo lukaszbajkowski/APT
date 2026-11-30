@@ -54,6 +54,11 @@ def _me(user: User, sess: UserSession) -> MeOut:
         sim_role=sess.sim_role if sess.user.role == Role.admin else None,
         sim_agency_id=sess.sim_agency_id,
         sim_department_id=sess.sim_department_id,
+        demo=get_settings().demo,
+        demo_url=(get_settings().demo_url or None)
+        if sess.user.role == Role.admin and not get_settings().demo
+        else None,
+        demo_home_url=(get_settings().demo_home_url or None) if get_settings().demo else None,
     )
 
 
@@ -110,6 +115,12 @@ def _throttled(db: Session, username: str, request: Request) -> bool:
 @router.post("/login", response_model=MeOut)
 def login(body: LoginIn, request: Request, response: Response, db: DbSession) -> MeOut:
     settings = get_settings()
+    if settings.demo:
+        # piaskownica: wejście tylko przepustką z aplikacji (admin demo nie ma znanego hasła)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="Tryb demo otwiera się z aplikacji: menu konta → Otwórz tryb demo.",
+        )
     username = body.username.strip().lower()
     now = utcnow()
 
@@ -448,11 +459,19 @@ class ResetCheckOut(BaseModel):
 
 class AuthConfigOut(BaseModel):
     password_reset: bool
+    # piaskownica demo: zamiast formularza – „otwórz demo z aplikacji” (link do prawdziwej aplikacji)
+    demo: bool = False
+    demo_home_url: str | None = None
 
 
 @router.get("/config", response_model=AuthConfigOut)
 def auth_config() -> AuthConfigOut:
-    return AuthConfigOut(password_reset=mailer.enabled())
+    s = get_settings()
+    return AuthConfigOut(
+        password_reset=mailer.enabled(),
+        demo=s.demo,
+        demo_home_url=(s.demo_home_url or None) if s.demo else None,
+    )
 
 
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)

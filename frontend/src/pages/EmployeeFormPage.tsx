@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { DemoFillPrompt } from "../components/Demo";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Anchor, Button, Group, Input, Modal, SegmentedControl, SimpleGrid, Stack, Text, Paper, TextInput, Textarea } from "@mantine/core";
@@ -431,6 +432,15 @@ export function EmployeeFormPage({ embed }: { embed?: EmbedForm } = {}) {
         <div className={desk ? "ui-ef-grid" : "ui-ef-flat"}>
         <Stack gap={mobile ? 24 : desk ? "xl" : undefined} className={desk ? "ui-ef-main" : undefined}>
 
+        {!editing && (
+          <DemoFillPrompt
+            onFill={async () => {
+              const p = await api<{ first_name: string; last_name: string; sex: "K" | "M"; birth_date: string; pesel: string | null; country_id: number | null; agency_id: number | null; department_id: number | null; position_id: number | null; hire_date: string }>("/demo/fake-employee");
+              const id = (v: number | null) => (v == null ? null : String(v));
+              setForm({ ...EMPTY, first_name: p.first_name, last_name: p.last_name, sex: p.sex, birth_date: p.birth_date, pesel: p.pesel ?? "", country_id: id(p.country_id), agency_id: id(p.agency_id), department_id: id(p.department_id), position_id: id(p.position_id), hire_date: p.hire_date });
+            }}
+          />
+        )}
         {mobile && (!form.last_name.trim() || !form.first_name.trim()) && (
           <span className="ui-hint-warn">Wpisz nazwisko i imię – reszta danych jest nieobowiązkowa.</span>
         )}

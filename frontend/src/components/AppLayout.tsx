@@ -54,6 +54,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth";
 import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
+import { DemoBanner } from "./Demo";
 import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
@@ -99,6 +100,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/przeglad-dostepu": "Przegląd dostępu",
   "/retencja": "Retencja danych",
   "/stan-systemu": "Stan systemu",
+  "/dane-demo": "Dane demo",
   "/komunikaty-techniczne": "Komunikaty techniczne",
   "/tlumaczenia": "Tłumaczenia",
   "/dziennik": "Dziennik zdarzeń",
@@ -513,6 +515,7 @@ function AppLayoutInner() {
       </Drawer>
 
       <AppShell.Main>
+        <DemoBanner />
         <SimulationBanner />
         <ServiceNoticeBanner />
         <NetworkBanner />

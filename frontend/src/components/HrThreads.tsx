@@ -18,7 +18,7 @@ import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
 import { canDictate, canSpeak, dictate, speak, speechLang, stopSpeaking } from "../lib/speech";
 import { AsideToggle, MasterDetail, useNarrowArea } from "./MasterDetail";
 import { AttachButton, MsgAttachments, PendingFiles, usePendingFiles, type MsgFile, type Pending } from "./MessageFiles";
-import { EmployeeAside } from "./EmployeeAside";
+import { EmployeeAside, warmEmployee } from "./EmployeeAside";
 import { SaveAsList, useRecipientLists } from "./RecipientLists";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
@@ -620,6 +620,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     queryFn: () => api<Employee>(`/employees/${t!.employee_id}`),
     enabled: staff && !mobile && !!t?.employee_id,
   });
+  // komputer: nagłówek i wiadomości wchodzą razem, gdy jest i rozmowa, i opis osoby (bez doskakiwania po kawałku)
+  const ready = !!t && (!staff || mobile || !t.employee_id || !emp.isPending);
   // tłumaczenie na żądanie (Google Cloud Translation); funkcja ukryta, gdy serwer nie ma klucza
   const { me: account } = useAuth();
   const cfg = useQuery({ queryKey: ["translate-config"], queryFn: () => api<{ enabled: boolean; exhausted: boolean; languages: { code: string; name: string }[] }>("/translate/config"), staleTime: 3_600_000 });
@@ -803,7 +805,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   const tzNote = differsFromHome() ? ` · ${T("czas")}: ${tzCity(currentTz())}` : "";
   const items: ({ kind: "day"; label: string; key: string } | { kind: "msg"; m: Thread["messages"][number] })[] = [];
   let lastDay = "";
-  for (const m of t?.messages ?? []) {
+  for (const m of (ready ? t?.messages : undefined) ?? []) {
     const d = dayLabel(m.created_at, T);
     if (d !== lastDay) {
       items.push({ kind: "day", label: d, key: `d-${m.id}` });
@@ -833,7 +835,13 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             <IconChevronLeft size={20} />
           </ActionIcon>
         )}
-        <div style={{ minWidth: 0, flex: 1 }}>
+        {!ready ? (
+          <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: "var(--s-2)", padding: "var(--s-1) 0" }} aria-hidden>
+            <Skeleton height={16} width={200} />
+            <Skeleton height={12} width={320} />
+          </div>
+        ) : (
+        <div style={{ minWidth: 0, flex: 1 }} className="ui-chat-in">
           {staff && t?.employee_id ? (
             <Anchor component={Link} to={`/pracownicy/${t.employee_id}`} className="ui-chat-name">
               {t.employee_name}
@@ -857,8 +865,9 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 : T("Kadry")}
           </Text>
         </div>
-        {t && (
-          <Group gap={8} wrap="nowrap" style={{ flex: "none" }}>
+        )}
+        {t && ready && (
+          <Group gap={8} wrap="nowrap" style={{ flex: "none" }} className="ui-chat-in">
             {staff ? (
               t.status !== "done" ? (
                 <Button size="xs" variant="default" loading={setStatus.isPending} onClick={() => setStatus.mutate("done")}>
@@ -893,8 +902,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
       )}
       <OfflineBar />
       <ScrollArea style={{ flex: 1 }} type="auto">
-        <Stack gap={8} py="sm" px="lg" className={t ? "ui-chat-in" : undefined}>
-          {!t && chatSkeleton}
+        <Stack gap={8} py="sm" px="lg" className={ready ? "ui-chat-in" : undefined}>
+          {!ready && chatSkeleton}
           {items.map((it) => {
             if (it.kind === "day")
               return (
@@ -1134,7 +1143,7 @@ function MobileChat(props: {
         <UnstyledButton className="ui-chat-btn" onClick={props.onBack} aria-label={T("Wróć do wiadomości")}>
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
-        <span className="ui-chat-title">
+        <span className={t ? "ui-chat-title ui-chat-in" : "ui-chat-title"}>
           <span className="ui-chat-name">{staff ? (t?.employee_name ?? "…") : (t?.subject ?? "…")}</span>
           <span className="ui-chat-sub">
             {staff ? `${t?.subject ?? ""}${t?.employee_number ? ` · nr ${t.employee_number}` : ""}` : T("Kadry")}
@@ -1874,7 +1883,11 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   // telefon: akcje wiersza (przesunięcie / przytrzymanie) – te same co „⋯” w otwartej rozmowie
   const qcRow = useQueryClient();
   // rozmowa wczytuje się już przy najechaniu / dotknięciu wiersza – otwarcie bez czekania (ten sam klucz co w rozmowie)
-  const warmThread = (tid: number) => void qcRow.prefetchQuery({ queryKey: ["thread", base, tid], queryFn: () => api<Thread>(`${base}/${tid}`), staleTime: 10_000 });
+  const warmThread = (tid: number, eid?: number | null) => {
+    void qcRow.prefetchQuery({ queryKey: ["thread", base, tid], queryFn: () => api<Thread>(`${base}/${tid}`), staleTime: 10_000 });
+    // kadry na komputerze: opis osoby w nagłówku i pasek pracownika – żeby cała rozmowa weszła naraz
+    if (staff && eid) warmEmployee(qcRow, eid);
+  };
   const rowAct = useMutation({
     mutationFn: (v: { id: number; act: "done" | "in_progress" | "archive" | "unarchive" }) =>
       v.act === "archive" || v.act === "unarchive"
@@ -2113,8 +2126,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                   data-selected={openId === t.id || undefined}
                   aria-current={openId === t.id || undefined}
                   onClick={() => { setOpenId(t.id); setComposing(false); }}
-                  onMouseEnter={() => warmThread(t.id)}
-                  onFocus={() => warmThread(t.id)}
+                  onMouseEnter={() => warmThread(t.id, t.employee_id)}
+                  onFocus={() => warmThread(t.id, t.employee_id)}
                 >
                   <span className="ui-inrow-name">
                     {t.unread && <span className="ui-inrow-dot" aria-label={T("Nieprzeczytane")} />}

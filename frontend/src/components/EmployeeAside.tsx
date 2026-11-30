@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { Anchor, Skeleton, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
 
@@ -10,6 +10,18 @@ import type { ChecklistItem } from "./Lifecycle";
  * Kolumna kontekstu przy rozmowie (komputer ≥ 1600 px): kto pisze, co wymaga uwagi, ostatnie dokumenty –
  * kadry odpowiadają bez przełączania się na kartę pracownika.
  */
+const asideQueries = (employeeId: number) => [
+  { queryKey: ["employee", String(employeeId)], queryFn: () => api<Employee>(`/employees/${employeeId}`) },
+  { queryKey: ["employee-checklists", employeeId], queryFn: () => api<{ onboarding: ChecklistItem[]; offboarding: ChecklistItem[] }>(`/employees/${employeeId}/checklists`) },
+  { queryKey: ["documents", employeeId], queryFn: () => api<GeneratedDoc[]>(`/employees/${employeeId}/documents`) },
+  { queryKey: ["employee-requirements", employeeId], queryFn: () => api<{ label: string; state: string }[]>(`/employees/${employeeId}/requirements`) },
+] as const;
+
+/** Wczytanie z wyprzedzeniem (najechanie na rozmowę) – pasek wchodzi razem z rozmową. */
+export function warmEmployee(qc: QueryClient, employeeId: number) {
+  for (const q of asideQueries(employeeId)) void qc.prefetchQuery({ ...q, staleTime: 10_000 } as Parameters<QueryClient["prefetchQuery"]>[0]);
+}
+
 export function EmployeeAside({ employeeId, threadId }: { employeeId: number; threadId: number }) {
   const e = useQuery({ queryKey: ["employee", String(employeeId)], queryFn: () => api<Employee>(`/employees/${employeeId}`) });
   const checklists = useQuery({
@@ -21,7 +33,8 @@ export function EmployeeAside({ employeeId, threadId }: { employeeId: number; th
     queryKey: ["employee-requirements", employeeId],
     queryFn: () => api<{ label: string; state: string }[]>(`/employees/${employeeId}/requirements`),
   });
-  if (!e.data)
+  // całość naraz (bez doskakujących sekcji); błąd jednej z list nie blokuje reszty
+  if (!e.data || checklists.isPending || docs.isPending || reqs.isPending)
     return (
       <div aria-busy="true" aria-label="Ładowanie">
         <Skeleton height={72} width={56} mb="sm" />
@@ -40,7 +53,7 @@ export function EmployeeAside({ employeeId, threadId }: { employeeId: number; th
   ].filter(Boolean) as string[];
   const place = [emp.position?.name, emp.department?.name, emp.agency?.name].filter(Boolean).join(" · ");
   return (
-    <div key={threadId}>
+    <div key={threadId} className="ui-chat-in">
       <div style={{ display: "flex", gap: 12 }}>
         <div style={{ width: 56, flex: "none" }}>
           <EmployeePhoto employee={emp} width={56} />

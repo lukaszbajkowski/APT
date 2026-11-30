@@ -83,69 +83,134 @@ export type AttachmentMode =
  * Kliknięcie w tło zamyka, Esc zamyka, ← / → i przesunięcie palcem zmieniają zdjęcie lub slajd.
  */
 // miniatura zdjęcia, w którą właśnie stuknięto – z niej „przylatuje” zdjęcie w podglądzie (jak w iPhonie)
-let lastThumb: { rect: DOMRect; src: string; at: number } | null = null;
+let lastThumb: { el: HTMLImageElement; rect: DOMRect; src: string; at: number } | null = null;
 if (typeof document !== "undefined")
   document.addEventListener(
     "pointerdown",
     (e) => {
       // miniatura w wiadomości albo podgląd zdjęcia w treści komunikatu
       const img = (e.target as Element | null)?.closest?.(".ui-mf-one, .ui-mf-cell, .ui-doc-pages, .ui-doc-head")?.closest(".ui-mf-one, .ui-mf-cell, .ui-doc")?.querySelector("img");
-      lastThumb = img ? { rect: img.getBoundingClientRect(), src: img.currentSrc || img.src, at: Date.now() } : null;
+      lastThumb = img ? { el: img, rect: img.getBoundingClientRect(), src: img.currentSrc || img.src, at: Date.now() } : null;
     },
     true,
   );
 
-/** Lot zdjęcia z miniatury na jego miejsce w podglądzie; okno podglądu tylko przenika (nic się nie skaluje). */
+const FLY_MS = 300;
+const BACK_MS = 240;
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+type Box = { left: number; top: number; width: number; height: number };
+const boxStyle = (x: Box, radius: string) => ({ left: `${x.left}px`, top: `${x.top}px`, width: `${x.width}px`, height: `${x.height}px`, borderRadius: radius });
+
+/** Zdjęcie w podglądzie, gdy ma już ostateczny rozmiar (proporcje jak plik) – wcześniej kartka ma wymiar zastępczy. */
+function settledImage() {
+  const im = document.querySelector<HTMLImageElement>(".ui-av .ui-av-page img");
+  const r = im?.getBoundingClientRect();
+  if (!im || !im.complete || !im.naturalWidth || !r || r.width < 2 || r.height < 2) return null;
+  return Math.abs(r.width / r.height - im.naturalWidth / im.naturalHeight) < 0.02 ? { im, r } : null;
+}
+
+/** Lecące zdjęcie (miniatura) z jednego prostokąta do drugiego; kartka podglądu i miniatura schowane na czas lotu.
+ *  Cel czytany co klatkę – gdy podgląd jeszcze dopasowuje rozmiar, zdjęcie leci tam, gdzie kartka faktycznie stanie. */
+function fly(src: string, from: Box, to: () => Box | null, fromR: number, toR: number, ms: number, thumb: HTMLElement | null, ready?: () => boolean) {
+  const root = document.querySelector<HTMLElement>(".ui-av");
+  const ghost = document.createElement("img");
+  ghost.src = src;
+  ghost.className = "ui-av-fly";
+  document.body.appendChild(ghost);
+  // atrybut na oknie (nie styl na kartce) – przetrwa ponowne rysowanie kartki
+  root?.setAttribute("data-fly", "");
+  if (thumb) thumb.style.visibility = "hidden";
+  let last = to() ?? from;
+  const t0 = performance.now();
+  let raf = 0;
+  let over = false;
+  const end = () => {
+    if (over) return;
+    over = true;
+    cancelAnimationFrame(raf);
+    root?.removeAttribute("data-fly");
+    if (thumb) thumb.style.visibility = "";
+    // otwieranie: ostre zdjęcie przenika spod lecącej miniatury (bez przeskoku ostrości)
+    if (ready) ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }).onfinish = () => ghost.remove();
+    else ghost.remove();
+  };
+  const frame = () => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    const e = 1 - Math.pow(1 - k, 3); // jak cubic-bezier(.2,.8,.2,1) – szybki start, miękkie lądowanie
+    last = to() ?? last;
+    const m = (x: number, y: number) => x + (y - x) * e;
+    Object.assign(ghost.style, boxStyle({ left: m(from.left, last.left), top: m(from.top, last.top), width: m(from.width, last.width), height: m(from.height, last.height) }, `${m(fromR, toR)}px`));
+    // po locie zdjęcie czeka na miejscu, aż pełny plik się wczyta (najwyżej 2 s), i dopiero wtedy kartka je zastępuje
+    if (k < 1 || (ready && !ready() && performance.now() - t0 < ms + 2000)) raf = requestAnimationFrame(frame);
+    else end();
+  };
+  frame();
+  return end;
+}
+
+/** Gdzie stanie zdjęcie, zanim pełny plik się wczyta: proporcje miniatury wpisane w obszar podglądu. */
+function predicted(thumb: HTMLImageElement): Box | null {
+  const fit = document.querySelector<HTMLElement>(".ui-av .ui-av-fit");
+  if (!fit || !thumb.naturalWidth) return null;
+  const f = fit.getBoundingClientRect();
+  const cs = getComputedStyle(fit);
+  const pw = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const ph = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const aw = f.width - pw;
+  const ah = f.height - ph;
+  const ratio = thumb.naturalWidth / thumb.naturalHeight;
+  const w = Math.min(aw, ah * ratio);
+  const h = w / ratio;
+  return { left: f.left + (f.width - w) / 2, top: f.top + (f.height - h) / 2, width: w, height: h };
+}
+
+/** Otwieranie: zdjęcie przylatuje z miniatury na swoje miejsce w podglądzie (okno tylko przenika).
+ *  Zwraca miniaturę, z której przyleciało – do lotu z powrotem przy zamykaniu. */
 function useFlyIn(on: boolean) {
+  const origin = useRef<{ el: HTMLImageElement; src: string } | null>(null);
   useEffect(() => {
     const from = lastThumb;
-    if (!on || !from || Date.now() - from.at > 1500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!on || !from || Date.now() - from.at > 1500) return;
+    origin.current = { el: from.el, src: from.src };
+    if (reduced()) return;
+    // do czasu lotu kartka schowana (bez mignięcia pełnego zdjęcia pod spodem)
+    document.querySelector(".ui-av")?.setAttribute("data-fly", "");
     let stop = false;
     let raf = 0;
+    let end: (() => void) | null = null;
     const t0 = performance.now();
     const tick = () => {
       if (stop) return;
-      const target = document.querySelector<HTMLImageElement>(".ui-av .ui-av-page img");
-      const r = target?.getBoundingClientRect();
-      if (!target || !target.complete || !target.naturalWidth || !r || r.width < 2) {
+      // start od razu, gdy jest okno (cel: zdjęcie, a do jego wczytania – miejsce przewidziane z miniatury)
+      const target = () => settledImage()?.r ?? predicted(from.el);
+      if (!target()) {
         if (performance.now() - t0 < 1500) raf = requestAnimationFrame(tick);
+        else document.querySelector(".ui-av")?.removeAttribute("data-fly");
         return;
       }
-      if (lastThumb !== from) return; // już użyta (np. drugi przebieg efektu)
+      if (lastThumb !== from) return; // już użyta (drugi przebieg efektu)
       lastThumb = null;
-      const ghost = document.createElement("img");
-      ghost.src = from.src;
-      ghost.className = "ui-av-fly";
-      Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-      document.body.appendChild(ghost);
-      // cała kartka (z białym tłem) czeka ukryta, aż zdjęcie doleci – inaczej widać ją pod lecącym zdjęciem
-      const page = (target.closest(".ui-av-page") as HTMLElement | null) ?? target;
-      page.style.visibility = "hidden";
-      // pozycja i rozmiar (nie skala) – zdjęcie kadrowane jak w miniaturze, bez rozciągania
-      const box = (x: { left: number; top: number; width: number; height: number }, radius: string) => ({
-        left: `${x.left}px`,
-        top: `${x.top}px`,
-        width: `${x.width}px`,
-        height: `${x.height}px`,
-        borderRadius: radius,
-      });
-      const a = ghost.animate([box(from.rect, "16px"), box(r, "0px")],
-        { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
-      );
-      const done = () => {
-        page.style.visibility = "";
-        ghost.remove();
-      };
-      a.onfinish = done;
-      a.oncancel = done;
+      end = fly(from.src, from.rect, target, 16, 0, FLY_MS, from.el, () => !!settledImage());
     };
     raf = requestAnimationFrame(tick);
     return () => {
       stop = true;
       cancelAnimationFrame(raf);
-      document.querySelectorAll(".ui-av-fly").forEach((x) => x.remove());
+      document.querySelector(".ui-av")?.removeAttribute("data-fly");
+      end?.();
     };
   }, []);
+  return origin;
+}
+
+/** Zamykanie: zdjęcie wraca do swojej miniatury (gdy jest na ekranie), okno w tym czasie przenika. */
+function flyBack(origin: { el: HTMLImageElement; src: string } | null) {
+  if (!origin || !origin.el.isConnected || reduced()) return false;
+  const ok = settledImage();
+  const to = origin.el.getBoundingClientRect();
+  if (!ok || to.bottom < 0 || to.top > innerHeight || to.width < 2) return false;
+  fly(origin.src, ok.r, () => origin.el.getBoundingClientRect(), 0, 16, BACK_MS, origin.el);
+  return true;
 }
 
 export function AttachmentViewer({
@@ -170,7 +235,8 @@ export function AttachmentViewer({
 }) {
   const T = useT();
   const phone = useIsPhone();
-  useFlyIn(mode.kind === "pages" && !!mode.image);
+  const origin = useFlyIn(mode.kind === "pages" && !!mode.image);
+  const startIndex = useRef(nav?.index ?? 0);
   // po zamknięciu fokus wraca tam, skąd podgląd otwarto (kafelek pliku) – klawiatura i czytnik nie gubią miejsca
   const opener = useRef(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
   useEffect(
@@ -183,9 +249,11 @@ export function AttachmentViewer({
   const [closing, setClosing] = useState(false);
   const onClose = () => {
     if (closing) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return closeNow();
+    if (reduced()) return closeNow();
     setClosing(true);
-    setTimeout(closeNow, 160);
+    // to samo zdjęcie co na początku i bez przybliżenia – wraca do miniatury; inaczej okno tylko przenika
+    const back = zoom === 1 && (nav?.index ?? 0) === startIndex.current && !slide && flyBack(origin.current);
+    setTimeout(closeNow, back ? BACK_MS : 160);
   };
   const [zoom, setZoomRaw] = useState(1);
   const setZoom = (z: number) => setZoomRaw(Math.min(5, Math.max(1, Math.round(z * 100) / 100)));

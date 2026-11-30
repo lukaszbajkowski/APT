@@ -2400,6 +2400,7 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 /* 6 podgląd: okno tylko przenika, zdjęcie przylatuje z miniatury (.ui-av-fly, AttachmentViewer) */
 .ui-av{animation:ui-fade .25s ease both}
 [data-closing] .ui-av{animation:ui-av-out .15s ease-in both}
+.ui-av[data-fly] .ui-av-page{visibility:hidden}
 @keyframes ui-av-out{to{opacity:0}}
 .ui-av-fly{position:fixed;z-index:1000;object-fit:cover;pointer-events:none}
 /* 7 lista rozmów: rozmowa z nową wiadomością wjeżdża na górę i chwilę świeci bursztynem */

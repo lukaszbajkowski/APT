@@ -275,9 +275,12 @@ Kopie: codziennie o 2:30 do `/var/backups/apt`, przechowywane 14 dni (baza `baza
 ### Tryb demo (piaskownica dla administratora)
 
 Ta sama aplikacja pod osobnym adresem, z własną bazą (`db-demo`) i wolumenem – bez dostępu do prawdziwej bazy,
-bez poczty, SMS i tłumacza. Wejście tylko z aplikacji: menu konta administratora → „Otwórz tryb demo”
-(jednorazowa przepustka na 60 s). Symulacja ról działa w demo jak zwykle. Dane: 40 losowych pracowników na start,
-reset codziennie o 3:00 (albo od razu: „Dane demo”). W formularzu „Nowy pracownik” – „Wypełnić przykładowymi danymi?”.
+bez poczty, SMS i tłumacza. Wejście tylko z aplikacji: administrator → „Stan systemu” → link „Tryb demo (piaskownica)”
+na dole (jednorazowa przepustka na 60 s). Symulacja ról działa w demo jak zwykle. Dane: „żywa firma” (40 osób ze szkoleniami,
+badaniami, kartami pobytu, zgłoszeniami, zadaniami, kontami, rozmowami i komunikatem), reset codziennie o 3:00.
+„Dane demo”: zapisany stan i powrót do niego, scenariusze pokazów, „Co by wyszło” (e-maile, SMS-y, powiadomienia,
+których demo nie wysyła), reset z wielkością firmy 40 / 300 / 2000. Pracownicy w demo odpisują i czytają komunikaty
+po kilku sekundach. W formularzach dodawania – „Wypełnić przykładowymi danymi?”.
 
 Włączenie (sekretów nie trzeba – demo losuje własne klucze):
 

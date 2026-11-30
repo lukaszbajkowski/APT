@@ -85,7 +85,10 @@ class Settings(BaseSettings):
     @property
     def demo_url(self) -> str:
         host = self.demo_domain.split(",")[0].strip()
-        return f"https://{host}" if host else ""
+        if not host:
+            return ""
+        # lokalne sprawdzanie (localhost:5174) – http; prawdziwa domena zawsze https
+        return f"{'http' if host.startswith('localhost') else 'https'}://{host}"
 
 
 def _demo_keys(s: Settings) -> None:

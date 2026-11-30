@@ -129,6 +129,9 @@ które zasady wymagają, zrób sam od razu, zamiast wypisywać je jako „nieobe
   `backend/app/i18n_glossary.py` (uk, ru, en) i ekran administratora „Tłumaczenia” (`/tlumaczenia`).
 - **Podgląd roli „Pracownik”** w „Symuluj uprawnienia” (prośba właściciela, 11.2026): admin wybiera osobę i widzi jej
   ekrany `/moje-konto` tylko do odczytu – bez podpisywania i wysyłania w jej imieniu.
+- **Tryb demo – dalsze kroki** (11.2026): „Wypełnić przykładowymi danymi?” także w szkoleniach, dokumentach
+  pobytowych i zgłoszeniach nowych osób; w „Dane demo” – „Dodaj rozmowy i komunikaty”; krótkie podświetlenie
+  wypełnionych pól (z makiety, pominięte w pierwszej wersji).
 - **Słownik dla kolejnych języków** (be, ka, hi…) – tylko z tłumaczeniem sprawdzonym przez osobę znającą język.
 - Z listy „przed startem”: pilot na jednej agencji – plan i lista kontrolna w `docs/08-pilot.md`. Test obciążenia podglądu PDF zrobiony (11.2026,
   `backend/scripts/pdf_load.py`, jeden proces uvicorn): pdfium (po kolei) to tylko ~20 ms na stronę; czas zjadały znak

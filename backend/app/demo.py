@@ -26,8 +26,9 @@ from app.security import hash_password
 
 log = logging.getLogger("uvicorn.error")
 
-# tabele z danymi z migracji – reset ich nie czyści
-KEEP = {"alembic_version", "countries", "training_types", "checklist_template_items", "demo_marker"}
+# dane z migracji – reset przywraca je po czyszczeniu (najpierw tabele, do których inne się odwołują)
+KEEP = ["countries", "training_types", "checklist_template_items"]
+UNTOUCHED = {"alembic_version", "demo_marker"}
 
 DEMO_ADMIN = "admin"
 TZ = ZoneInfo("Europe/Warsaw")  # godzina resetu po polsku (kontener działa w UTC)
@@ -208,12 +209,29 @@ def reset(db: Session) -> None:
     """Czyści dane piaskownicy (także pliki) i wypełnia od nowa. Tylko w bazie ze znacznikiem demo."""
     if not is_sandbox(db):
         raise RuntimeError("Reset dozwolony tylko w bazie trybu demo.")
+    # TRUNCATE … CASCADE czyści też tabele z kluczem obcym do czyszczonych (np. training_types → templates),
+    # więc dane z migracji: kopia → czyszczenie → przywrócenie (odwołania do usuniętych danych – NULL)
+    for t in KEEP:
+        db.execute(text(f"CREATE TEMP TABLE _keep_{t} ON COMMIT DROP AS SELECT * FROM {t}"))
+        fks = db.execute(
+            text(
+                "SELECT a.attname, c.confrelid::regclass::text FROM pg_constraint c "
+                "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) "
+                "WHERE c.contype = 'f' AND c.conrelid = CAST(:t AS regclass)"
+            ),
+            {"t": t},
+        ).all()
+        for col, parent in fks:
+            if parent not in KEEP:
+                db.execute(text(f"UPDATE _keep_{t} SET {col} = NULL"))
     tables = [
         r[0]
         for r in db.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
-        if r[0] not in KEEP
+        if r[0] not in UNTOUCHED
     ]
-    db.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
+    db.execute(text(f"TRUNCATE {', '.join(tables)} CASCADE"))
+    for t in KEEP:
+        db.execute(text(f"INSERT INTO {t} SELECT * FROM _keep_{t}"))
     db.execute(text("UPDATE demo_marker SET last_reset = :d"), {"d": _today()})
     db.commit()
     db.expunge_all()  # obiekty sprzed czyszczenia (np. admin z tej sesji) już nie istnieją

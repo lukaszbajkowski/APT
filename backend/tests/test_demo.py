@@ -90,7 +90,17 @@ def test_sandbox_generator_and_password_login_off(admin_client, sandbox, client)
     assert r.status_code == 403
 
 
+def _counts() -> dict:
+    with engine.connect() as conn:
+        return {
+            t: conn.execute(text(f"SELECT count(*) FROM {t}")).scalar()
+            for t in ("countries", "training_types", "checklist_template_items")
+        }
+
+
 def test_sandbox_reset_keeps_admin_logged_in(admin_client, sandbox):
+    before = _counts()
+    assert all(before.values())
     admin_client.post("/api/demo/employees", json={"count": 2})
     r = admin_client.post("/api/demo/reset")
     assert r.status_code == 204, r.text
@@ -98,3 +108,7 @@ def test_sandbox_reset_keeps_admin_logged_in(admin_client, sandbox):
     me = admin_client.get("/api/auth/me")
     assert me.status_code == 200 and me.json()["demo"] is True
     assert admin_client.get("/api/employees").status_code == 200
+    # dane z migracji zostają (TRUNCATE … CASCADE nie zabiera rodzajów szkoleń ani krajów)
+    assert _counts() == before
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM employees WHERE country_id IS NOT NULL")).scalar()

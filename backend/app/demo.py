@@ -653,54 +653,86 @@ def restore_snapshot(db: Session) -> None:
 
 # ---------------------------------------------------------------- scenariusze pokazów
 
+# Pokazy: najmocniejsze strony aplikacji. Krok = „co kliknąć – co powiedzieć”; kolejność = pełny pokaz.
 SCENARIOS: dict[str, dict] = {
-    "nowa-osoba": {
-        "summary": "Zgłoszenie od agencji → przyjęcie → zdjęcie → wydruk karty",
-        "title": "Nowa osoba od zgłoszenia do karty",
+    "poranek": {
+        "title": "Poranek kadr: wszystko w jednym miejscu",
+        "summary": "Jedna lista spraw zamiast arkuszy, maili i karteczek",
         "steps": [
-            "Zgłoszenia nowych osób → otwórz zgłoszenie od agencji i przyjmij je.",
-            "Na karcie pracownika dodaj zdjęcie (możesz zrobić je kamerą).",
-            "Wydrukuj kartę identyfikacyjną i sprawdź checklistę wdrożenia.",
-        ],
-        "link": "/zgloszenia",
-    },
-    "wygasajace": {
-        "summary": "Kilka osób z terminem za 2–7 dni w „Dziś → Odnów”",
-        "title": "Wygasające badania i szkolenia",
-        "steps": [
-            "Dziś → sekcja „Odnów”: kilka osób ma badania i szkolenia ważne jeszcze tylko kilka dni.",
-            "Otwórz osobę i wpisz nowe badanie albo szkolenie – sprawa znika z listy.",
-            "Raporty → wygasające w 30 dni: eksport do Excela.",
+            "Dziś – wszystko, co wymaga działania: odpowiedzi, decyzje, terminy i braki, z licznikami.",
+            "Przełącz „Po osobach” – wszystkie sprawy jednej osoby razem, nic nie umyka.",
+            "Odpowiedz na wiadomość prosto z listy, potem odhacz zadanie wdrożenia – licznik spada od razu.",
         ],
         "link": "/",
     },
-    "komunikat": {
-        "summary": "Po kilku sekundach część osób potwierdza przeczytanie",
-        "title": "Komunikat do wydziału z potwierdzeniem",
+    "nowa-osoba": {
+        "title": "Nowa osoba w 3 minuty – od zgłoszenia do karty",
+        "summary": "Agencja zgłasza, kadry przyjmują – numer, checklista i karta same",
         "steps": [
-            "Komunikaty → Nowy komunikat do wydziału Produkcja (wymaga potwierdzenia).",
-            "Po kilku sekundach część osób potwierdza przeczytanie – widać „Przeczytało X z Y”.",
-            "„Dane demo → Co by wyszło”: treść powiadomień, które dostaliby pracownicy.",
+            "Zgłoszenia → Sprawdź → Przyjmij – numer ewidencyjny nadaje się sam, dane nie są przepisywane.",
+            "Na karcie osoby dodaj zdjęcie – sama prostuje głowę, kadruje i wyrównuje tło jak do dowodu.",
+            "Wydrukuj kartę z kodem QR – checklista wdrożenia odhacza zdjęcie i kartę sama.",
+        ],
+        "link": "/zgloszenia",
+    },
+    "skaner": {
+        "title": "Kontrola na bramie: skan karty",
+        "summary": "Telefon jako czytnik – w sekundę: kto to i czy jest aktywnym pracownikiem",
+        "steps": [
+            "Skaner kart → wpisz numer {number} (albo zeskanuj wydrukowaną kartę telefonem).",
+            "Od razu: zielone „Aktywny pracownik”, zdjęcie, agencja, wydział i stanowisko.",
+            "„Ostatnio sprawdzone” z godziną – zwolniony świeci na czerwono; z listy prosto do kartoteki.",
+        ],
+        "link": "/skaner",
+    },
+    "komunikat": {
+        "title": "Komunikat do zmiany – z potwierdzeniem przeczytania",
+        "summary": "Bez zebrań i podpisów na kartce – widać, kto przeczytał",
+        "steps": [
+            "Komunikaty → Nowy komunikat do wydziału Produkcja, z prośbą o potwierdzenie.",
+            "Po kilku sekundach rośnie „Przeczytało X z Y” – pracownicy czytają w aplikacji, w swoim języku.",
+            "„Przypomnij” tym, którzy jeszcze nie przeczytali – jednym kliknięciem.",
         ],
         "link": "/komunikaty",
     },
     "rozmowa": {
-        "summary": "Odpowiedz – pracownik odpisze po chwili",
-        "title": "Rozmowa z pracownikiem",
+        "title": "Pracownik pisze z telefonu – kadry odpowiadają w minutę",
+        "summary": "Rozmowy z historią, zdjęciami i dyktowaniem zamiast telefonów",
         "steps": [
-            "Wiadomości → odpowiedz na pytanie o grafik.",
-            "Po kilku sekundach pracownik odpisuje – rozmowa wraca na górę listy.",
-            "Oznacz rozmowę jako zakończoną.",
+            "Wiadomości → odpowiedz na pytanie o grafik (mikrofon – podyktuj zamiast pisać).",
+            "Po chwili pracownik odpisuje – a obok widać jego braki i dokumenty, bez szukania w kartotece.",
+            "Rozmowa grupowa „Brygada A”: jedna wiadomość do kilku osób, kto przeczytał.",
         ],
         "link": "/wiadomosci",
+    },
+    "kontrola": {
+        "title": "Gotowi na kontrolę i audyt klienta",
+        "summary": "Terminy badań, szkoleń i kart pobytu pod kontrolą, raport w 10 sekund",
+        "steps": [
+            "Dziś → „Odnów”: badania, szkolenia i karty pobytu, które wygasają – zanim staną się problemem.",
+            "Raporty → szkolenia: stan i terminy → eksport do Excela – gotowe dla klienta albo inspektora.",
+            "Dziennik zdarzeń – kto, co i kiedy zmienił; PESEL szyfrowany, dostęp według ról.",
+        ],
+        "link": "/raporty",
+    },
+    "agencja": {
+        "title": "Agencja pracy we własnym portalu",
+        "summary": "Agencja widzi tylko swoich ludzi i sama zgłasza nowe osoby",
+        "steps": [
+            "Menu konta → Symuluj uprawnienia → Agencja → Work Service.",
+            "Pracownicy – tylko ludzie tej agencji; zgłoś nową osobę (z przykładowymi danymi).",
+            "Zakończ symulację – zgłoszenie już czeka w „Dziś” u kadr.",
+        ],
+        "link": "/",
     },
 }
 
 
 def prepare_scenario(db: Session, key: str) -> dict:
-    from app.models import EmployeeRequest, MedicalExam, Training
+    from app.models import Employee, EmployeeRequest, MedicalExam, Training
+    from app.routers.employees import format_number
 
-    sc = SCENARIOS[key]
+    sc = dict(SCENARIOS[key])
     if key == "nowa-osoba":
         f = fake_employee(db)
         agency = db.scalar(select(Agency).limit(1))
@@ -717,8 +749,11 @@ def prepare_scenario(db: Session, key: str) -> dict:
                 created_by_name="Agencja (demo)",
             )
         )
-    elif key == "wygasajace":
-        for m in db.scalars(select(MedicalExam).order_by(MedicalExam.id).limit(3)):
+    elif key == "skaner":
+        e = db.scalar(select(Employee).order_by(Employee.id).limit(1))
+        sc["steps"] = [st.replace("{number}", format_number(e.number)) for st in sc["steps"]]
+    elif key == "kontrola":
+        for m in db.scalars(select(MedicalExam).order_by(MedicalExam.id.desc()).limit(3)):
             m.valid_until = _d(random.randint(2, 7))
         for t in db.scalars(select(Training).where(Training.valid_until.is_not(None)).limit(3)):
             t.valid_until = _d(random.randint(2, 7))

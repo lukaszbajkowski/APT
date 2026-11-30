@@ -73,7 +73,7 @@ export function DemoDataPage() {
   if (!on) return <Text c="dimmed">Ten ekran działa tylko w trybie demo.</Text>;
   const s = status.data;
   const title = "Dane demo";
-  const description = "Hurtowe dane do pokazów, scenariusze i powrót do zapisanego stanu. Dotyczy tylko trybu demo.";
+  const description = "Pokazy aplikacji, hurtowe dane i powrót do zapisanego stanu. Dotyczy tylko trybu demo.";
   const addBtn = (
     <Button variant="default" leftSection={<IconUsersPlus size={16} />} loading={add.isPending} onClick={() => add.mutate()}>
       Dodaj 20 losowych pracowników
@@ -122,9 +122,9 @@ export function DemoDataPage() {
       {phone && addBtn}
 
       <section className="ui-dsec">
-        <SectionHead title="Scenariusze pokazów" />
+        <SectionHead title="Pokazy" />
         <Text size="sm" c="dimmed" mb="sm">
-          „Przygotuj” dokłada potrzebne dane; kroki pokazu zostają widoczne tutaj.
+          Najmocniejsze strony aplikacji, po kolei – razem ok. 15 minut. „Przygotuj” dokłada dane, a kroki mówią, co kliknąć i co powiedzieć.
         </Text>
         <Paper withBorder radius="md" className="ui-cases">
           {(scenarios.data ?? []).map((sc) => (

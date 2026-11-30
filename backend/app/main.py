@@ -101,6 +101,23 @@ def _check_secrets() -> None:
         )
 
 
+@app.middleware("http")
+async def _demo_echo(request, call_next):  # type: ignore[no-untyped-def]
+    """Piaskownica: po wiadomości lub komunikacie od kadr „pracownicy” po chwili odpisują i czytają."""
+    response = await call_next(request)
+    if (
+        get_settings().demo
+        and request.method == "POST"
+        and response.status_code < 300
+        and request.url.path.startswith(("/api/hr-messages", "/api/broadcasts"))
+    ):
+        from app import demo
+        from app.db import SessionLocal
+
+        demo.echo_later(SessionLocal)
+    return response
+
+
 @app.on_event("startup")
 def _demo_start() -> None:
     """Tylko kontener piaskownicy (APT_DEMO=true): znacznik bazy, dane startowe, nocny reset."""

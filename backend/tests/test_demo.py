@@ -112,3 +112,48 @@ def test_sandbox_reset_keeps_admin_logged_in(admin_client, sandbox):
     assert _counts() == before
     with engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM employees WHERE country_id IS NOT NULL")).scalar()
+
+
+def test_sandbox_rich_data_echo_outbox_snapshot(admin_client, sandbox):
+    from app import mailer, push, sms
+
+    saved = (mailer.outbox, sms.outbox, push.notify_users)
+    try:
+        demo.install_outbox()
+        assert admin_client.post("/api/demo/reset").status_code == 204
+        admin_client.headers["X-CSRF-Token"] = admin_client.get("/api/auth/me").json()["csrf_token"]
+        with engine.connect() as conn:
+            q = lambda t: conn.execute(text(f"SELECT count(*) FROM {t}")).scalar()  # noqa: E731
+            assert q("trainings") and q("medical_exams") and q("employee_requests") and q("checklist_items")
+            assert q("hr_threads") >= 5 and q("broadcast_recipients") and q("users WHERE role = 'employee'")
+        # odpowiedź kadr → „pracownik” odpisuje
+        tid = admin_client.get("/api/hr-messages").json()[0]["id"]
+        assert (
+            admin_client.post(f"/api/hr-messages/{tid}/messages", json={"body": "Sprawdzę"}).status_code
+            == 200
+        )
+        with SessionLocal() as db:
+            demo._echo(db)
+        last = admin_client.get(f"/api/hr-messages/{tid}").json()["messages"][-1]
+        assert not last["from_staff"]
+        # wysyłki trafiają do „Co by wyszło”
+        mailer.outbox.append(("a@example.invalid", "Temat", "Treść"))
+        assert admin_client.get("/api/demo/outbox").json()[0]["subject"] == "Temat"
+        # migawka: zapis → zmiana → przywrócenie
+        before = admin_client.get("/api/demo/status").json()["employees"]
+        assert admin_client.post("/api/demo/snapshot").status_code == 204
+        admin_client.post("/api/demo/employees", json={"count": 2})
+        assert admin_client.post("/api/demo/snapshot/restore").status_code == 204
+        admin_client.headers["X-CSRF-Token"] = admin_client.get("/api/auth/me").json()["csrf_token"]
+        st = admin_client.get("/api/demo/status").json()
+        assert st["employees"] == before and st["snapshot_at"]
+        # po przywróceniu nowe wpisy dostają wolne identyfikatory
+        assert admin_client.post("/api/demo/employees", json={"count": 1}).json()["added"] == 1
+        # scenariusz
+        keys = [s["key"] for s in admin_client.get("/api/demo/scenarios").json()]
+        r = admin_client.post(f"/api/demo/scenarios/{keys[0]}").json()
+        assert r["steps"] and r["link"]
+    finally:
+        mailer.outbox, sms.outbox, push.notify_users = saved
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA IF EXISTS demo_snapshot CASCADE"))

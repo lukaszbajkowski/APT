@@ -125,6 +125,7 @@ class StatusOut(BaseModel):
     employees: int
     last_reset: str | None
     reset_hour: int
+    snapshot_at: str | None = None
 
 
 @router.get("/status", response_model=StatusOut)
@@ -135,6 +136,7 @@ def demo_status(ctx: AdminAuth, db: DbSession) -> StatusOut:
         employees=db.scalar(select(func.count(Employee.id))) or 0,
         last_reset=last.isoformat() if last else None,
         reset_hour=get_settings().demo_reset_hour,
+        snapshot_at=demo.snapshot_info(db),
     )
 
 
@@ -148,9 +150,54 @@ def add_employees(body: AddIn, ctx: AdminAuth, db: DbSession) -> dict:
     return {"added": demo.add_employees(db, body.count, ctx.user)}
 
 
+SIZES = {"mala": 40, "srednia": 300, "duza": 2000}
+
+
+class ResetIn(BaseModel):
+    size: str = Field(default="mala", pattern="^(mala|srednia|duza)$")
+
+
 @router.post("/reset", status_code=status.HTTP_204_NO_CONTENT)
-def reset(ctx: AdminAuth, request: Request, response: Response, db: DbSession) -> None:
+def reset(
+    ctx: AdminAuth, request: Request, response: Response, db: DbSession, body: ResetIn | None = None
+) -> None:
     _sandbox(db)
-    demo.reset(db)
+    demo.reset(db, SIZES[(body or ResetIn()).size])
     # reset czyści też konta i sesje – administrator dostaje od razu nową sesję
     _admin_session(db, request, response)
+
+
+@router.post("/snapshot", status_code=status.HTTP_204_NO_CONTENT)
+def save_snapshot(ctx: AdminAuth, db: DbSession) -> None:
+    _sandbox(db)
+    demo.save_snapshot(db)
+
+
+@router.post("/snapshot/restore", status_code=status.HTTP_204_NO_CONTENT)
+def restore_snapshot(ctx: AdminAuth, request: Request, response: Response, db: DbSession) -> None:
+    _sandbox(db)
+    if demo.snapshot_info(db) is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Nie ma zapisanego stanu.")
+    demo.restore_snapshot(db)
+    db.expunge_all()
+    _admin_session(db, request, response)
+
+
+@router.get("/outbox")
+def outbox(ctx: AdminAuth, db: DbSession) -> list[dict]:
+    _sandbox(db)
+    return demo.OUTBOX
+
+
+@router.get("/scenarios")
+def scenarios(ctx: AdminAuth, db: DbSession) -> list[dict]:
+    _sandbox(db)
+    return [{"key": k, **v} for k, v in demo.SCENARIOS.items()]
+
+
+@router.post("/scenarios/{key}")
+def scenario(key: str, ctx: AdminAuth, db: DbSession) -> dict:
+    _sandbox(db)
+    if key not in demo.SCENARIOS:
+        raise NOT_FOUND
+    return demo.prepare_scenario(db, key)

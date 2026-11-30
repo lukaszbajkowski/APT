@@ -194,18 +194,198 @@ def add_employees(db: Session, n: int, actor: User) -> int:
     return added
 
 
-def seed(db: Session) -> None:
+def _d(days: int) -> date:
+    return _today() + timedelta(days=days)
+
+
+def enrich(db: Session, admin: User) -> None:
+    """Reszta „żywej firmy”: szkolenia i badania (część wygasa), dokumenty pobytowe, zgłoszenia, konta,
+    rozmowy i komunikaty – żeby „Dziś” od razu miało sprawy do zrobienia."""
+    from app.models import (
+        Broadcast,
+        BroadcastRecipient,
+        Employee,
+        EmployeeRequest,
+        HrMessage,
+        HrThread,
+        HrThreadMember,
+        MedicalExam,
+        Training,
+        TrainingType,
+        WorkPermit,
+    )
+
+    rnd = random.Random(7)
+    people = db.scalars(select(Employee).order_by(Employee.id)).all()
+    types = db.scalars(select(TrainingType).where(TrainingType.is_active)).all()
+    for i, e in enumerate(people):
+        for t in rnd.sample(types, k=min(2, len(types))):
+            done = _d(-rnd.randint(30, 700))
+            valid = done + timedelta(days=30 * t.validity_months) if t.validity_months else None
+            if valid and i % 7 == 0:
+                valid = _d(rnd.randint(3, 25))  # wygasa wkrótce
+            db.add(
+                Training(
+                    employee_id=e.id,
+                    type_id=t.id,
+                    completed_on=done,
+                    valid_until=valid,
+                    created_by_name="Demo",
+                )
+            )
+        exam_valid = _d(-rnd.randint(1, 20)) if i % 9 == 0 else _d(rnd.randint(40, 700))
+        db.add(
+            MedicalExam(
+                employee_id=e.id,
+                kind="okresowe",
+                exam_date=exam_valid - timedelta(days=365),
+                valid_until=exam_valid,
+            )
+        )
+        if e.country and e.country.iso_code == "UA":
+            until = _d(-rnd.randint(1, 15)) if i % 4 == 0 else _d(rnd.randint(10, 400))
+            db.add(
+                WorkPermit(
+                    employee_id=e.id,
+                    kind="karta_pobytu",
+                    valid_from=until - timedelta(days=730),
+                    valid_until=until,
+                )
+            )
+    from app import lifecycle
+
+    # wdrożenie u kilku ostatnich osób – terminy od dawnej daty, więc część zadań jest po terminie
+    for e in people[-6:]:
+        lifecycle.create_checklist(db, e, "onboarding", _d(-rnd.randint(0, 10)))
+    agencies = db.scalars(select(Agency)).all()
+    for k in range(4):
+        f = fake_employee(db)
+        db.add(
+            EmployeeRequest(
+                agency_id=agencies[k % len(agencies)].id,
+                first_name=f["first_name"],
+                last_name=f["last_name"],
+                country_id=f["country_id"],
+                department_id=f["department_id"],
+                position_id=f["position_id"],
+                hire_date=_d(rnd.randint(3, 20)),
+                status="pending",
+                created_by_name="Agencja (demo)",
+            )
+        )
+    db.flush()
+    # konta pracowników (logowanie kluczem – w demo nikt się nie loguje, potrzebne do rozmów i komunikatów)
+    accounts: list[tuple[Employee, User]] = []
+    for e in people[:8]:
+        u = User(
+            username=f"prac{e.id}",
+            full_name=f"{e.first_name} {e.last_name}",
+            role=Role.employee,
+            employee_id=e.id,
+            password_hash=hash_password(secrets.token_urlsafe(24)),
+            is_active=True,
+            must_change_password=False,
+        )
+        db.add(u)
+        accounts.append((e, u))
+    db.flush()
+    now = datetime.now(TZ)
+    questions = [
+        ("Zmiana grafiku", "Czy mogę zamienić się zmianą w czwartek z kolegą?"),
+        ("Odzież robocza", "Kiedy mogę odebrać nowe buty robocze?"),
+        ("Urlop", "Chciałabym wziąć wolne 23 grudnia, czy to możliwe?"),
+        ("Dane osobowe", "Zmieniłem numer telefonu, gdzie to zgłosić?"),
+    ]
+    for n, (e, u) in enumerate(accounts[:4]):
+        subj, body = questions[n]
+        at = now - timedelta(hours=rnd.randint(2, 60))
+        t = HrThread(
+            employee_id=e.id,
+            subject=subj,
+            status="new" if n % 2 == 0 else "in_progress",
+            created_at=at,
+            updated_at=at,
+        )
+        db.add(t)
+        db.flush()
+        db.add(HrMessage(thread_id=t.id, from_staff=False, author_id=u.id, body=body, created_at=at))
+        if n % 2:
+            db.add(
+                HrMessage(
+                    thread_id=t.id,
+                    from_staff=True,
+                    author_id=admin.id,
+                    body="Dzień dobry, sprawdzę i dam znać.",
+                    created_at=at + timedelta(hours=1),
+                )
+            )
+            t.staff_seen_at = at + timedelta(hours=1)
+    g = HrThread(
+        subject="Grafik na grudzień",
+        is_group=True,
+        group_name="Brygada A",
+        status="in_progress",
+        created_at=now - timedelta(days=1),
+        updated_at=now - timedelta(hours=3),
+    )
+    db.add(g)
+    db.flush()
+    for e, _u in accounts[4:8]:
+        db.add(
+            HrThreadMember(
+                thread_id=g.id, employee_id=e.id, seen_at=now - timedelta(hours=2) if e.id % 2 else None
+            )
+        )
+    db.add(
+        HrMessage(
+            thread_id=g.id,
+            from_staff=True,
+            author_id=admin.id,
+            body="Grafik na grudzień wisi w szatni.",
+            created_at=now - timedelta(days=1),
+        )
+    )
+    db.add(
+        HrMessage(
+            thread_id=g.id,
+            from_staff=False,
+            author_id=accounts[4][1].id,
+            body="Dziękuję, widziałem.",
+            created_at=now - timedelta(hours=3),
+        )
+    )
+    b = Broadcast(
+        subject="Szkolenie BHP w przyszłym tygodniu",
+        body="We wtorek o 8:00 w sali szkoleniowej.",
+        kind="info",
+        list_name="Wszyscy z kontem",
+        created_by_name=admin.full_name,
+        created_at=now - timedelta(days=2),
+    )
+    db.add(b)
+    db.flush()
+    for k, (e, _u) in enumerate(accounts):
+        db.add(
+            BroadcastRecipient(
+                broadcast_id=b.id, employee_id=e.id, read_at=now - timedelta(days=1) if k % 3 else None
+            )
+        )
+    db.commit()
+
+
+def seed(db: Session, size: int = 40) -> None:
     _ensure_dictionaries(db)
     admin = ensure_admin(db)
     db.commit()
     from app.models import Employee
 
     if not db.scalar(select(Employee.id).limit(1)):
-        add_employees(db, 40, admin)
+        add_employees(db, size, admin)
         db.commit()
+        enrich(db, admin)
 
 
-def reset(db: Session) -> None:
+def reset(db: Session, size: int = 40) -> None:
     """Czyści dane piaskownicy (także pliki) i wypełnia od nowa. Tylko w bazie ze znacznikiem demo."""
     if not is_sandbox(db):
         raise RuntimeError("Reset dozwolony tylko w bazie trybu demo.")
@@ -240,11 +420,12 @@ def reset(db: Session) -> None:
         if p.name == "demo-keys.json":
             continue
         shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
-    seed(db)
+    seed(db, size)
 
 
 def start(session_factory) -> None:  # noqa: ANN001
     """Start kontenera demo: znacznik, dane startowe i nocny reset (w procesie – bez crona na serwerze)."""
+    install_outbox()
     with session_factory() as db:
         ensure_marker(db)
         seed(db)
@@ -287,3 +468,255 @@ def redeem_pass(token: str) -> str | None:
     if item is None or item[0] < time.monotonic():
         return None
     return item[1]
+
+
+# ---------------------------------------------------------- „Co by wyszło” (e-maile, SMS, powiadomienia)
+
+OUTBOX: list[dict] = []
+OUTBOX_MAX = 200
+
+
+def _record(kind: str, to: str, subject: str, body: str) -> None:
+    OUTBOX.insert(
+        0, {"kind": kind, "to": to, "subject": subject, "body": body, "at": datetime.now(TZ).isoformat()}
+    )
+    del OUTBOX[OUTBOX_MAX:]
+
+
+class _Sink(list):
+    """Podstawiana w mailer/sms/push zamiast wysyłki – zapisuje, co by wyszło."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__()
+        self.kind = kind
+
+    def append(self, item) -> None:  # noqa: ANN001
+        if self.kind == "email":
+            to, subject, text_ = item
+            _record("email", to, subject, text_)
+        elif self.kind == "sms":
+            to, text_ = item
+            _record("sms", to, "", text_)
+
+
+def install_outbox() -> None:
+    from app import mailer, push, sms
+
+    mailer.outbox = _Sink("email")
+    sms.outbox = _Sink("sms")
+    real_notify = push.notify_users
+
+    def notify_users(db: Session, user_ids: list[int], title: str, body: str, url: str = "/") -> int:
+        for u in db.scalars(select(User).where(User.id.in_(user_ids))):
+            _record("push", u.full_name, title, body)
+        return len(user_ids)
+
+    push.notify_users = notify_users
+    push._demo_real_notify = real_notify  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------- symulowane odpowiedzi pracowników
+
+REPLIES = [
+    "Dziękuję, przyjąłem.",
+    "Dobrze, będę.",
+    "Czy można to przesunąć na przyszły tydzień?",
+    "Rozumiem, dziękuję za informację.",
+    "Ok 👍",
+    "Mam jeszcze pytanie – czy trzeba coś przynieść?",
+]
+
+
+def echo_later(session_factory, delay: float = 5.0) -> None:  # noqa: ANN001
+    """Po wysłaniu przez kadry: „pracownik” odpisuje w rozmowie i część osób czyta komunikat."""
+
+    def run() -> None:
+        time.sleep(delay)
+        try:
+            with session_factory() as db:
+                if is_sandbox(db):
+                    _echo(db)
+        except Exception:  # noqa: BLE001
+            log.exception("Tryb demo: symulowana odpowiedź nie powiodła się")
+
+    threading.Thread(target=run, daemon=True, name="demo-echo").start()
+
+
+def _echo(db: Session) -> None:
+    from app.models import BroadcastRecipient, HrMessage, HrThread, HrThreadMember
+
+    now = datetime.now(TZ)
+    since = now - timedelta(minutes=2)
+    for t in db.scalars(select(HrThread).where(HrThread.updated_at >= since)):
+        last = max(t.messages, key=lambda m: m.created_at, default=None)
+        if last is None or not last.from_staff or last.kind != "message":
+            continue
+        if t.is_group:
+            ids = [
+                m.employee_id
+                for m in db.scalars(select(HrThreadMember).where(HrThreadMember.thread_id == t.id))
+            ]
+        else:
+            ids = [t.employee_id] if t.employee_id else []
+        users = db.scalars(select(User).where(User.employee_id.in_(ids), User.is_active)).all()
+        if not users:
+            continue
+        u = random.choice(users)
+        db.add(
+            HrMessage(
+                thread_id=t.id, from_staff=False, author_id=u.id, body=random.choice(REPLIES), created_at=now
+            )
+        )
+        t.updated_at = now
+        if t.is_group:
+            for m in db.scalars(select(HrThreadMember).where(HrThreadMember.thread_id == t.id)):
+                if random.random() < 0.7:
+                    m.seen_at = now
+        else:
+            t.employee_seen_at = now
+    for r in db.scalars(select(BroadcastRecipient).where(BroadcastRecipient.read_at.is_(None))):
+        if r.broadcast and r.broadcast.created_at >= since and random.random() < 0.7:
+            r.read_at = now
+    db.commit()
+
+
+# ---------------------------------------------------------------- zapisany stan („migawka”)
+
+SNAP = "demo_snapshot"
+
+
+def snapshot_info(db: Session) -> str | None:
+    if not db.scalar(text("SELECT to_regclass('demo_snapshot._meta') IS NOT NULL")):
+        return None
+    return db.scalar(text("SELECT at FROM demo_snapshot._meta"))
+
+
+def _public_tables(db: Session) -> list[str]:
+    return [
+        r[0]
+        for r in db.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        if r[0] not in UNTOUCHED
+    ]
+
+
+def save_snapshot(db: Session) -> None:
+    if not is_sandbox(db):
+        raise RuntimeError("Tylko w bazie trybu demo.")
+    db.execute(text(f"DROP SCHEMA IF EXISTS {SNAP} CASCADE"))
+    db.execute(text(f"CREATE SCHEMA {SNAP}"))
+    for t in _public_tables(db):
+        db.execute(text(f"CREATE TABLE {SNAP}.{t} AS SELECT * FROM public.{t}"))
+    db.execute(text(f"CREATE TABLE {SNAP}._meta (at text)"))
+    db.execute(text(f"INSERT INTO {SNAP}._meta VALUES (:at)"), {"at": datetime.now(TZ).isoformat()})
+    db.commit()
+    data = Path(get_settings().data_dir)
+    snap = data.parent / (data.name + "-snapshot")
+    shutil.rmtree(snap, ignore_errors=True)
+    if data.exists():
+        shutil.copytree(data, snap, ignore=shutil.ignore_patterns("demo-keys.json"))
+
+
+def restore_snapshot(db: Session) -> None:
+    if not is_sandbox(db) or snapshot_info(db) is None:
+        raise RuntimeError("Brak zapisanego stanu demo.")
+    tables = _public_tables(db)
+    # bez sprawdzania kluczy obcych na czas wgrywania (kolejność tabel bez znaczenia); użytkownik bazy demo
+    # jest jej właścicielem (superużytkownik w kontenerze postgres)
+    db.execute(text("SET LOCAL session_replication_role = replica"))
+    db.execute(text(f"TRUNCATE {', '.join(tables)}"))
+    for t in tables:
+        if db.scalar(text("SELECT to_regclass(:n) IS NOT NULL"), {"n": f"{SNAP}.{t}"}):
+            db.execute(text(f"INSERT INTO public.{t} SELECT * FROM {SNAP}.{t}"))
+    # liczniki identyfikatorów za największym przywróconym id
+    for t, col in db.execute(
+        text(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' "
+            "AND (column_default LIKE 'nextval%' OR is_identity = 'YES')"
+        )
+    ).all():
+        if t in tables:
+            db.execute(
+                text(
+                    f"SELECT setval(pg_get_serial_sequence('public.{t}', '{col}'), "
+                    f"COALESCE((SELECT max({col}) FROM public.{t}), 0) + 1, false)"
+                )
+            )
+    db.commit()
+    data = Path(get_settings().data_dir)
+    snap = data.parent / (data.name + "-snapshot")
+    if snap.exists():
+        for p in data.iterdir():
+            if p.name != "demo-keys.json":
+                shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+        shutil.copytree(snap, data, dirs_exist_ok=True)
+
+
+# ---------------------------------------------------------------- scenariusze pokazów
+
+SCENARIOS: dict[str, dict] = {
+    "nowa-osoba": {
+        "title": "Nowa osoba od zgłoszenia do karty",
+        "steps": [
+            "Zgłoszenia nowych osób → otwórz zgłoszenie od agencji i przyjmij je.",
+            "Na karcie pracownika dodaj zdjęcie (możesz zrobić je kamerą).",
+            "Wydrukuj kartę identyfikacyjną i sprawdź checklistę wdrożenia.",
+        ],
+        "link": "/zgloszenia",
+    },
+    "wygasajace": {
+        "title": "Wygasające badania i szkolenia",
+        "steps": [
+            "Dziś → sekcja „Odnów”: kilka osób ma badania i szkolenia ważne jeszcze tylko kilka dni.",
+            "Otwórz osobę i wpisz nowe badanie albo szkolenie – sprawa znika z listy.",
+            "Raporty → wygasające w 30 dni: eksport do Excela.",
+        ],
+        "link": "/",
+    },
+    "komunikat": {
+        "title": "Komunikat do wydziału z potwierdzeniem",
+        "steps": [
+            "Komunikaty → Nowy komunikat do wydziału Produkcja (wymaga potwierdzenia).",
+            "Po kilku sekundach część osób potwierdza przeczytanie – widać „Przeczytało X z Y”.",
+            "„Dane demo → Co by wyszło”: treść powiadomień, które dostaliby pracownicy.",
+        ],
+        "link": "/komunikaty",
+    },
+    "rozmowa": {
+        "title": "Rozmowa z pracownikiem",
+        "steps": [
+            "Wiadomości → odpowiedz na pytanie o grafik.",
+            "Po kilku sekundach pracownik odpisuje – rozmowa wraca na górę listy.",
+            "Oznacz rozmowę jako zakończoną.",
+        ],
+        "link": "/wiadomosci",
+    },
+}
+
+
+def prepare_scenario(db: Session, key: str) -> dict:
+    from app.models import EmployeeRequest, MedicalExam, Training
+
+    sc = SCENARIOS[key]
+    if key == "nowa-osoba":
+        f = fake_employee(db)
+        agency = db.scalar(select(Agency).limit(1))
+        db.add(
+            EmployeeRequest(
+                agency_id=agency.id,
+                first_name=f["first_name"],
+                last_name=f["last_name"],
+                country_id=f["country_id"],
+                department_id=f["department_id"],
+                position_id=f["position_id"],
+                hire_date=_d(3),
+                status="pending",
+                created_by_name="Agencja (demo)",
+            )
+        )
+    elif key == "wygasajace":
+        for m in db.scalars(select(MedicalExam).order_by(MedicalExam.id).limit(3)):
+            m.valid_until = _d(random.randint(2, 7))
+        for t in db.scalars(select(Training).where(Training.valid_until.is_not(None)).limit(3)):
+            t.valid_until = _d(random.randint(2, 7))
+    db.commit()
+    return {"key": key, **sc}

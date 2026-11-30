@@ -2447,3 +2447,6 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-nw-pick{flex:1;min-height:0;overflow:auto}
 /* panel „Nowej wiadomości” jest już kartką – lista do zaznaczania bez drugiej ramki (karta w karcie) */
 .ui-nw-pick.ui-cl-paper{border:0;border-radius:0;padding:var(--s-4) var(--s-5)}
+/* rozmowa po wczytaniu – krótkie przenikanie zamiast nagłego pojawienia się (zmiana rozmowy) */
+.ui-chat-in{animation:ui-fade .2s ease-out}
+@media (prefers-reduced-motion:reduce){.ui-chat-in{animation:none}}

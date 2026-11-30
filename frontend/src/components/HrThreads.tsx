@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Box, Button, Group, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Box, Button, Group, Skeleton, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
@@ -229,6 +229,15 @@ function QueuedBubbles({ items, desktop }: { items: Queued[]; desktop?: boolean 
     </>
   );
 }
+
+/** Szkielet rozmowy do wczytania – dymki naprzemiennie, jak w rozmowie (bez przeskoku po wczytaniu). */
+const chatSkeleton = (
+  <div aria-busy="true" aria-label="Wczytywanie rozmowy" style={{ display: "flex", flexDirection: "column", gap: "var(--s-3)", paddingTop: "var(--s-4)" }}>
+    {([["flex-start", "55%"], ["flex-end", "40%"], ["flex-start", "65%"], ["flex-end", "30%"]] as const).map(([side, w], i) => (
+      <Skeleton key={i} height={40} width={w} radius="lg" style={{ alignSelf: side }} />
+    ))}
+  </div>
+);
 
 /** Pasek nad rozmową bez sieci (zamiast ogólnego komunikatu u góry strony). */
 function OfflineBar() {
@@ -664,7 +673,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
       setError(errorText(e));
     }
   }
-  useEffect(() => {
+  // przed narysowaniem: rozmowa od razu stoi na dole (bez widocznego przeskoku po wczytaniu)
+  useLayoutEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [count, id]);
   // otwarcie wątku oznacza go jako przeczytany – odśwież listę i liczniki
@@ -882,7 +892,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
       )}
       <OfflineBar />
       <ScrollArea style={{ flex: 1 }} type="auto">
-        <Stack gap={8} py="sm" px="lg">
+        <Stack gap={8} py="sm" px="lg" className={t ? "ui-chat-in" : undefined}>
+          {!t && chatSkeleton}
           {items.map((it) => {
             if (it.kind === "day")
               return (
@@ -1134,7 +1145,8 @@ function MobileChat(props: {
         </UnstyledButton>
       </header>
       <OfflineBar />
-      <div className="ui-chat-body">
+      <div className={t ? "ui-chat-body ui-chat-in" : "ui-chat-body"}>
+        {!t && chatSkeleton}
         {msgs.map((m) => {
           const dl = dayLabel(m.created_at, T);
           const sep = dl !== day ? ((day = dl), <span key={`d${m.id}`} className="ui-chat-day">{dl}</span>) : null;
@@ -1860,6 +1872,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   const rows = list.data ?? [];
   // telefon: akcje wiersza (przesunięcie / przytrzymanie) – te same co „⋯” w otwartej rozmowie
   const qcRow = useQueryClient();
+  // rozmowa wczytuje się już przy najechaniu / dotknięciu wiersza – otwarcie bez czekania (ten sam klucz co w rozmowie)
+  const warmThread = (tid: number) => void qcRow.prefetchQuery({ queryKey: ["thread", base, tid], queryFn: () => api<Thread>(`${base}/${tid}`), staleTime: 10_000 });
   const rowAct = useMutation({
     mutationFn: (v: { id: number; act: "done" | "in_progress" | "archive" | "unarchive" }) =>
       v.act === "archive" || v.act === "unarchive"
@@ -1979,7 +1993,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                       const snip = (t.last_from_staff === staff ? T("Ty:") + " " : "") + (t.preview || t.subject);
                       return (
                         <SwipeRow key={`${t.id}${bumpOf(t) ?? ""}`} actions={rowActions(t)} menuTitle={name} menuSubtitle={t.subject !== name ? t.subject : undefined}>
-                        <UnstyledButton className="ui-thread" data-unread={t.unread || undefined} data-bump={bumpOf(t) ? true : undefined} onClick={() => { setOpenId(t.id); setComposing(false); }}>
+                        <UnstyledButton className="ui-thread" data-unread={t.unread || undefined} data-bump={bumpOf(t) ? true : undefined} onPointerDown={() => warmThread(t.id)} onClick={() => { setOpenId(t.id); setComposing(false); }}>
                           <span className="ui-thread-avatar" aria-hidden>{t.is_group ? <IconUsers size={20} /> : initials(staff ? name : T("Kadry"))}</span>
                           <span className="ui-row-text">
                             <span className="ui-thread-line">
@@ -2098,6 +2112,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                   data-selected={openId === t.id || undefined}
                   aria-current={openId === t.id || undefined}
                   onClick={() => { setOpenId(t.id); setComposing(false); }}
+                  onMouseEnter={() => warmThread(t.id)}
+                  onFocus={() => warmThread(t.id)}
                 >
                   <span className="ui-inrow-name">
                     {t.unread && <span className="ui-inrow-dot" aria-label={T("Nieprzeczytane")} />}

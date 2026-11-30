@@ -2,7 +2,7 @@
  * Tryb demo (piaskownica z własną bazą – osobny adres, tylko administrator):
  * pasek nad treścią, „Otwórz tryb demo” w menu konta, pytanie o losowe dane w formularzu, ekran logowania piaskownicy.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Anchor, Button, Group, Menu, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconFlask } from "@tabler/icons-react";
@@ -67,16 +67,24 @@ export function OpenDemoItem({ onDone }: { onDone?: () => void }) {
 }
 
 /** Pytanie na górze formularza dodawania (tylko piaskownica): wypełnić losowymi, poprawnymi danymi? */
-export function DemoFillPrompt({ what = "osoba", onFill }: { what?: string; onFill: () => Promise<void> }) {
+export function DemoFillPrompt({ what = "Losowa osoba", onFill }: { what?: string; onFill: () => Promise<void> }) {
   const { me } = useAuth();
   const [state, setState] = useState<"ask" | "filled" | "no">("ask");
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   if (!me?.demo || state === "no") return null;
   const fill = async () => {
     setBusy(true);
     try {
       await onFill();
       setState("filled");
+      // krótkie podświetlenie wypełnionych pól (jak w makiecie)
+      const form = box.current?.closest("form, .mantine-Modal-content, .ui-ef") as HTMLElement | null;
+      if (form) {
+        form.removeAttribute("data-demo-filled");
+        requestAnimationFrame(() => form.setAttribute("data-demo-filled", ""));
+        window.setTimeout(() => form.removeAttribute("data-demo-filled"), 1000);
+      }
     } catch (e) {
       notifications.show({ color: "red", message: errorText(e) });
     } finally {
@@ -84,11 +92,11 @@ export function DemoFillPrompt({ what = "osoba", onFill }: { what?: string; onFi
     }
   };
   return (
-    <Alert color="orange" variant="light">
+    <Alert ref={box} color="orange" variant="light">
       <Group justify="space-between" gap="sm" wrap="wrap">
         <div style={{ flex: "1 1 260px" }}>
           <Text fw={600}>{state === "ask" ? "Wypełnić formularz przykładowymi danymi?" : "Wypełniono przykładowymi danymi."}</Text>
-          <Text size="sm">{state === "ask" ? `Losowa ${what} – możesz wszystko zmienić przed zapisem.` : "Sprawdź i zapisz albo wylosuj ponownie."}</Text>
+          <Text size="sm">{state === "ask" ? `${what} – możesz wszystko zmienić przed zapisem.` : "Sprawdź i zapisz albo wylosuj ponownie."}</Text>
         </div>
         <Group gap="xs" wrap="nowrap">
           {state === "ask" && (

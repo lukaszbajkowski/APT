@@ -2456,3 +2456,8 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 /* rozmowa po wczytaniu – krótkie przenikanie zamiast nagłego pojawienia się (zmiana rozmowy) */
 .ui-chat-in{animation:ui-fade .2s ease-out}
 @media (prefers-reduced-motion:reduce){.ui-chat-in{animation:none}}
+
+/* tryb demo: pola wypełnione przykładowymi danymi na chwilę się podświetlają */
+[data-demo-filled] :is(input, textarea){animation:ui-demo-fill .9s ease-out}
+@keyframes ui-demo-fill{from{background-color:var(--mantine-color-orange-light)}}
+@media (prefers-reduced-motion:reduce){[data-demo-filled] :is(input, textarea){animation:none}}

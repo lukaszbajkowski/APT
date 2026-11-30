@@ -9,8 +9,9 @@ import json
 import urllib.error
 import urllib.request
 from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
@@ -18,7 +19,7 @@ from sqlalchemy import func, select, text
 from app import demo
 from app.audit import audit, client_ip, user_agent
 from app.config import get_settings
-from app.deps import AdminAuth, Auth, DbSession, StaffAuth, set_session_cookies, utcnow
+from app.deps import AdminAuth, Auth, AuthContext, DbSession, require_roles, set_session_cookies, utcnow
 from app.models import Employee, Role, UserSession
 from app.security import new_token, token_hash
 
@@ -115,8 +116,12 @@ def enter(t: str, request: Request, db: DbSession) -> RedirectResponse:
     return resp
 
 
+# kadry i agencja (formularz „Zgłoś nową osobę”)
+FakeAuth = Annotated[AuthContext, Depends(require_roles(Role.admin, Role.hr, Role.agency))]
+
+
 @router.get("/fake-employee")
-def fake_employee(ctx: StaffAuth, db: DbSession) -> dict:
+def fake_employee(ctx: FakeAuth, db: DbSession) -> dict:
     _sandbox(db)
     return demo.fake_employee(db)
 

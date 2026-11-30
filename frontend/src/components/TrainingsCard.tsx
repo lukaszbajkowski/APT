@@ -1,4 +1,5 @@
 import { CompactEmpty, ListRow, Section, StatusBadge, FormDialog, SectionHead, RowMenu } from "./Mobile";
+import { DemoFillPrompt } from "./Demo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Group,  NumberInput, SimpleGrid, Stack, Text, Textarea, TextInput } from "@mantine/core";
@@ -220,6 +221,18 @@ export function TrainingModal({
     <FormDialog opened={opened} onClose={onClose} title={batch ? `Nowe szkolenie dla ${employeeIds!.length} os.` : editing ? "Edycja szkolenia" : "Nowe szkolenie"} size="lg" primary={{ label: "Zapisz", onClick: () => save.mutate(), loading: save.isPending, disabled: !type }}>
       <Stack>
         {error && <Alert color="red">{error}</Alert>}
+        {!editing && (
+          <DemoFillPrompt
+            what="Losowe szkolenie"
+            onFill={async () => {
+              const list = (types.data ?? []).filter((t) => t.kind !== "position");
+              const t = list[Math.floor(Math.random() * list.length)];
+              const done = new Date(Date.now() - Math.round(Math.random() * 300) * 864e5).toISOString().slice(0, 10);
+              setValidTouched(false);
+              setForm({ ...EMPTY, type_id: t ? String(t.id) : null, completed_on: done });
+            }}
+          />
+        )}
         <Select
           label="Rodzaj"
           placeholder="Wybierz"

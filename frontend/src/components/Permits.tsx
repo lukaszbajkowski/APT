@@ -1,4 +1,5 @@
 import { ActionSheet, CompactEmpty, ListRow, Section, StatusBadge, cap, FormDialog, SectionHead, RowMenu } from "./Mobile";
+import { DemoFillPrompt } from "./Demo";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Group, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
@@ -61,6 +62,18 @@ function AddPermit({ employee, opened, onClose, editing }: { employee: Employee;
       >
         <Stack>
           {error && <Alert color="red">{error}</Alert>}
+          {!editing && (
+            <DemoFillPrompt
+              what="Losowy dokument"
+              onFill={async () => {
+                const iso = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+                const left = Math.round(Math.random() * 500) - 20;
+                setKind(PERMIT_KINDS[Math.floor(Math.random() * 3)].value);
+                setFrom(iso(left - 730));
+                setUntil(iso(left));
+              }}
+            />
+          )}
           <Select label="Rodzaj" allowDeselect={false} data={PERMIT_KINDS} value={kind} onChange={(v) => v && setKind(v)} />
           <SimpleGrid cols={2}>
             <DateField label="Ważne od"  value={from} onChange={(e) => setFrom(e.currentTarget.value)} />

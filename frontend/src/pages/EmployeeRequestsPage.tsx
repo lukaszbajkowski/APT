@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { DemoFillPrompt } from "../components/Demo";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Anchor, Button, Checkbox, Group, Modal, SegmentedControl, SimpleGrid, Stack, Table, Text, Textarea, TextInput, Paper } from "@mantine/core";
@@ -123,6 +124,13 @@ function NewRequest({ opened, onClose }: { opened: boolean; onClose: () => void 
       >
         <Stack>
           {error && <Alert color="red">{error}</Alert>}
+          <DemoFillPrompt
+            onFill={async () => {
+              const p = await api<{ first_name: string; last_name: string; pesel: string | null; country_id: number | null; department_id: number | null; position_id: number | null; hire_date: string }>("/demo/fake-employee");
+              const id = (x: number | null) => (x == null ? null : String(x));
+              setV({ ...EMPTY, first_name: p.first_name, last_name: p.last_name, pesel: p.pesel ?? "", country_id: id(p.country_id), department_id: id(p.department_id), position_id: id(p.position_id), hire_date: p.hire_date });
+            }}
+          />
           <PersonFields v={v} set={setV} />
           <Text size="xs" c="dimmed">
             Kadry sprawdzą dane i dodadzą osobę do kartoteki. Po zatwierdzeniu zobaczysz ją na liście pracowników i możesz wtedy wgrać

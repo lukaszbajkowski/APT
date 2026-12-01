@@ -1,3 +1,4 @@
+import { PageHelpButton } from "./TourCards";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -2160,6 +2161,9 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
           <Group gap={8} wrap="nowrap">
             <Button onClick={compose}>{T("Nowa wiadomość")}</Button>
             {staff && <RowMenu label="Wiadomości" items={[{ label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") }]} />}
+            <span className="ui-desktop-only ui-page-help-wrap">
+              <PageHelpButton square />
+            </span>
           </Group>
           </div>
       }

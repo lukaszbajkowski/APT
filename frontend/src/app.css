@@ -2551,6 +2551,7 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   border: 1px solid var(--mantine-color-default-border); background: var(--apt-surface);
 }
 .ui-page-help { align-self: center; }
+.ui-page-help-wrap:empty { display: none; }
 .topbar-help { display: grid; place-items: center; }
 /* karty startowe w poziomie (mało wysokości): szkic po lewej, opis i przyciski po prawej */
 @media (orientation: landscape) {

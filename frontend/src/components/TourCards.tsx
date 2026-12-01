@@ -291,7 +291,7 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
 }
 
 /** „?” przy tytule ekranu (komputer: obok tytułu strony, telefon: w górnym pasku) – instruktaż tego ekranu. */
-export function PageHelpButton({ size = 30 }: { size?: number }) {
+export function PageHelpButton({ size = 36, square = false }: { size?: number; square?: boolean }) {
   const t = useT();
   const phone = useIsPhone();
   const { pathname } = useLocation();
@@ -301,7 +301,7 @@ export function PageHelpButton({ size = 30 }: { size?: number }) {
     <Tooltip label={t("Jak działa ten ekran")} openDelay={300}>
       <ActionIcon
         variant="default"
-        radius="xl"
+        radius={square ? undefined : "xl"}
         size={size}
         aria-label={t("Jak działa ten ekran")}
         onClick={() => startPageTour(pathname)}

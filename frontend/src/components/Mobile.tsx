@@ -1135,9 +1135,6 @@ export function PageTitle({ title, meta, description, actions }: { title: ReactN
       <div className="ui-inbox-head" ref={head}>
         <Group gap={12} align="baseline">
           <Title order={1}>{title}</Title>
-          <span className="ui-desktop-only">
-            <PageHelpButton />
-          </span>
           {meta && (
             <Text c="dimmed" role="status" aria-live="polite">
               {/* każdy fragment („Wersja 0.1.0 · Migracja 0047”) od wielkiej litery – jak na telefonie */}
@@ -1145,7 +1142,13 @@ export function PageTitle({ title, meta, description, actions }: { title: ReactN
             </Text>
           )}
         </Group>
-        {actions && <Group gap={8}>{actions}</Group>}
+        {/* „?” – instruktaż tego ekranu: na końcu akcji, kwadratowy jak „⋯” (komputer; na telefonie jest w górnym pasku) */}
+        <Group gap={8}>
+          {actions}
+          <span className="ui-desktop-only ui-page-help-wrap">
+            <PageHelpButton square />
+          </span>
+        </Group>
       </div>
       {description && (
         <Text c="dimmed" size="sm" className="ui-page-desc">

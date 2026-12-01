@@ -1,3 +1,4 @@
+import { PageHelpButton } from "../components/TourCards";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Alert, Anchor, Progress, Avatar, Badge, Box, Button, ScrollArea, UnstyledButton, Checkbox, FileButton, FileInput, Group, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
@@ -585,6 +586,9 @@ export function BroadcastsPage() {
           <Group gap={8} wrap="nowrap">
             <Button onClick={() => { setOpenId(null); setComposing(true); }}>Nowy komunikat</Button>
             <RowMenu label="Komunikaty" items={[{ label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") }]} />
+            <span className="ui-desktop-only ui-page-help-wrap">
+              <PageHelpButton square />
+            </span>
           </Group>
         </div>
       }

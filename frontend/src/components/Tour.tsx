@@ -715,6 +715,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     let timer = 0;
     const upd = () => setRect(el?.getBoundingClientRect() ?? null);
     let cancelled = false;
+    let restore = () => {};
     // pokaz na żywo: kliknięcia, wpisywanie litera po literze, pauzy – po kolei; kliknięcia najpierw w podświetlonej części
     const pick = (sel: string, has?: string, scope?: ParentNode | null) => {
       const roots = [
@@ -747,8 +748,8 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
         const a = acts[k];
         if (!a) return done();
         const sel = a.click ?? a.type ?? a.clear;
-        if (sel && !pick(sel, a.has, scope) && waitFor++ < 25)
-          return void (timer = window.setTimeout(next, 100));
+        if (sel && !pick(sel, a.has, scope) && waitFor++ < 30)
+          return void (timer = window.setTimeout(next, 50));
         waitFor = 0;
         k++;
         if (a.click) {
@@ -806,16 +807,44 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
         } else el.scrollIntoView({ block: "nearest" });
         upd();
         if (step.show?.length)
-          timer = window.setTimeout(() => run(step.show!, upd, el), 700);
-      } else if (step.sel && tries++ < 25 && !pageReady())
-        timer = window.setTimeout(find, 100);
+          timer = window.setTimeout(() => {
+            // zapamiętane wybory (zakładki, przełączniki) – po pokazie wracają dokładnie do tego, co było
+            const roots = [
+              el,
+              document.querySelector(".mantine-AppShell-main"),
+            ].filter(Boolean) as ParentNode[];
+            // wybrane zakładki (SegmentedControl: data-active na kontrolce) – po pokazie klik w etykietę, jak użytkownik
+            const before = roots.flatMap((r) => [
+              ...r.querySelectorAll<HTMLElement>(
+                ".mantine-SegmentedControl-control[data-active]",
+              ),
+            ]);
+            restore = () =>
+              before.forEach((ctl) => {
+                if (ctl.isConnected && !ctl.hasAttribute("data-active"))
+                  window.setTimeout(
+                    () => ctl.querySelector<HTMLElement>("label")?.click(),
+                    0,
+                  );
+              });
+            run(
+              step.show!,
+              () => {
+                restore();
+                upd();
+              },
+              el,
+            );
+          }, 500);
+      } else if (step.sel && tries++ < (pageReady() ? 30 : 60))
+        timer = window.setTimeout(find, 50);
       else if (step.sel)
         setI((x) => Math.max(0, Math.min(x + dir, steps.length - 1)));
       else setRect(null);
     };
     setRect(null);
     if (step.act?.length)
-      run(step.act, () => (timer = window.setTimeout(find, 600)));
+      run(step.act, () => (timer = window.setTimeout(find, 250)));
     else if (step.prep === "scan") {
       // przykład w skanerze: numer pierwszej aktywnej osoby wpisany i sprawdzony jak przez użytkownika
       api<{ items: { number_display: string }[] }>(
@@ -836,12 +865,13 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
           }
         })
         .catch(() => undefined)
-        .finally(() => (timer = window.setTimeout(find, 700)));
+        .finally(() => (timer = window.setTimeout(find, 350)));
     } else find();
     window.addEventListener("resize", upd);
     window.addEventListener("scroll", upd, true);
     return () => {
       cancelled = true;
+      restore(); // „Dalej” w trakcie pokazu – strona i tak wraca do stanu sprzed pokazu
       window.clearTimeout(timer);
       window.removeEventListener("resize", upd);
       window.removeEventListener("scroll", upd, true);

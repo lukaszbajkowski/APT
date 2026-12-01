@@ -114,7 +114,7 @@ function UpcomingCard() {
       g.items.push(e);
     }
     return (
-      <Section title="Najbliższe 14 dni" action={hasRole("agency") ? undefined : { label: "Zadania", to: "/zadania" }}>
+      <Section title="Najbliższe 14 dni" action={hasRole("agency", "viewer") ? undefined : { label: "Zadania", to: "/zadania" }}>
         {q.isLoading ? (
           <Loading rows={3} />
         ) : events.length === 0 ? (
@@ -139,7 +139,7 @@ function UpcomingCard() {
               </div>
             ))}
             {events.length > 8 && <ListRow title={all ? "Pokaż mniej" : `Pokaż wszystkie (${events.length})`} onClick={() => setAll((a) => !a)} />}
-            {!hasRole("agency") && <ListRow title="Terminy szkoleń" description="Kończące się i trwające szkolenia" to="/szkolenia" />}
+            {!hasRole("agency", "viewer") && <ListRow title="Terminy szkoleń" description="Kończące się i trwające szkolenia" to="/szkolenia" />}
           </>
         )}
       </Section>
@@ -152,7 +152,7 @@ function UpcomingCard() {
           <IconCalendarEvent size={20} aria-hidden />
           <Title order={3} size="h4">Najbliższe 14 dni</Title>
         </Group>
-        {!hasRole("agency") && <Group gap="xs">
+        {!hasRole("agency", "viewer") && <Group gap="xs">
           <ActionButton to="/zadania" icon={<IconChecklist size={16} />}>
             Zadania
           </ActionButton>
@@ -218,12 +218,14 @@ interface QueueGroup {
 /** „Do zrobienia dzisiaj”: wszystko, co wymaga uwagi kadr, jako lista z przyciskami do list z problemem. */
 function TodayCard({ d, full }: { d: Dashboard; full: boolean }) {
   const mobile = useIsPhone();
+  // „Podgląd” tylko ogląda – zamiast „Uzupełnij” przejście do listy
+  const fix = useAuth().hasRole("viewer") ? "Pokaż" : "Uzupełnij";
   const q = useQuery({ queryKey: ["work-queue"], queryFn: () => api<{ total: number; groups: QueueGroup[] }>("/work-queue"), refetchInterval: 60_000, enabled: full });
   const rows: { key: string; label: string; count: number; url: string; sample?: string; hint?: string; color: string; icon: typeof IconCamera; action: string }[] = [];
   if (d.without_photo)
-    rows.push({ key: "photo", label: "bez zdjęcia", count: d.without_photo, url: "/pracownicy?missing=photo", color: "orange", icon: IconCamera, action: "Uzupełnij", hint: "Bez zdjęcia nie wydrukujesz karty identyfikacyjnej." });
+    rows.push({ key: "photo", label: "bez zdjęcia", count: d.without_photo, url: "/pracownicy?missing=photo", color: "orange", icon: IconCamera, action: fix, hint: "Bez zdjęcia nie wydrukujesz karty identyfikacyjnej." });
   if (d.without_pesel)
-    rows.push({ key: "pesel", label: "bez numeru PESEL", count: d.without_pesel, url: "/pracownicy?missing=pesel", color: "orange", icon: IconId, action: "Uzupełnij", hint: "PESEL jest potrzebny w zestawieniach dla agencji." });
+    rows.push({ key: "pesel", label: "bez numeru PESEL", count: d.without_pesel, url: "/pracownicy?missing=pesel", color: "orange", icon: IconId, action: fix, hint: "PESEL jest potrzebny w zestawieniach dla agencji." });
   const hasMissingRows = rows.length > 0;
   for (const g of q.data?.groups ?? []) {
     if (hasMissingRows && /^Braki w danych/.test(g.label)) continue; // te same braki już widać wyżej jako zdjęcia i PESEL
@@ -571,7 +573,8 @@ export function HomePage() {
   const [q, setQ] = useState("");
   const mobile = useMobile();
   // komputer, kadry: „Dziś” to jedna skrzynka spraw (zastępuje Do zrobienia, Zadania i Braki w danych)
-  const inbox = !mobile; // komputer: ten sam układ „Dziś” dla każdej roli personelu
+  // komputer: ten sam układ „Dziś” dla każdej roli personelu; „Podgląd” nie ma kolejki spraw – widzi podsumowanie
+  const inbox = !mobile && !hasRole("viewer");
   const cases = useCases();
 
   return (

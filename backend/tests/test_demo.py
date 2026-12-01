@@ -204,7 +204,7 @@ def test_training_invite_exercise_quiz(admin_client, sandbox, client):
         # lista uczestników: wszedł, był aktywny, ukończył 1 z 3 ćwiczeń dla Kadr
         inv = admin_client.get("/api/demo/invites").json()[0]
         assert inv["joined_at"] and inv["last_seen_at"] and not inv["expired"]
-        assert inv["finished"] == 1 and inv["total"] == 3
+        assert inv["finished"] == 1 and inv["total"] == 8
         # zły albo przeterminowany link – bez wejścia
         bad = TestClient(app).get("/api/demo/join?t=zly-token-1234567890", follow_redirects=False)
         assert bad.headers["location"].startswith("/login")
@@ -277,3 +277,17 @@ def test_training_invite_sent_by_email(admin_client, sandbox, monkeypatch):
     finally:
         with engine.begin() as conn:
             conn.execute(text("DROP SCHEMA IF EXISTS demo_meta CASCADE"))
+
+
+def test_exercises_have_checks_for_every_task():
+    """Każde zadanie każdego ćwiczenia ma sprawdzenie w _done (inaczej nie dałoby się go ukończyć)."""
+    import inspect
+
+    from app import demo_training
+
+    src = inspect.getsource(demo_training._done)
+    for key, ex in demo_training.EXERCISES.items():
+        assert f'"{key}"' in src, key
+        assert len(ex["quiz"]) >= 1 and all(0 <= q["correct"] < len(q["options"]) for q in ex["quiz"])
+        for t in ex["tasks"]:
+            assert f'done.append("{t["key"]}")' in src, (key, t["key"])

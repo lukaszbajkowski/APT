@@ -24,6 +24,7 @@ from app.models import (
     Department,
     Employee,
     EmployeeRequest,
+    EmployeeStatus,
     MedicalExam,
     Role,
     Training,
@@ -204,6 +205,194 @@ EXERCISES: dict[str, dict] = {
                 "q": "Kogo widzi kierownik?",
                 "options": ["Osoby ze swojego wydziału", "Wszystkich", "Tylko siebie"],
                 "correct": 0,
+            },
+        ],
+    },
+    "dokumenty": {
+        "title": "Dokument do podpisu",
+        "role": "hr",
+        "minutes": 5,
+        "summary": "Z szablonu → PDF → podpis pracownika",
+        "tasks": [
+            {
+                "key": "generated",
+                "text": "Wygeneruj dokument z szablonu dla osoby: {name}.",
+                "hint": "Karta pracownika → Dokumenty → Generuj dokument → wybierz szablon → Generuj.",
+            },
+            {
+                "key": "signature",
+                "text": "Poproś tę osobę o podpis dokumentu.",
+                "hint": "Dokumenty → wygenerowany dokument → „⋯” → poproś o podpis.",
+            },
+        ],
+        "quiz": [
+            {
+                "q": "Skąd dokument bierze imię, nazwisko i stanowisko?",
+                "options": [
+                    "Wpisuje się je ręcznie",
+                    "Z kartoteki – pola szablonu wypełniają się same",
+                    "Z poprzedniego dokumentu",
+                ],
+                "correct": 1,
+            },
+            {
+                "q": "Jak sprawdzisz, czy pracownik podpisał dokument?",
+                "options": [
+                    "Stan „Podpisany” przy dokumencie na karcie",
+                    "Trzeba zadzwonić",
+                    "Tylko w Dzienniku zdarzeń",
+                ],
+                "correct": 0,
+            },
+        ],
+    },
+    "wiadomosci": {
+        "title": "Wiadomość od pracownika",
+        "role": "hr",
+        "minutes": 4,
+        "summary": "Odpowiedź i zamknięcie sprawy w Wiadomościach",
+        "tasks": [
+            {
+                "key": "reply",
+                "text": "Odpowiedz na wiadomość od dowolnego pracownika.",
+                "hint": "Wiadomości → wybierz rozmowę → wpisz odpowiedź → Wyślij.",
+            },
+            {
+                "key": "status",
+                "text": "Zmień stan tej rozmowy (np. na załatwioną).",
+                "hint": "W otwartej rozmowie → stan sprawy u góry.",
+            },
+        ],
+        "quiz": [
+            {
+                "q": "W jakim języku pracownik zobaczy Twoją odpowiedź?",
+                "options": ["Zawsze po polsku", "W swoim języku – aplikacja tłumaczy", "Po angielsku"],
+                "correct": 1,
+            },
+            {
+                "q": "Po co zmieniać stan rozmowy?",
+                "options": [
+                    "Żeby było widać, co jeszcze czeka na kadry",
+                    "Żeby usunąć rozmowę",
+                    "Żeby zablokować pracownika",
+                ],
+                "correct": 0,
+            },
+        ],
+    },
+    "konto": {
+        "title": "Konto pracownika i aktualizacja danych",
+        "role": "hr",
+        "minutes": 4,
+        "summary": "Zaproszenie do aplikacji i link do uzupełnienia danych",
+        "tasks": [
+            {
+                "key": "invite",
+                "text": "Zaproś do aplikacji osobę: {name}.",
+                "hint": "Karta pracownika → Konto w aplikacji → Zaproszenie do aplikacji.",
+            },
+            {
+                "key": "datalink",
+                "text": "Wyślij tej osobie link do aktualizacji danych.",
+                "hint": "Karta pracownika → Link do aktualizacji danych → Wyślij link.",
+            },
+        ],
+        "quiz": [
+            {
+                "q": "Jak pracownik loguje się do aplikacji?",
+                "options": [
+                    "Loginem i hasłem od kadr",
+                    "Kluczem dostępu na swoim telefonie",
+                    "Numerem PESEL",
+                ],
+                "correct": 1,
+            },
+            {
+                "q": "Co się dzieje z danymi wpisanymi przez link?",
+                "options": ["Od razu nadpisują kartotekę", "Trafiają do kadr do sprawdzenia", "Giną po 24 h"],
+                "correct": 1,
+            },
+        ],
+    },
+    "odejscie": {
+        "title": "Odejście z pracy",
+        "role": "hr",
+        "minutes": 3,
+        "summary": "Archiwum i checklista odejścia",
+        "tasks": [
+            {
+                "key": "terminated",
+                "text": "Przenieś do archiwum osobę: {name} (zwolnienie).",
+                "hint": "Karta pracownika → „⋯” → Przenieś do archiwum → data końca.",
+            },
+            {
+                "key": "checklist",
+                "text": "Odhacz jedno zadanie z jej checklisty odejścia.",
+                "hint": "Karta tej osoby → Checklisty → Odejście → zaznacz zadanie.",
+            },
+        ],
+        "quiz": [
+            {
+                "q": "Co tworzy się samo przy przeniesieniu do archiwum?",
+                "options": ["Świadectwo pracy", "Checklista odejścia", "Nic"],
+                "correct": 1,
+            },
+            {
+                "q": "Czy osobę z archiwum można zatrudnić ponownie?",
+                "options": [
+                    "Nie, trzeba ją dodać od nowa",
+                    "Tak – „Zatrudnij ponownie” na jej karcie",
+                    "Tylko administrator w bazie",
+                ],
+                "correct": 1,
+            },
+        ],
+    },
+    "legalnosc": {
+        "title": "Legalność pobytu i pracy",
+        "role": "hr",
+        "minutes": 3,
+        "summary": "Dokument pobytowy z datą ważności",
+        "tasks": [
+            {
+                "key": "permit",
+                "text": "Dodaj dokument pobytowy (np. kartę pobytu) osobie: {name}.",
+                "hint": "Karta pracownika → Legalność pobytu i pracy → Dodaj dokument.",
+            },
+        ],
+        "quiz": [
+            {
+                "q": "Skąd dowiesz się, że karta pobytu się kończy?",
+                "options": [
+                    "Sprawa pojawi się w „Dziś” przed końcem ważności",
+                    "Pracownik sam przyjdzie",
+                    "Z raportu rocznego",
+                ],
+                "correct": 0,
+            },
+        ],
+    },
+    "brama": {
+        "title": "Kontrola karty na bramie",
+        "role": "manager",
+        "minutes": 2,
+        "summary": "Telefon jako czytnik kart",
+        "tasks": [
+            {
+                "key": "scan",
+                "text": "Zeskanuj kartę dowolnej osoby (albo wpisz jej numer w skanerze).",
+                "hint": "Menu → Skaner kart → zeskanuj kod albo wpisz numer ręcznie.",
+            },
+        ],
+        "quiz": [
+            {
+                "q": "Co pokazuje skaner po odczytaniu karty?",
+                "options": [
+                    "Tylko numer",
+                    "Zdjęcie, nazwisko i czy osoba jest aktywna",
+                    "Pełną kartotekę z PESEL",
+                ],
+                "correct": 1,
             },
         ],
     },
@@ -399,9 +588,12 @@ def _progress(db: Session, u: User, key: str) -> dict | None:
     return dict(r) if r else None
 
 
-def _pick_employee(db: Session, u: User) -> Employee | None:
-    people = db.scalars(select(Employee).order_by(Employee.id)).all()
-    return people[(u.id * 7) % len(people)] if people else None
+def _pick_employee(db: Session, u: User, shift: int = 0) -> Employee | None:
+    # różne ćwiczenia i różni uczestnicy – różne osoby (tylko aktywne)
+    people = db.scalars(
+        select(Employee).where(Employee.status == EmployeeStatus.active).order_by(Employee.id)
+    ).all()
+    return people[(u.id * 7 + shift * 13) % len(people)] if people else None
 
 
 def _prepare(db: Session, u: User, key: str) -> dict:
@@ -423,6 +615,9 @@ def _prepare(db: Session, u: User, key: str) -> dict:
         db.add(r)
         db.flush()
         return {"request_id": r.id, "name": f"{r.last_name} {r.first_name}"}
+    if key in ("dokumenty", "konto", "odejscie", "legalnosc"):
+        e = _pick_employee(db, u, {"dokumenty": 1, "konto": 2, "odejscie": 3, "legalnosc": 4}[key])
+        return {"employee_id": e.id, "name": f"{e.last_name} {e.first_name}"} if e else {}
     if key == "odnowienie":
         e = _pick_employee(db, u)
         exam = db.scalar(select(MedicalExam).where(MedicalExam.employee_id == e.id))
@@ -478,6 +673,32 @@ def _done(db: Session, u: User, key: str, p: dict) -> list[str]:
             done.append("position")
         if _since(db, u, st, ("checklist_item_updated",)):
             done.append("checklist")
+    elif key == "dokumenty":
+        if _since(db, u, st, ("document_generated",)):
+            done.append("generated")
+        if _since(db, u, st, ("signature_requested",)):
+            done.append("signature")
+    elif key == "wiadomosci":
+        if _since(db, u, st, ("hr_message_replied", "hr_message_sent")):
+            done.append("reply")
+        if _since(db, u, st, ("hr_thread_status",)):
+            done.append("status")
+    elif key == "konto":
+        if _since(db, u, st, ("employee_account_invited",)):
+            done.append("invite")
+        if _since(db, u, st, ("data_link_created",)):
+            done.append("datalink")
+    elif key == "odejscie":
+        if _since(db, u, st, ("employee_terminated",), ctx.get("employee_id")):
+            done.append("terminated")
+            if _since(db, u, st, ("checklist_item_updated",)):
+                done.append("checklist")
+    elif key == "legalnosc":
+        if _since(db, u, st, ("permit_added",)):
+            done.append("permit")
+    elif key == "brama":
+        if _since(db, u, st, ("card_scanned",)):
+            done.append("scan")
     return done
 
 

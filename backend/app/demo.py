@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (pule imion i nazwisk demo w jednej linii)
 """Tryb demo: piaskownica z własną bazą (kontener api-demo, APT_DEMO=true).
 
 Bezpieczniki: generator i reset działają tylko przy APT_DEMO=true ORAZ gdy baza ma znacznik `demo_marker`,
@@ -38,34 +39,64 @@ def _today() -> date:
     return datetime.now(TZ).date()
 
 
-FIRST_M = [
-    "Piotr",
-    "Marek",
-    "Tomasz",
-    "Paweł",
-    "Adam",
-    "Jan",
-    "Michał",
-    "Andrii",
-    "Oleksandr",
-    "Dmytro",
-    "Mykola",
+# Pule imion i nazwisk – razem ponad 2000 różnych par „nazwisko + imię”, więc nawet duża firma (2000 osób)
+# nie ma dwóch takich samych osób (unikalność pilnuje fake_employee).
+PL_M = "Piotr Marek Tomasz Paweł Adam Jan Michał Krzysztof Andrzej Łukasz Grzegorz Mateusz Rafał Jakub Kamil Dawid Sebastian Bartosz Damian Robert Wojciech Patryk Szymon Karol Mariusz".split()
+PL_F = "Anna Ewa Zofia Katarzyna Magdalena Joanna Agnieszka Barbara Małgorzata Monika Aleksandra Natalia Paulina Karolina Marta Justyna Dorota Beata Weronika Julia Alicja Iwona Sylwia Patrycja Emilia".split()
+PL_LAST = [
+    tuple(x.split("/"))
+    for x in (
+        "Nowak/Nowak Kowalski/Kowalska Wiśniewski/Wiśniewska Wójcik/Wójcik Kowalczyk/Kowalczyk Kamiński/Kamińska "
+        "Lewandowski/Lewandowska Zieliński/Zielińska Szymański/Szymańska Woźniak/Woźniak Dąbrowski/Dąbrowska "
+        "Kozłowski/Kozłowska Jankowski/Jankowska Mazur/Mazur Wojciechowski/Wojciechowska Kwiatkowski/Kwiatkowska "
+        "Krawczyk/Krawczyk Kaczmarek/Kaczmarek Piotrowski/Piotrowska Grabowski/Grabowska Zając/Zając Pawłowski/Pawłowska "
+        "Michalski/Michalska Król/Król Wieczorek/Wieczorek Jabłoński/Jabłońska Wróbel/Wróbel Nowakowski/Nowakowska "
+        "Majewski/Majewska Olszewski/Olszewska Stępień/Stępień Malinowski/Malinowska"
+    ).split()
 ]
-FIRST_F = ["Anna", "Ewa", "Zofia", "Katarzyna", "Magdalena", "Olena", "Iryna", "Natalia", "Oksana", "Joanna"]
-LAST = [
-    ("Nowak", "Nowak"),
-    ("Kowalski", "Kowalska"),
-    ("Wiśniewski", "Wiśniewska"),
-    ("Wójcik", "Wójcik"),
-    ("Kamiński", "Kamińska"),
-    ("Lewandowski", "Lewandowska"),
-    ("Zieliński", "Zielińska"),
-    ("Szymański", "Szymańska"),
-    ("Kovalenko", "Kovalenko"),
-    ("Melnyk", "Melnyk"),
-    ("Shevchenko", "Shevchenko"),
-    ("Bondarenko", "Bondarenko"),
+UA_M = "Andrii Oleksandr Dmytro Mykola Serhii Volodymyr Yurii Bohdan Taras Vasyl Ihor Maksym Roman Vitalii Oleh Artem".split()
+UA_F = "Olena Iryna Oksana Natalia Tetiana Svitlana Yuliia Kateryna Mariia Halyna Liudmyla Viktoriia Anastasiia Daryna Khrystyna Sofiia".split()
+UA_LAST = [
+    (x, x)
+    for x in "Kovalenko Melnyk Shevchenko Bondarenko Tkachenko Kravchenko Oliinyk Shevchuk Polishchuk Lysenko Moroz Marchenko Rudenko Savchenko Petrenko Klymenko Pavlenko Boiko Kovalchuk Ivanenko".split()
 ]
+UA_LASTS = {x for x, _ in UA_LAST}
+# zgodność ze starszym kodem
+FIRST_M, FIRST_F, LAST = PL_M + UA_M, PL_F + UA_F, PL_LAST + UA_LAST
+
+
+def _taken_names(db: Session) -> set[tuple[str, str]]:
+    from app.models import Employee, EmployeeRequest
+
+    names = {(a, b) for a, b in db.execute(select(Employee.last_name, Employee.first_name))}
+    names |= {(a, b) for a, b in db.execute(select(EmployeeRequest.last_name, EmployeeRequest.first_name))}
+    return names
+
+
+def _unique_name(db: Session) -> tuple[str, str, bool, bool]:
+    """(nazwisko, imię, kobieta, Ukrainiec) – para, której nie ma jeszcze w kartotece ani w zgłoszeniach."""
+    taken = _taken_names(db)
+    for _ in range(60):
+        ua = random.random() < 0.3
+        female = random.random() < 0.45
+        last = random.choice(UA_LAST if ua else PL_LAST)[1 if female else 0]
+        first = random.choice((UA_F if female else UA_M) if ua else (PL_F if female else PL_M))
+        if (last, first) not in taken:
+            return last, first, female, ua
+    # pula się kończy – wybór z tego, co zostało
+    free = [
+        (ln[1 if f else 0], fn, f, ua)
+        for ua, lasts in ((False, PL_LAST), (True, UA_LAST))
+        for f in (False, True)
+        for ln in lasts
+        for fn in ((UA_F if f else UA_M) if ua else (PL_F if f else PL_M))
+        if (ln[1 if f else 0], fn) not in taken
+    ]
+    if not free:
+        raise RuntimeError("Wyczerpano pulę imion i nazwisk demo.")
+    return random.choice(free)
+
+
 AGENCIES = ["Work Service", "Grafton", "Adecco"]
 DEPARTMENTS = {
     "Produkcja": ["Operator maszyn", "Brygadzista", "Pracownik produkcji"],
@@ -111,11 +142,8 @@ def pesel_for(born: date, female: bool) -> str:
 
 def fake_employee(db: Session) -> dict:
     """Losowa, poprawna osoba do formularza „Nowy pracownik” (słowniki z bazy, PESEL z sumą kontrolną)."""
-    female = random.random() < 0.45
-    last = random.choice(LAST)[1 if female else 0]
-    first = random.choice(FIRST_F if female else FIRST_M)
+    last, first, female, ukrainian = _unique_name(db)
     born = date(random.randint(1970, 2004), random.randint(1, 12), random.randint(1, 28))
-    ukrainian = last in {"Kovalenko", "Melnyk", "Shevchenko", "Bondarenko"}
     country = db.scalar(select(Country).where(Country.iso_code == ("UA" if ukrainian else "PL")))
     agency = random.choice(db.scalars(select(Agency).where(Agency.is_active)).all() or [None])
     dep = random.choice(db.scalars(select(Department).where(Department.is_active)).all() or [None])
@@ -217,6 +245,9 @@ def enrich(db: Session, admin: User) -> None:
 
     rnd = random.Random(7)
     people = db.scalars(select(Employee).order_by(Employee.id)).all()
+    for i, e in enumerate(people):
+        if i % 10 < 7:  # część osób bez zdjęcia – w „Dziś” są wtedy braki do pokazania
+            set_placeholder_photo(db, e, admin)
     types = db.scalars(select(TrainingType).where(TrainingType.is_active)).all()
     for i, e in enumerate(people):
         for t in rnd.sample(types, k=min(2, len(types))):
@@ -762,3 +793,84 @@ def prepare_scenario(db: Session, key: str) -> dict:
             t.valid_until = _d(random.randint(2, 7))
     db.commit()
     return {"key": key, **sc}
+
+
+# ---------------------------------------------------------------- przykładowe zdjęcia (generowane na serwerze)
+
+BACKGROUNDS = [(232, 236, 241), (238, 234, 228), (229, 238, 233), (240, 233, 236), (234, 234, 240)]
+CLOTHES = [(62, 84, 120), (92, 70, 54), (70, 96, 82), (110, 60, 66), (64, 64, 72), (130, 110, 80)]
+SKIN = [(224, 188, 160), (205, 160, 128), (238, 206, 180), (180, 136, 104)]
+HAIR = [(46, 34, 28), (90, 64, 44), (150, 116, 74), (30, 30, 34), (190, 160, 110)]
+
+
+def placeholder_photo(seed: int, female: bool) -> bytes:
+    """Sylwetka na jasnym tle, jak zdjęcie do dowodu – bez prawdziwej twarzy, niczyje.
+
+    Losowe (z ziarna) tło, ubranie, kolor skóry i włosów, żeby karty i listy w demo nie wyglądały jednakowo."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFilter
+
+    r = random.Random(seed)
+    w, h = 600, 800
+    img = Image.new("RGB", (w, h), r.choice(BACKGROUNDS))
+    d = ImageDraw.Draw(img)
+    skin, hair, cloth = r.choice(SKIN), r.choice(HAIR), r.choice(CLOTHES)
+    cx = w // 2 + r.randint(-12, 12)
+    # ramiona i tułów
+    d.rounded_rectangle((cx - 250, 600, cx + 250, 900), radius=140, fill=cloth)
+    d.polygon([(cx - 55, 600), (cx + 55, 600), (cx, 680)], fill=skin)  # dekolt
+    d.rectangle((cx - 48, 470, cx + 48, 610), fill=skin)  # szyja
+    # włosy z tyłu (dłuższe u kobiet)
+    if female:
+        d.rounded_rectangle((cx - 150, 190, cx + 150, 560 + r.randint(0, 60)), radius=120, fill=hair)
+    # głowa
+    d.ellipse((cx - 120, 200, cx + 120, 500), fill=skin)
+    # włosy z przodu
+    d.chord((cx - 128, 176, cx + 128, 380), 180, 360, fill=hair)
+    if not female and r.random() < 0.4:
+        d.chord((cx - 120, 186, cx + 120, 330), 180, 360, fill=hair)
+    # oczy i usta – tylko zarys, bez rysów prawdziwej osoby
+    eye = (60, 48, 40)
+    d.ellipse((cx - 62, 330, cx - 40, 346), fill=eye)
+    d.ellipse((cx + 40, 330, cx + 62, 346), fill=eye)
+    d.arc((cx - 40, 400, cx + 40, 440), 20, 160, fill=(150, 90, 80), width=5)
+    img = img.filter(ImageFilter.GaussianBlur(1.2))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
+def set_placeholder_photo(db: Session, e, actor: User | None, request=None) -> None:  # noqa: ANN001
+    """Zapis jak zwykłe zdjęcie (przetworzenie, plik, wpis w dzienniku „Dodanie zdjęcia”)."""
+    from app import photos
+    from app.audit import audit
+    from app.models import Photo
+
+    female = getattr(e.sex, "value", e.sex) == "K"
+    processed = photos.process(placeholder_photo(e.id * 7919 + random.randint(0, 999), female))
+    name = photos.save(e.id, processed)
+    old = e.photo.file_name if e.photo else None
+    if e.photo is not None:
+        db.delete(e.photo)
+        db.flush()
+    e.photo = Photo(
+        employee_id=e.id,
+        file_name=name,
+        content_type="image/jpeg",
+        size=len(processed.data),
+        width=processed.width,
+        height=processed.height,
+    )
+    audit(
+        db,
+        request,
+        "photo_uploaded",
+        user=actor,
+        entity_type="employee",
+        entity_id=e.id,
+        details={"demo": True},
+    )
+    db.commit()
+    if old:
+        photos.delete(old)

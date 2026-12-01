@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "../auth";
 import Cropper, { type Area } from "react-easy-crop";
 import { Alert, Box, Button, FileButton, Group, Image, Modal, Slider, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconAlertTriangle, IconCamera, IconCheck, IconUpload, IconWand } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { IconPhoto } from "@tabler/icons-react";
+import { IconPhoto, IconUser } from "@tabler/icons-react";
 
 import { useT } from "../lib/i18n";
 import { ActionSheet, FormScreen } from "./Mobile";
@@ -261,6 +262,19 @@ export function PhotoEditor({
     setCrop({ x: 0, y: 0 });
   };
 
+  // tryb demo: przykładowa sylwetka z serwera zamiast prawdziwego zdjęcia
+  const { me } = useAuth();
+  const sample = useMutation({
+    mutationFn: () => api(`/demo/employees/${employee.id}/placeholder-photo`, { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employee", String(employee.id)] });
+      qc.invalidateQueries({ queryKey: ["employees"] });
+      onSaved?.();
+      notifications.show({ color: "green", message: "Wstawiono przykładowe zdjęcie." });
+      onClose();
+    },
+    onError: (e) => setError(errorText(e)),
+  });
   const upload = useMutation({
     mutationFn: async () => {
       if (!src || !area) throw new Error("Brak zdjęcia");
@@ -315,6 +329,8 @@ export function PhotoEditor({
             actions={[
               { label: T("Zrób zdjęcie"), icon: <IconCamera size={20} />, keepOpen: true, onClick: () => setCamera(true) },
               { label: T("Wybierz z galerii"), icon: <IconPhoto size={20} />, keepOpen: true, onClick: () => fileRef.current?.click() },
+              // tryb demo: przykładowa sylwetka z serwera
+              ...(me?.demo && !endpoint ? [{ label: "Wstaw przykładowe zdjęcie", icon: <IconUser size={20} />, keepOpen: true, onClick: () => sample.mutate() }] : []),
             ]}
           />
         </>
@@ -420,6 +436,11 @@ export function PhotoEditor({
                 {T("Użyj kamery")}
               </Button>
             </Group>
+            {me?.demo && !endpoint && (
+              <Button variant="subtle" loading={sample.isPending} onClick={() => sample.mutate()}>
+                Wstaw przykładowe zdjęcie
+              </Button>
+            )}
           </Stack>
         )}
         {camera && !src && (

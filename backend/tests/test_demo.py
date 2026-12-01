@@ -202,3 +202,33 @@ def test_training_invite_exercise_quiz(admin_client, sandbox, client):
     finally:
         with engine.begin() as conn:
             conn.execute(text("DROP SCHEMA IF EXISTS demo_meta CASCADE"))
+
+
+def test_sandbox_unique_names_and_placeholder_photos(admin_client, sandbox):
+    with SessionLocal() as db:
+        demo._ensure_dictionaries(db)
+        db.commit()
+    # pula wystarcza na dużą firmę (2000 osób) – bez dwóch takich samych „nazwisko + imię”
+    combos = len(demo.PL_LAST) * (len(demo.PL_M) + len(demo.PL_F)) + len(demo.UA_LAST) * (
+        len(demo.UA_M) + len(demo.UA_F)
+    )
+    assert combos >= 2200
+    assert admin_client.post("/api/demo/employees", json={"count": 30}).json()["added"] == 30
+    with engine.connect() as conn:
+        dup = conn.execute(
+            text(
+                "SELECT count(*) FROM (SELECT last_name, first_name FROM employees "
+                "GROUP BY 1, 2 HAVING count(*) > 1) d"
+            )
+        ).scalar()
+    assert dup == 0
+    # przykładowe zdjęcie z serwera – jak zwykłe dodanie zdjęcia (plik, wpis w dzienniku)
+    eid = admin_client.get("/api/employees").json()["items"][0]["id"]
+    assert admin_client.post(f"/api/demo/employees/{eid}/placeholder-photo").status_code == 200
+    e = admin_client.get(f"/api/employees/{eid}").json()
+    assert e["has_photo"]
+    assert admin_client.get(f"/api/employees/{eid}/photo").headers["content-type"] == "image/jpeg"
+
+
+def test_placeholder_photo_hidden_outside_sandbox(admin_client):
+    assert admin_client.post("/api/demo/employees/1/placeholder-photo").status_code == 404

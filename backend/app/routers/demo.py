@@ -294,3 +294,14 @@ def exercise_finish(key: str, body: AnswersIn, ctx: Auth, db: DbSession) -> dict
 def results(ctx: AdminAuth, db: DbSession) -> list[dict]:
     _sandbox(db)
     return demo_training.results(db)
+
+
+@router.post("/employees/{employee_id}/placeholder-photo")
+def placeholder_photo(employee_id: int, ctx: FakeAuth, request: Request, db: DbSession) -> dict:
+    """Przykładowe zdjęcie (sylwetka z serwera) – tylko w piaskownicy; liczy się jak dodanie zdjęcia."""
+    _sandbox(db)
+    from app.routers.employees import get_visible
+
+    e = get_visible(db, ctx.user, employee_id)
+    demo.set_placeholder_photo(db, e, ctx.user, request)
+    return {"ok": True}

@@ -543,6 +543,8 @@ h1.topbar-title-main { margin: 0; line-height: inherit; }
     background: var(--mantine-color-default-border);
   }
   :where(:root[data-device="phone"]) .mantine-Menu-arrow { display: none; }
+  /* menu z prawdziwym uchwytem (SheetHandle) – bez narysowanej kreski */
+  :where(:root[data-device="phone"]) .mantine-Menu-dropdown:has(> .ui-sheet-drag)::before { display: none; }
   /* przyciemnienie pod arkuszem; łapie stuknięcia, żeby nie trafić w to, co pod spodem */
   :where(:root[data-device="phone"]) body:has(.mantine-Menu-dropdown)::after {
     content: "";

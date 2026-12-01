@@ -61,6 +61,7 @@ import { useAuth } from "../auth";
 import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
+import { SheetHandle } from "./Mobile";
 import { Tour, startTour } from "./Tour";
 import { ExercisePanel } from "./DemoTraining";
 import { Loading, NetworkBanner } from "./States";
@@ -727,6 +728,7 @@ function AccountMenu({
     .toUpperCase();
   const role = me ? ROLE_LABELS[me.user.role] + (me.sim_role ? " (symulacja)" : "") : "";
 
+  const phoneMenu = useIsPhone();
   return (
     <Menu position={rail ? "right-end" : compact ? "bottom-end" : "top-start"} width={270} closeOnItemClick opened={open} onChange={setOpen}>
       <Menu.Target>
@@ -754,6 +756,8 @@ function AccountMenu({
         )}
       </Menu.Target>
       <Menu.Dropdown>
+        {/* telefon: menu konta jako arkusz od dołu – ten sam uchwyt co w innych arkuszach (stuknięcie, ruch w dół) */}
+        {phoneMenu && <SheetHandle onClose={() => setOpen(false)} />}
         {compact && (
           <Box px="sm" py={8}>
             <Text size="sm" fw={600}>

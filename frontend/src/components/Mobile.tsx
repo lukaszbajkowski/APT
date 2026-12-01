@@ -397,7 +397,7 @@ export function useDragToClose(onClose: () => void, moved?: { current: boolean }
     handle: {
       onPointerDown: (e: PointerEvent<HTMLElement>) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
-        const el = e.currentTarget.closest<HTMLElement>(".mantine-Drawer-content");
+        const el = e.currentTarget.closest<HTMLElement>(".mantine-Drawer-content, .mantine-Menu-dropdown");
         if (!el) return;
         st.current.id = e.pointerId;
         begin(el, e.clientY);
@@ -949,7 +949,7 @@ export function SheetHandle({ onClose, sheet, children }: { onClose: () => void;
   // zwykły arkusz: pociągnięcie w dół w dowolnym miejscu treści (gdy treść jest na górze) też go zamyka
   useEffect(() => {
     if (sheet) return;
-    const root = ref.current?.closest<HTMLElement>(".mantine-Drawer-content");
+    const root = ref.current?.closest<HTMLElement>(".mantine-Drawer-content, .mantine-Menu-dropdown");
     if (!root) return;
     return attachSheetBodyGesture(root, ".ui-sheet-drag", (dy, sc) => dy > 0 && (!sc || sc.scrollTop <= 0), {
       begin: (el, y) => g.current.begin(el, y),

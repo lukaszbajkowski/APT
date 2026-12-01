@@ -63,6 +63,7 @@ import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
 import { SheetHandle } from "./Mobile";
 import { Tour, startTour } from "./Tour";
+import { PageHelpButton, PageTourHint, TourCards } from "./TourCards";
 import { ExercisePanel } from "./DemoTraining";
 import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
@@ -196,7 +197,9 @@ function MobileTopBar() {
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
       ) : (
-        <span className="topbar-btn" aria-hidden />
+        <span className="topbar-btn topbar-help">
+          <PageHelpButton size={36} />
+        </span>
       )}
       <div className="topbar-title" data-visible={showTitle || undefined} aria-hidden={!showTitle} key={swap ? "deep" : "top"}>
         {own.title ? <h1 className="topbar-title-main">{title}</h1> : <span className="topbar-title-main">{title}</span>}
@@ -548,6 +551,7 @@ function AppLayoutInner() {
         <SimulationBanner />
         <ServiceNoticeBanner />
         <NetworkBanner />
+        <PageTourHint />
         {lang && lang !== "pl" && hasRole("employee") && !mobile && (
           <Text size="xs" c="dimmed" mb="sm">
             {t("Tłumaczenie automatyczne. W razie wątpliwości wiążąca jest polska wersja dokumentów i wiadomości.")}
@@ -570,6 +574,7 @@ function AppLayoutInner() {
         )}
         <ExercisePanel />
         <Tour role={me?.sim_role ?? me?.user.role ?? ""} paths={items.map((i) => i.to)} />
+        <TourCards role={me?.sim_role ?? me?.user.role ?? ""} paths={items.map((i) => i.to)} />
       </AppShell.Main>
     </AppShell>
   );

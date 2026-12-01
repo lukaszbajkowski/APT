@@ -4,6 +4,7 @@
  * linia opisu + strzałka, akcje wiersza w arkuszu od dołu z podpisami, pusta sekcja = jeden wiersz,
  * akcje nieodwracalne osobno w ramce z opisem skutku, stan zawsze z ikoną i słowem.
  */
+import { PageHelpButton } from "./TourCards";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type TouchEvent , type KeyboardEvent, type PointerEvent, useLayoutEffect} from "react";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -1134,6 +1135,9 @@ export function PageTitle({ title, meta, description, actions }: { title: ReactN
       <div className="ui-inbox-head" ref={head}>
         <Group gap={12} align="baseline">
           <Title order={1}>{title}</Title>
+          <span className="ui-desktop-only">
+            <PageHelpButton />
+          </span>
           {meta && (
             <Text c="dimmed" role="status" aria-live="polite">
               {/* każdy fragment („Wersja 0.1.0 · Migracja 0047”) od wielkiej litery – jak na telefonie */}

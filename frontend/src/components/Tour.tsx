@@ -558,29 +558,95 @@ const ORDER: Record<string, string[]> = {
   ],
 };
 
-// sterowanie z menu konta („Oprowadzenie po aplikacji”)
-let openFlag = false;
+// tryby: „full” – pełne oprowadzenie po stronach (komputer), „page” – instruktaż jednego ekranu („?”),
+// „cards” – karty startowe (telefon); sterowanie z menu konta, „?” i podpowiedzi pierwszej wizyty
+type Mode = null | "full" | "page" | "cards";
+let mode: Mode = null;
+let pagePath = "";
 const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
 // numer kroku poza komponentem – przejście na inną stronę nie zaczyna od nowa
 let stepNow = 0;
 let autoStarted = false; // tylko raz na wizytę, nie przy każdym przejściu na inną stronę
+const isPhoneNow = () => document.documentElement.dataset.device === "phone";
+/** Oprowadzenie po aplikacji: telefon – karty startowe, komputer – pełne oprowadzenie po stronach. */
 export function startTour() {
-  openFlag = true;
+  mode = isPhoneNow() ? "cards" : "full";
   stepNow = 0;
-  subs.forEach((f) => f());
+  emit();
+}
+/** Instruktaż jednego ekranu (przycisk „?” i podpowiedź przy pierwszej wizycie). */
+export function startPageTour(path: string) {
+  mode = "page";
+  pagePath = path;
+  stepNow = 0;
+  markPageSeen(path);
+  emit();
 }
 const close = () => {
-  openFlag = false;
-  subs.forEach((f) => f());
+  mode = null;
+  emit();
 };
-const useOpen = () =>
+export const closeTour = () => close();
+export const useTourMode = () =>
   useSyncExternalStore(
     (cb) => {
       subs.add(cb);
       return () => subs.delete(cb);
     },
-    () => openFlag,
+    () => mode,
   );
+
+// ekran → wpis z opisem („/dzis” w demo to ta sama „Dziś”)
+const aboutKey = (path: string) => (path === "/dzis" ? "/" : path);
+/** Ile kroków ma instruktaż tego ekranu na tym urządzeniu (0 – brak „?” i podpowiedzi). */
+export function pageTourCount(path: string, phone: boolean) {
+  return (ABOUT[aboutKey(path)]?.parts ?? []).filter(
+    (x) => !x.only || (x.only === "phone") === phone,
+  ).length;
+}
+const seenKey = (path: string) => `apt-tour-seen:${aboutKey(path)}`;
+export function pageSeen(path: string) {
+  try {
+    return localStorage.getItem(seenKey(path)) === "1";
+  } catch {
+    return true;
+  }
+}
+export function markPageSeen(path: string) {
+  try {
+    localStorage.setItem(seenKey(path), "1");
+  } catch {
+    /* bez pamięci – podpowiedź wróci przy następnej wizycie */
+  }
+  emit();
+}
+/** Karty startowe (telefon): tytuł i opis każdej sekcji tej roli, w kolejności z menu. */
+// karty startowe – najważniejsze sekcje (reszta wyjaśnia się przy pierwszej wizycie i pod „?”)
+const CARDS: Record<string, string[]> = {
+  admin: [
+    "/",
+    "/pracownicy",
+    "/skaner",
+    "/wiadomosci",
+    "/zadania",
+    "/raporty",
+    "/uzytkownicy",
+  ],
+  hr: ["/", "/pracownicy", "/skaner", "/wiadomosci", "/komunikaty", "/zadania"],
+};
+export function tourSections(role: string, paths: string[]) {
+  return (CARDS[role] ?? ORDER[role] ?? []).flatMap((p0) => {
+    const p =
+      p0 === "/" && !paths.includes("/") && paths.includes("/dzis")
+        ? "/dzis"
+        : p0;
+    const a = ABOUT[p0];
+    return paths.includes(p) && a
+      ? [{ path: p0, title: a.title, text: a.text }]
+      : [];
+  });
+}
 
 function target(step: Step, phone: boolean): HTMLElement | null {
   if (step.sel) {
@@ -620,7 +686,8 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
   const { me, setMe } = useAuth();
   const t = useT();
   const phone = useIsPhone();
-  const open = useOpen();
+  const tmode = useTourMode();
+  const open = tmode === "full" || tmode === "page";
   const [i, setIState] = useState(stepNow);
   const setI = (v: number | ((x: number) => number)) =>
     setIState((x) => (stepNow = typeof v === "function" ? v(x) : v));
@@ -648,48 +715,54 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
   }, [open]);
 
   const first = me?.user.full_name.split(" ")[0] ?? "";
-  const steps: Step[] = [
-    {
-      title: t("Witaj w aplikacji"),
-      text: t(
-        "Pokażemy Ci w kilku krokach, co tu znajdziesz. Możesz w każdej chwili pominąć.",
-      ),
-    },
-    ...(ORDER[role] ?? []).flatMap((p0) => {
-      const p =
-        p0 === "/" && !paths.includes("/") && paths.includes("/dzis")
-          ? "/dzis"
-          : p0;
-      const a = ABOUT[p0];
-      if (!paths.includes(p) || !a) return [];
-      return [
-        { to: p, title: t(a.title), text: t(a.text) },
-        ...(a.parts ?? [])
-          .filter((x) => !x.only || (x.only === "phone") === phone)
-          .map((x) => ({
-            to: p,
-            sel: x.sel,
-            has: x.has,
-            prep: x.prep,
-            act: x.act,
-            show: x.show,
-            title: t(x.title),
-            text: t(x.text),
-          })),
-      ];
-    }),
-    {
-      title: t("To wszystko"),
-      text: t(
-        "Oprowadzenie możesz włączyć ponownie w menu konta: „Oprowadzenie po aplikacji”.",
-      ),
-    },
-  ];
+  const partSteps = (p: string, key: string) =>
+    (ABOUT[key]?.parts ?? [])
+      .filter((x) => !x.only || (x.only === "phone") === phone)
+      .map((x) => ({
+        to: p,
+        sel: x.sel,
+        has: x.has,
+        prep: x.prep,
+        act: x.act,
+        show: x.show,
+        title: t(x.title),
+        text: t(x.text),
+      }));
+  const steps: Step[] =
+    tmode === "page"
+      ? partSteps(pagePath, aboutKey(pagePath))
+      : ([] = [
+          {
+            title: t("Witaj w aplikacji"),
+            text: t(
+              "Pokażemy Ci w kilku krokach, co tu znajdziesz. Możesz w każdej chwili pominąć.",
+            ),
+          },
+          ...(ORDER[role] ?? []).flatMap((p0) => {
+            const p =
+              p0 === "/" && !paths.includes("/") && paths.includes("/dzis")
+                ? "/dzis"
+                : p0;
+            const a = ABOUT[p0];
+            if (!paths.includes(p) || !a) return [];
+            return [
+              { to: p, title: t(a.title), text: t(a.text) },
+              ...partSteps(p, p0),
+            ];
+          }),
+          {
+            title: t("To wszystko"),
+            text: t(
+              "Oprowadzenie możesz włączyć ponownie w menu konta: „Oprowadzenie po aplikacji”.",
+            ),
+          },
+        ]);
   const step = steps[Math.min(i, steps.length - 1)];
 
   const finish = useCallback(() => {
+    const wasPage = mode === "page";
     close();
-    if (me?.tour_pending) {
+    if (!wasPage && me?.tour_pending) {
       setMe({ ...me, tour_pending: false });
       api("/auth/tour", { method: "POST", body: { done: true } }).catch(
         () => undefined,
@@ -716,6 +789,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     const upd = () => setRect(el?.getBoundingClientRect() ?? null);
     let cancelled = false;
     let restore = () => {};
+    const typed: HTMLElement[] = []; // pola wpisane w pokazie – czyszczone przy wyjściu z kroku
     // pokaz na żywo: kliknięcia, wpisywanie litera po literze, pauzy – po kolei; kliknięcia najpierw w podświetlonej części
     const pick = (sel: string, has?: string, scope?: ParentNode | null) => {
       const roots = [
@@ -766,6 +840,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
               .match(/[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]{3,}/)?.[0]
               ?.slice(0, 4);
           const inp = pick(a.type, undefined, scope);
+          if (inp) typed.push(inp);
           if (word && inp) {
             let n = 0;
             const tick = () => {
@@ -789,21 +864,13 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       if (el) {
         if (step.sel) {
           el.style.scrollMarginTop = "72px";
-          el.style.scrollMarginBottom = phone ? "320px" : "24px";
+          el.style.scrollMarginBottom = "24px";
           el.scrollIntoView({
             block:
               phone || el.offsetHeight > window.innerHeight * 0.6
                 ? "start"
                 : "center",
           });
-          // telefon: część strony, która po przewinięciu i tak zostaje pod arkuszem – krok pomijamy
-          if (
-            phone &&
-            el.getBoundingClientRect().top > window.innerHeight - 380
-          ) {
-            setI((x) => Math.max(0, Math.min(x + dir, steps.length - 1)));
-            return;
-          }
         } else el.scrollIntoView({ block: "nearest" });
         upd();
         if (step.show?.length)
@@ -872,6 +939,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     return () => {
       cancelled = true;
       restore(); // „Dalej” w trakcie pokazu – strona i tak wraca do stanu sprzed pokazu
+      window.setTimeout(() => typed.forEach((x) => (x as HTMLInputElement).value && setVal(x, "")), 0);
       window.clearTimeout(timer);
       window.removeEventListener("resize", upd);
       window.removeEventListener("scroll", upd, true);
@@ -992,6 +1060,14 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       cardStyle = { left, top: rect.top - 12 - H };
     else cardStyle = { right: 24, bottom: 24 };
   }
+  // telefon: mały dymek tuż pod albo nad omawianą częścią; gdy się nie mieści – nad dolnym menu
+  if (phone && rect) {
+    const PH = 220;
+    if (rect.bottom + 12 + PH <= vh - 74) cardStyle = { top: rect.bottom + 12 };
+    else if (rect.top - 12 - PH >= 60)
+      cardStyle = { bottom: vh - rect.top + 12 };
+    else cardStyle = { bottom: 86 };
+  }
   const hole = rect && {
     left: Math.max(rect.left - 4, 2),
     top: Math.max(rect.top - 4, 2),
@@ -1015,23 +1091,24 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
             data-centered={(!phone && !rect) || undefined}
             style={cardStyle}
           >
-            {phone && <div className="ui-tour-grip" aria-hidden />}
             <Text size="xs" c="dimmed">
-              {phone
-                ? counter
-                : `${t("Oprowadzenie")} · ${counter.toLowerCase()}`}
+              {`${tmode === "page" ? t("Jak działa ten ekran") : t("Oprowadzenie")} · ${counter.toLowerCase()}`}
             </Text>
             <Text component="h2" id="ui-tour-title" fw={600} size="lg" m={0}>
-              {i === 0 && first ? `${step.title}, ${first}` : step.title}
+              {tmode === "full" && i === 0 && first
+                ? `${step.title}, ${first}`
+                : step.title}
             </Text>
             <Text size="md">{step.text}</Text>
             <div className="ui-tour-bar" aria-hidden>
               <span style={{ width: `${((i + 1) / steps.length) * 100}%` }} />
             </div>
             <Group gap="xs" wrap="nowrap" className="ui-tour-actions">
-              {!phone && !last && (
+              {!last && (
                 <UnstyledButton className="ui-tour-skip" onClick={finish}>
-                  {t("Pomiń oprowadzenie")}
+                  {tmode === "page" || phone
+                    ? t("Pomiń")
+                    : t("Pomiń oprowadzenie")}
                 </UnstyledButton>
               )}
               {i > 0 && (
@@ -1047,11 +1124,6 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
                 {last ? t("Zakończ") : t("Dalej")}
               </Button>
             </Group>
-            {phone && !last && (
-              <UnstyledButton className="ui-tour-skip" onClick={finish}>
-                {t("Pomiń oprowadzenie")}
-              </UnstyledButton>
-            )}
           </section>
         )}
       </div>

@@ -10,7 +10,8 @@ export function ExercisesPage() {
   const { me } = useAuth();
   const phone = useIsPhone();
   if (!me?.demo) return <Text c="dimmed">Ćwiczenia działają tylko w trybie demo.</Text>;
-  const description = "Wykonaj zadania w aplikacji – odhaczą się same. Na końcu krótki sprawdzian. Wszystko na danych testowych.";
+  const first = (me.user.full_name ?? "").split(" ")[0];
+  const description = `${me.real_role === "admin" ? "" : `Cześć, ${first}! `}Wykonaj zadania w aplikacji – odhaczą się same. Na końcu każdego ćwiczenia krótki sprawdzian.`;
   return (
     <Stack gap={phone ? 24 : "lg"}>
       {phone ? <PageHead title="Ćwiczenia" subtitle={description} /> : <PageTitle title="Ćwiczenia" description={description} />}

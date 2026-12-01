@@ -44,7 +44,11 @@ const PermitsReportPage = page(() => import("./pages/PermitsReportPage"), (m) =>
 const ServiceNoticesPage = page(() => import("./pages/ServiceNoticesPage"), (m) => m.ServiceNoticesPage);
 const MyDataPage = page(() => import("./pages/MyDataPage"), (m) => m.MyDataPage);
 const SystemStatusPage = page(() => import("./pages/SystemStatusPage"), (m) => m.SystemStatusPage);
-const DemoDataPage = page(() => import("./pages/DemoDataPage"), (m) => m.DemoDataPage);
+const DemoDataPage = page(() => import("./pages/DemoPages"), (m) => m.DemoDataPage);
+const DemoStartPage = page(() => import("./pages/DemoPages"), (m) => m.DemoStartPage);
+const DemoShowsPage = page(() => import("./pages/DemoPages"), (m) => m.DemoShowsPage);
+const DemoPeoplePage = page(() => import("./pages/DemoPages"), (m) => m.DemoPeoplePage);
+const DemoOutboxPage = page(() => import("./pages/DemoPages"), (m) => m.DemoOutboxPage);
 const ExercisesPage = page(() => import("./pages/ExercisesPage"), (m) => m.ExercisesPage);
 const RecipientListsPage = page(() => import("./pages/RecipientListsPage"), (m) => m.RecipientListsPage);
 const PatternsPage = page(() => import("./pages/PatternsPage"), (m) => m.PatternsPage);
@@ -82,6 +86,8 @@ warmRoute([
 function Home() {
   const { me } = useAuth();
   if (me?.user.role === "employee") return <Navigate to="/moje-konto" replace />;
+  // tryb demo: strona główna administratora – „Start demo”, uczestnika szkolenia – „Ćwiczenia” („Dziś” pod /dzis)
+  if (me?.demo) return <Navigate to={me.real_role === "admin" ? "/demo" : "/cwiczenia"} replace />;
   return <HomePage />;
 }
 
@@ -396,6 +402,39 @@ export function App() {
             </RequireAuth>
           }
         />
+        <Route
+          path="demo"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <DemoStartPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="demo/pokazy"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <DemoShowsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="demo/uczestnicy"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <DemoPeoplePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="demo/wysylki"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <DemoOutboxPage />
+            </RequireAuth>
+          }
+        />
+        <Route path="dzis" element={<HomePage />} />
         <Route
           path="dane-demo"
           element={

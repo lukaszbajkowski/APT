@@ -35,6 +35,11 @@ import { IconAddressBook,
   IconMoon,
   IconScan,
   IconSchool,
+  IconUsers,
+  IconFlask,
+  IconPresentation,
+  IconMailForward,
+  IconDatabase,
   IconSelector,
   IconShieldCheck,
   IconShieldLock,
@@ -101,7 +106,12 @@ const ROUTE_TITLES: Record<string, string> = {
   "/przeglad-dostepu": "Przegląd dostępu",
   "/retencja": "Retencja danych",
   "/stan-systemu": "Stan systemu",
-  "/dane-demo": "Dane demo",
+  "/dane-demo": "Dane i stan",
+  "/demo": "Start demo",
+  "/demo/pokazy": "Pokazy",
+  "/demo/uczestnicy": "Uczestnicy",
+  "/demo/wysylki": "Co by wyszło",
+  "/dzis": "Dziś",
   "/cwiczenia": "Ćwiczenia",
   "/komunikaty-techniczne": "Komunikaty techniczne",
   "/tlumaczenia": "Tłumaczenia",
@@ -250,6 +260,7 @@ export function AppLayout() {
 }
 
 function AppLayoutInner() {
+  const { me } = useAuth();
   const navScroll = useNavScroll();
   const mobile = useIsPhone();
   // wysokość dolnego menu (z paskiem iPhone'a) jako --apt-nav-h – formularze i toasty ustawiają się tuż nad nim
@@ -338,6 +349,7 @@ function AppLayoutInner() {
   });
 
   const staff = hasRole("admin", "hr");
+  const demoAdmin = me?.real_role === "admin" && !me?.sim_role;
   const canScan = !hasRole("agency", "employee");
   const inbox = !mobile && !hasRole("employee");
   const cases = useCases(inbox);
@@ -349,7 +361,14 @@ function AppLayoutInner() {
     { to: "/moje-konto/wiadomosci", label: "Napisz do kadr", tab: "Wiadomości", icon: IconMessage, show: hasRole("employee"), badge: myCount.data?.unread ?? 0, group: "Komunikacja" },
     { to: "/moje-konto/klucze", label: "Logowanie i powiadomienia", icon: IconFingerprint, show: hasRole("employee"), group: "Ustawienia" },
     // personel
-    { to: "/", label: "Dziś", icon: IconHome, show: !hasRole("employee"), badge: inbox ? (cases.data?.total ?? 0) : 0 },
+    // tryb demo: sekcja „Demo” na górze (administrator – wszystko, uczestnik szkolenia – Ćwiczenia)
+    { to: "/demo", label: "Start demo", icon: IconFlask, show: !!me?.demo && demoAdmin, group: "Demo" },
+    { to: "/demo/pokazy", label: "Pokazy", icon: IconPresentation, show: !!me?.demo && demoAdmin, group: "Demo" },
+    { to: "/cwiczenia", label: "Ćwiczenia", icon: IconSchool, show: !!me?.demo, group: "Demo" },
+    { to: "/demo/uczestnicy", label: "Uczestnicy", icon: IconUsers, show: !!me?.demo && demoAdmin, group: "Demo" },
+    { to: "/demo/wysylki", label: "Co by wyszło", icon: IconMailForward, show: !!me?.demo && demoAdmin, group: "Demo" },
+    { to: "/dane-demo", label: "Dane i stan", icon: IconDatabase, show: !!me?.demo && demoAdmin, group: "Demo" },
+    { to: me?.demo ? "/dzis" : "/", label: "Dziś", icon: IconHome, show: !hasRole("employee"), badge: inbox ? (cases.data?.total ?? 0) : 0 },
     { to: "/pracownicy", label: "Pracownicy", icon: IconUsersGroup, show: !hasRole("employee") },
     { to: "/skaner", label: "Skaner kart", icon: IconScan, show: canScan },
     // na komputerze kadry mają to wszystko w „Dziś”
@@ -379,17 +398,22 @@ function AppLayoutInner() {
     { to: "/tlumaczenia", label: "Tłumaczenia", icon: IconLanguage, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/dziennik", label: "Dziennik zdarzeń", icon: IconListDetails, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/wzornik", label: "Wzornik", icon: IconPalette, show: hasRole("admin"), group: ADMIN_GROUP },
-  ].filter((i) => i.show);
+  ]
+    .filter((i) => i.show)
+    // w demo zwykłe pozycje pod nagłówkiem „Aplikacja” – inaczej wpadłyby wizualnie do sekcji „Demo”
+    .map((i) => (me?.demo && !i.group ? { ...i, group: "Aplikacja" } : i));
 
   // dolny pasek na telefonie: najczęstsze miejsca + skaner na środku
   const byPath = (p: string) => items.find((i) => i.to === p);
-  const tabPaths = hasRole("employee")
+  const home = me?.demo ? (demoAdmin ? "/demo" : "/cwiczenia") : "/";
+  const tabPaths0 = hasRole("employee")
     ? ["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci"]
     : hasRole("agency")
       ? ["/", "/pracownicy", "/zgloszenia", "/zestawienia"]
       : staff
         ? ["/", "/pracownicy", "/wiadomosci"]
         : ["/", "/pracownicy"];
+  const tabPaths = tabPaths0.map((p) => (p === "/" ? home : p));
   const tabs = tabPaths.map(byPath).filter((x): x is NavItem => !!x);
   const moreBadge = items.filter((i) => !tabPaths.includes(i.to)).reduce((n, i) => n + (i.badge ?? 0), 0);
 

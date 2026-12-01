@@ -2495,11 +2495,10 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0; padding-top: var(--s-2);
 }
 .ui-tour-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--mantine-color-default-border); align-self: center; margin-bottom: var(--s-2); }
-.ui-tour-dots { display: flex; gap: var(--s-1); padding: var(--s-1) 0; }
-.ui-tour-dots span { width: 16px; height: 4px; border-radius: 2px; background: var(--mantine-color-default-border); }
-.ui-tour-dots span[data-on] { background: var(--mantine-primary-color-filled); }
+.ui-tour-bar { height: 4px; border-radius: 2px; background: var(--mantine-color-default-border); margin: var(--s-1) 0; overflow: hidden; }
+.ui-tour-bar span { display: block; height: 100%; background: var(--mantine-primary-color-filled); transition: width 0.2s ease; }
 .ui-tour-actions { justify-content: flex-end; }
 .ui-tour-skip { margin-right: auto; color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-sm); padding: var(--s-2) var(--s-1); }
 .ui-tour[data-phone] .ui-tour-actions > * { flex: 1; min-height: 44px; }
 .ui-tour[data-phone] .ui-tour-skip { margin: 0; align-self: center; min-height: 44px; }
-@media (prefers-reduced-motion: reduce) { .ui-tour-hole { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ui-tour-hole, .ui-tour-bar span { transition: none; } }

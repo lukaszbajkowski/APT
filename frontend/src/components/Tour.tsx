@@ -25,8 +25,17 @@ type Part = {
   only?: "phone" | "desktop";
   has?: string; // z kilku pasujących – ten z tym tekstem
   prep?: "scan"; // przed krokiem: przykładowe sprawdzenie karty (pierwsza aktywna osoba)
+  act?: Act[]; // przed krokiem: pokaz na żywo – kliknięcie, wpisanie (tylko rzeczy bez skutków w danych)
+};
+type Act = {
+  click?: string;
+  has?: string;
+  type?: string;
+  from?: string;
+  clear?: string;
 };
 type Step = {
+  act?: Act[];
   to?: string;
   sel?: string;
   has?: string;
@@ -43,19 +52,41 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     parts: [
       {
         sel: ".ui-today-bar",
+        act: [
+          {
+            click: ".ui-today-bar label, .ui-today-bar button",
+            has: "Zadania",
+          },
+        ],
         title: "Rodzaje spraw",
-        text: "Odpowiedz, Zadania, Odnów, Uzupełnij dane – kliknij, żeby zobaczyć tylko jeden rodzaj. Liczby mówią, ile czeka.",
+        text: "Odpowiedz, Zadania, Odnów, Uzupełnij dane – kliknięcie zostawia tylko jeden rodzaj. Właśnie wybraliśmy Zadania. Liczby mówią, ile czeka.",
         only: "desktop",
       },
       {
         has: "Po osobach",
         sel: ".ui-today-bar .mantine-SegmentedControl-root",
+        act: [
+          {
+            click: ".ui-today-bar label, .ui-today-bar button",
+            has: "Po osobach",
+          },
+        ],
         title: "Po sprawach albo po osobach",
-        text: "Ta sama lista pogrupowana według rodzaju sprawy albo według osoby – wszystko o jednym pracowniku razem.",
+        text: "Przełączyliśmy na „Po osobach”: wszystkie sprawy jednego pracownika są teraz razem. „Po sprawach” grupuje według rodzaju.",
         only: "desktop",
       },
       {
         sel: ".ui-cases",
+        act: [
+          {
+            click: ".ui-today-bar label, .ui-today-bar button",
+            has: "Po sprawach",
+          },
+          {
+            click: ".ui-today-bar label, .ui-today-bar button",
+            has: "Wszystko",
+          },
+        ],
         title: "Lista spraw",
         text: "Każdy wiersz to jedna sprawa z terminem. Przycisk po prawej od razu ją załatwia: odpowiedz, odhacz, wpisz nowe badanie.",
         only: "desktop",
@@ -91,12 +122,16 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
       },
       {
         sel: ".ui-emp-search-row",
+        act: [
+          { type: ".ui-emp-search-row input", from: ".ui-emp-table tbody tr" },
+        ],
         title: "Szukaj i przełączaj",
-        text: "Szukaj po nazwisku, imieniu lub numerze karty. Aktywni, Archiwum (osoby po odejściu) albo wszyscy.",
+        text: "Wpisaliśmy początek nazwiska – lista zawęża się od razu. Działa też imię i numer karty. Obok: Aktywni, Archiwum (osoby po odejściu) albo wszyscy.",
         only: "desktop",
       },
       {
         sel: ".ui-filterbar",
+        act: [{ clear: ".ui-emp-search-row input" }],
         title: "Filtry",
         text: "Zawęź listę do agencji, wydziału, stanowiska albo braków w danych. Często używane filtry zapiszesz pod nazwą.",
         only: "desktop",
@@ -115,12 +150,16 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
       },
       {
         sel: 'input[placeholder^="Nazwisko"]',
+        act: [
+          { type: 'input[placeholder^="Nazwisko"]', from: ".ui-row-title" },
+        ],
         title: "Szukaj",
         text: "Po nazwisku, imieniu lub numerze karty.",
         only: "phone",
       },
       {
         sel: ".ui-chips",
+        act: [{ clear: 'input[placeholder^="Nazwisko"]' }],
         title: "Filtry",
         text: "Aktywni, z brakami, agencja… Dotknij, żeby zawęzić listę. Często używane filtry zapiszesz.",
         only: "phone",
@@ -240,6 +279,13 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         sel: ".ui-cl-row",
         title: "Zadanie",
         text: "Kwadrat po lewej odhacza zadanie. Kliknięcie w nazwę pokazuje szczegóły obok.",
+      },
+      {
+        sel: ".ui-cl-side",
+        act: [{ click: ".ui-cl-pick" }],
+        title: "Szczegóły zadania",
+        text: "Otworzyliśmy pierwsze zadanie: kto odpowiada, termin, osoba i notatki. Tu też możesz je odhaczyć.",
+        only: "desktop",
       },
       {
         sel: ".ui-seg",
@@ -492,6 +538,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
             sel: x.sel,
             has: x.has,
             prep: x.prep,
+            act: x.act,
             title: t(x.title),
             text: t(x.text),
           })),
@@ -562,7 +609,42 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       else setRect(null);
     };
     setRect(null);
-    if (step.prep === "scan") {
+    if (step.act?.length) {
+      // pokaz na żywo, po kolei; potem szukamy podświetlanej części
+      const main = document.querySelector(".mantine-AppShell-main") ?? document;
+      const pick = (sel: string, has?: string) =>
+        [...main.querySelectorAll<HTMLElement>(sel)].find(
+          (x) =>
+            x.getClientRects().length &&
+            (!has || (x.textContent ?? "").includes(has)),
+        );
+      const setVal = (el: HTMLInputElement | undefined, v: string) => {
+        if (!el) return;
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      let wait = 0;
+      const run = (k: number) => {
+        const a = step.act![k];
+        if (!a) return void (timer = window.setTimeout(find, 600));
+        if (!pick(a.click ?? a.type ?? a.clear ?? "body") && wait++ < 25)
+          return void (timer = window.setTimeout(() => run(k), 100));
+        if (a.click) pick(a.click, a.has)?.click();
+        if (a.clear) setVal(pick(a.clear) as HTMLInputElement, "");
+        if (a.type) {
+          const src = a.from ? pick(a.from) : undefined;
+          const word = (src?.innerText ?? "").match(
+            /[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]{3,}/,
+          )?.[0];
+          if (word) setVal(pick(a.type) as HTMLInputElement, word.slice(0, 4));
+        }
+        timer = window.setTimeout(() => run(k + 1), 350);
+      };
+      run(0);
+    } else if (step.prep === "scan") {
       // przykład w skanerze: numer pierwszej aktywnej osoby wpisany i sprawdzony jak przez użytkownika
       api<{ items: { number_display: string }[] }>(
         "/employees?status=active&limit=1",

@@ -11,7 +11,7 @@ import { IconChevronLeft, IconChevronRight, IconChevronUp } from "@tabler/icons-
 import { ACTION_LABELS, api, errorText, formatDateTime } from "../api";
 import { useAuth } from "../auth";
 import { Drawer } from "./AptDrawer";
-import { SheetHandle } from "./Mobile";
+import { SheetHandle, StatusBadge } from "./Mobile";
 import { useIsPhone } from "../lib/device";
 
 export type Exercise = {
@@ -236,6 +236,30 @@ export function ExercisePanel() {
   );
 }
 
+type Invitee = {
+  id: number;
+  name: string;
+  role: string;
+  email: string | null;
+  sent_at: string | null;
+  expires_at: string;
+  joined_at: string | null;
+  last_seen_at: string | null;
+  expired: boolean;
+  started: number;
+  finished: number;
+  total: number;
+};
+
+/** Stan uczestnika na liście: link wygasł / nie wszedł / w trakcie / ukończył wszystko. */
+function inviteeStatus(i: Invitee): { tone: "ok" | "warn" | "neutral" | "wait"; label: string } {
+  if (i.total > 0 && i.finished >= i.total) return { tone: "ok", label: "Ukończył wszystko" };
+  if (i.expired) return { tone: "neutral", label: "Link wygasł" };
+  if (!i.joined_at) return { tone: "wait", label: "Jeszcze nie wszedł" };
+  if (!i.started) return { tone: "wait", label: "Wszedł, nie zaczął ćwiczeń" };
+  return { tone: "warn", label: `W trakcie · ukończone ${i.finished}/${i.total}` };
+}
+
 /** Administrator: zaproszenia na szkolenie i wyniki uczestników (zakładka „Ćwiczenia” w „Dane demo”). */
 export function TrainingAdmin() {
   const qc = useQueryClient();
@@ -244,7 +268,7 @@ export function TrainingAdmin() {
   const [sentTo, setSentTo] = useState<{ email: string; sent: boolean; enabled: boolean } | null>(null);
   const [role, setRole] = useState<string | null>("hr");
   const [link, setLink] = useState<string | null>(null);
-  const invites = useQuery({ queryKey: ["demo-invites"], queryFn: () => api<{ id: number; name: string; role: string; email: string | null; sent_at: string | null; expires_at: string }[]>("/demo/invites") });
+  const invites = useQuery({ queryKey: ["demo-invites"], queryFn: () => api<Invitee[]>("/demo/invites"), refetchInterval: 15000 });
   const results = useQuery({ queryKey: ["demo-results"], queryFn: () => api<{ name: string; role_label: string; exercise: string; tasks: string | null; quiz: string | null; started_at: string; finished_at: string | null }[]>("/demo/results"), refetchInterval: 10000 });
   const create = useMutation({
     mutationFn: () => api<{ url: string; sent: boolean; mail_enabled: boolean }>("/demo/invites", { method: "POST", body: { name: name.trim(), role, email: email.trim() || null } }),
@@ -300,8 +324,11 @@ export function TrainingAdmin() {
         )}
       </section>
       <section className="ui-dsec">
-        <Text fw={600} mb="sm">
-          Zaproszeni
+        <Text fw={600} mb={4}>
+          Uczestnicy{(invites.data ?? []).length ? ` · ${invites.data!.length}` : ""}
+        </Text>
+        <Text size="sm" c="dimmed" mb="sm">
+          Kto ma zaproszenie, czy już wszedł i ile ćwiczeń ukończył.
         </Text>
         <Paper withBorder radius="md" className="ui-cases">
           {(invites.data ?? []).length === 0 && (
@@ -309,22 +336,34 @@ export function TrainingAdmin() {
               <span className="ui-cnt-dim">Nikt jeszcze nie został zaproszony.</span>
             </div>
           )}
-          {(invites.data ?? []).map((i) => (
-            <div key={i.id} className="ui-st-row" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
-              <span>
-                <Text size="sm" fw={600}>
-                  {i.name}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {ROLES.find((r) => r.value === i.role)?.label}
-                  {i.email ? ` · ${i.email}${i.sent_at ? " (wysłano)" : ""}` : ""} · link ważny do {formatDateTime(i.expires_at)}
-                </Text>
-              </span>
-              <Button size="xs" variant="default" onClick={() => del.mutate(i.id)}>
-                Unieważnij
-              </Button>
-            </div>
-          ))}
+          {(invites.data ?? []).map((i) => {
+            const st = inviteeStatus(i);
+            return (
+              <div key={i.id} className="ui-st-row" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+                <span>
+                  <Group gap="xs" wrap="wrap">
+                    <Text size="sm" fw={600}>
+                      {i.name}
+                    </Text>
+                    <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    {[
+                      ROLES.find((r) => r.value === i.role)?.label,
+                      i.email ? `${i.email}${i.sent_at ? " (wysłano)" : ""}` : "link do przekazania",
+                      i.last_seen_at ? `ostatnio ${formatDateTime(i.last_seen_at)}` : null,
+                      i.expired ? `link wygasł ${formatDateTime(i.expires_at)}` : `link ważny do ${formatDateTime(i.expires_at)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </span>
+                <Button size="xs" variant="default" onClick={() => del.mutate(i.id)}>
+                  {i.expired ? "Usuń" : "Unieważnij"}
+                </Button>
+              </div>
+            );
+          })}
         </Paper>
       </section>
       <section className="ui-dsec">

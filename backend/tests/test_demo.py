@@ -201,6 +201,10 @@ def test_training_invite_exercise_quiz(admin_client, sandbox, client):
         assert done["finished"] and done["score"] == 2
         res = admin_client.get("/api/demo/results").json()
         assert res[0]["name"] == "Jan Kursant" and res[0]["quiz"] == "2/2"
+        # lista uczestników: wszedł, był aktywny, ukończył 1 z 3 ćwiczeń dla Kadr
+        inv = admin_client.get("/api/demo/invites").json()[0]
+        assert inv["joined_at"] and inv["last_seen_at"] and not inv["expired"]
+        assert inv["finished"] == 1 and inv["total"] == 3
         # zły albo przeterminowany link – bez wejścia
         bad = TestClient(app).get("/api/demo/join?t=zly-token-1234567890", follow_redirects=False)
         assert bad.headers["location"].startswith("/login")

@@ -220,6 +220,8 @@ def ensure_schema(db: Session) -> None:
     )
     db.execute(text("ALTER TABLE demo_meta.invites ADD COLUMN IF NOT EXISTS email text"))
     db.execute(text("ALTER TABLE demo_meta.invites ADD COLUMN IF NOT EXISTS sent_at timestamptz"))
+    db.execute(text("ALTER TABLE demo_meta.invites ADD COLUMN IF NOT EXISTS joined_at timestamptz"))
+    db.execute(text("ALTER TABLE demo_meta.invites ADD COLUMN IF NOT EXISTS last_seen_at timestamptz"))
     db.execute(
         text(
             "CREATE TABLE IF NOT EXISTS demo_meta.progress (who text NOT NULL, name text NOT NULL, role text NOT NULL, "
@@ -292,20 +294,32 @@ def send_invite(
 
 
 def list_invites(db: Session) -> list[dict]:
+    """Uczestnicy: zaproszenie, czy już wszedł, kiedy ostatnio, ile ćwiczeń ukończył."""
     rows = db.execute(
         text(
-            "SELECT id, name, role, email, sent_at, created_at, expires_at FROM demo_meta.invites ORDER BY created_at DESC"
+            "SELECT i.id, i.name, i.role, i.email, i.sent_at, i.created_at, i.expires_at, i.joined_at, i.last_seen_at, "
+            "i.expires_at < now() AS expired, "
+            "(SELECT count(*) FROM demo_meta.progress p WHERE p.who = 'kurs' || i.id AND p.finished_at IS NOT NULL) AS finished, "
+            "(SELECT count(*) FROM demo_meta.progress p WHERE p.who = 'kurs' || i.id) AS started "
+            "FROM demo_meta.invites i ORDER BY i.created_at DESC"
         )
     ).mappings()
+    iso = lambda v: v.isoformat() if v else None  # noqa: E731
     return [
         {
             "id": r["id"],
             "name": r["name"],
             "role": r["role"],
             "email": r["email"],
-            "sent_at": r["sent_at"].isoformat() if r["sent_at"] else None,
-            "created_at": r["created_at"].isoformat(),
-            "expires_at": r["expires_at"].isoformat(),
+            "sent_at": iso(r["sent_at"]),
+            "created_at": iso(r["created_at"]),
+            "expires_at": iso(r["expires_at"]),
+            "joined_at": iso(r["joined_at"]),
+            "last_seen_at": iso(r["last_seen_at"]),
+            "expired": bool(r["expired"]),
+            "started": r["started"],
+            "finished": r["finished"],
+            "total": sum(1 for v in EXERCISES.values() if v["role"] == r["role"]),
         }
         for r in rows
     ]
@@ -328,6 +342,14 @@ def trainee_user(db: Session, token: str) -> User | None:
     )
     if row is None:
         return None
+    # pierwsze wejście i ostatnia wizyta – administrator widzi, kto już zaczął
+    db.execute(
+        text(
+            "UPDATE demo_meta.invites SET joined_at = COALESCE(joined_at, now()), last_seen_at = now() WHERE id = :i"
+        ),
+        {"i": row["id"]},
+    )
+    db.commit()
     username = f"kurs{row['id']}"
     u = db.scalar(select(User).where(User.username == username))
     role = Role(row["role"])
@@ -533,7 +555,18 @@ def start(db: Session, u: User, key: str) -> dict:
     return state(db, u, key)
 
 
+def touch(db: Session, u: User) -> None:
+    """Ostatnia aktywność uczestnika (konta z zaproszeń: kurs<id>)."""
+    if u.username.startswith("kurs") and u.username[4:].isdigit():
+        db.execute(
+            text("UPDATE demo_meta.invites SET last_seen_at = now() WHERE id = :i"),
+            {"i": int(u.username[4:])},
+        )
+        db.commit()
+
+
 def state(db: Session, u: User, key: str) -> dict:
+    touch(db, u)
     return _view(db, u, key, _progress(db, u, key), with_changes=True)
 
 

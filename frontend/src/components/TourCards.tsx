@@ -307,7 +307,8 @@ export function PageHelpButton({ size = 36, square = false }: { size?: number; s
         onClick={() => startPageTour(pathname)}
         className="ui-page-help"
       >
-        <IconHelp size={Math.round(size * 0.6)} stroke={1.8} />
+        {/* jak inne ikony przycisków nagłówka (16 px, linia 2); kółko optycznie większe, więc 18 */}
+        <IconHelp size={square ? 18 : Math.round(size * 0.6)} stroke={2} />
       </ActionIcon>
     </Tooltip>
   );

@@ -263,7 +263,7 @@ Na końcu wypisuje **klucz `APT_DATA_KEY` – zapisz go w menedżerze haseł**.
 
 | Co | Polecenie (na serwerze) |
 |---|---|
-| aktualizacja aplikacji (z kopią przed) | `aptid-aktualizuj` |
+| aktualizacja aplikacji (kopia przed, gdy ostatnia ma ≥ 6 h; wcześniej pyta; `--kopia` / `--bez-kopii`) | `aptid-aktualizuj` |
 | kopia zapasowa teraz | `/opt/apt/deploy/backup.sh` |
 | lista kopii | `ls /var/backups/apt` |
 | odtworzenie kopii | `/opt/apt/deploy/restore.sh /var/backups/apt/RRRR-MM-DD_GGMM` |

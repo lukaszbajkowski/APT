@@ -167,13 +167,8 @@ cat > /etc/cron.d/apt-monitor <<CRON
 CRON
 cat > /usr/local/bin/aptid-aktualizuj <<EOF
 #!/usr/bin/env bash
-set -euo pipefail
-cd $APP_DIR
-$APP_DIR/deploy/backup.sh
-git pull --ff-only
-docker compose up -d --build
-docker image prune -f >/dev/null
-echo "Zaktualizowano."
+# kopia przed aktualizacją: co najmniej 6 h od ostatniej albo po potwierdzeniu (deploy/update.sh)
+exec $APP_DIR/deploy/update.sh "\$@"
 EOF
 chmod +x /usr/local/bin/aptid-aktualizuj
 echo "Kopia codziennie o 2:30 do $BACKUP_DIR (14 dni). Aktualizacja: aptid-aktualizuj"

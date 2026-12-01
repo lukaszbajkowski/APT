@@ -87,7 +87,9 @@ function Home() {
   const { me } = useAuth();
   if (me?.user.role === "employee") return <Navigate to="/moje-konto" replace />;
   // tryb demo: strona główna administratora – „Start demo”, uczestnika szkolenia – „Ćwiczenia” („Dziś” pod /dzis)
-  if (me?.demo) return <Navigate to={me.real_role === "admin" ? "/demo" : "/cwiczenia"} replace />;
+  // w symulacji roli administrator widzi zwykłą stronę startową tej roli („Start demo” jest tylko dla administratora –
+  // przekierowanie tam w symulacji wracało tutaj i zapętlało aplikację)
+  if (me?.demo && !me.sim_role) return <Navigate to={me.real_role === "admin" ? "/demo" : "/cwiczenia"} replace />;
   return <HomePage />;
 }
 

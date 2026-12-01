@@ -23,8 +23,17 @@ type Part = {
   title: string;
   text: string;
   only?: "phone" | "desktop";
+  has?: string; // z kilku pasujących – ten z tym tekstem
+  prep?: "scan"; // przed krokiem: przykładowe sprawdzenie karty (pierwsza aktywna osoba)
 };
-type Step = { to?: string; sel?: string; title: string; text: string };
+type Step = {
+  to?: string;
+  sel?: string;
+  has?: string;
+  prep?: "scan";
+  title: string;
+  text: string;
+};
 
 // każda strona: opis przy pozycji menu, potem jej części na samej stronie (brak części na ekranie = krok pominięty)
 const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
@@ -39,6 +48,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         only: "desktop",
       },
       {
+        has: "Po osobach",
         sel: ".ui-today-bar .mantine-SegmentedControl-root",
         title: "Po sprawach albo po osobach",
         text: "Ta sama lista pogrupowana według rodzaju sprawy albo według osoby – wszystko o jednym pracowniku razem.",
@@ -133,6 +143,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         text: "Wpisz numer albo zeskanuj kod czytnikiem lub aparatem telefonu.",
       },
       {
+        prep: "scan",
         sel: ".ui-scan-desk .ui-dsec",
         title: "Wynik",
         text: "Zdjęcie, nazwisko i czy osoba jest aktywnym pracownikiem – od razu widać, czy można ją wpuścić.",
@@ -396,8 +407,12 @@ function target(step: Step, phone: boolean): HTMLElement | null {
   if (step.sel) {
     const main = document.querySelector(".mantine-AppShell-main") ?? document;
     for (const sel of step.sel.split(", ")) {
-      const el = main.querySelector<HTMLElement>(sel);
-      if (el && el.getClientRects().length) return el;
+      const el = [...main.querySelectorAll<HTMLElement>(sel)].find(
+        (x) =>
+          x.getClientRects().length &&
+          (!step.has || (x.textContent ?? "").includes(step.has)),
+      );
+      if (el) return el;
     }
     return null;
   }
@@ -475,6 +490,8 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
           .map((x) => ({
             to: p,
             sel: x.sel,
+            has: x.has,
+            prep: x.prep,
             title: t(x.title),
             text: t(x.text),
           })),
@@ -545,7 +562,28 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       else setRect(null);
     };
     setRect(null);
-    find();
+    if (step.prep === "scan") {
+      // przykład w skanerze: numer pierwszej aktywnej osoby wpisany i sprawdzony jak przez użytkownika
+      api<{ items: { number_display: string }[] }>(
+        "/employees?status=active&limit=1",
+      )
+        .then((r) => {
+          const input = document.querySelector<HTMLInputElement>(
+            ".ui-scan-manual input",
+          );
+          const num = r.items?.[0]?.number_display;
+          if (input && num) {
+            Object.getOwnPropertyDescriptor(
+              HTMLInputElement.prototype,
+              "value",
+            )?.set?.call(input, num);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            window.setTimeout(() => input.form?.requestSubmit(), 50);
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => (timer = window.setTimeout(find, 700)));
+    } else find();
     window.addEventListener("resize", upd);
     window.addEventListener("scroll", upd, true);
     return () => {

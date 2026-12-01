@@ -1,3 +1,4 @@
+import { useAuth } from "../auth";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,7 +54,9 @@ function readMode(): "cases" | "people" {
 }
 
 export function useCases(enabled = true) {
-  return useQuery({ queryKey: ["work-cases"], queryFn: () => api<{ total: number; cases: Case[] }>("/work-queue/cases"), refetchInterval: 60_000, enabled });
+  // „Podgląd” (tylko odczyt) nie ma kolejki spraw – serwer odpowiada 403
+  const { hasRole } = useAuth();
+  return useQuery({ queryKey: ["work-cases"], queryFn: () => api<{ total: number; cases: Case[] }>("/work-queue/cases"), refetchInterval: 60_000, enabled: enabled && !hasRole("viewer", "employee") });
 }
 
 /**

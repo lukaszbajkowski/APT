@@ -407,7 +407,7 @@ function AppLayoutInner() {
 
   // dolny pasek na telefonie: najczęstsze miejsca + skaner na środku
   const byPath = (p: string) => items.find((i) => i.to === p);
-  const home = me?.demo ? (demoAdmin ? "/demo" : "/cwiczenia") : "/";
+  const home = me?.demo ? (demoAdmin ? "/demo" : me.sim_role ? "/dzis" : "/cwiczenia") : "/";
   const tabPaths0 = hasRole("employee")
     ? ["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci"]
     : hasRole("agency")

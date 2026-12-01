@@ -879,6 +879,59 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, i, phone]);
 
+  // bez ucieczki z oprowadzenia: fokus zawsze w dymku (Tab krąży po jego przyciskach), klik i przewijanie strony
+  // pod spodem blokuje warstwa; wyjść można tylko „Pomiń oprowadzenie” albo Esc
+  useEffect(() => {
+    if (!open) return;
+    const card = () => document.querySelector<HTMLElement>(".ui-tour-card");
+    const back = () =>
+      card()?.querySelector<HTMLElement>("[data-autofocus]") ??
+      card()?.querySelector<HTMLElement>("button") ??
+      null;
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target as HTMLElement)?.closest?.(".ui-tour"))
+        back()?.focus({ preventScroll: true });
+    };
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const btns = [...(card()?.querySelectorAll<HTMLElement>("button") ?? [])];
+      if (!btns.length) return e.preventDefault();
+      const at = btns.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      btns[(at + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+    };
+    const stopWheel = (e: WheelEvent) => {
+      if (!(e.target as HTMLElement)?.closest?.(".ui-tour-card"))
+        e.preventDefault();
+    };
+    // klik w przyciemnione tło: nic się nie dzieje, fokus zostaje w dymku
+    const stopDown = (e: Event) => {
+      if (!(e.target as HTMLElement)?.closest?.(".ui-tour-card"))
+        e.preventDefault();
+    };
+    // „wstecz” w przeglądarce: zostajemy na kroku (wpis-strażnik w historii, odnawiany po każdym cofnięciu)
+    const guard = () =>
+      window.history.pushState({ aptTour: true }, "", window.location.href);
+    if (!(window.history.state as { aptTour?: boolean } | null)?.aptTour)
+      guard();
+    const onPop = () => guard();
+    window.addEventListener("popstate", onPop);
+    document.addEventListener("focusin", onFocus);
+    window.addEventListener("keydown", onTab, true);
+    const layer = document.querySelector(".ui-tour");
+    layer?.addEventListener("wheel", stopWheel as EventListener, {
+      passive: false,
+    });
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      window.removeEventListener("keydown", onTab, true);
+      document.removeEventListener("wheel", stopWheel, true);
+      document.removeEventListener("pointerdown", stopDown, true);
+      document.removeEventListener("mousedown", stopDown, true);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [open, i]);
+
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => {

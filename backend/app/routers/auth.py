@@ -59,6 +59,7 @@ def _me(user: User, sess: UserSession) -> MeOut:
         if sess.user.role == Role.admin and not get_settings().demo
         else None,
         demo_home_url=(get_settings().demo_home_url or None) if get_settings().demo else None,
+        tour_pending=sess.user.tour_done_at is None,
     )
 
 
@@ -246,6 +247,17 @@ def accounts(request: Request, db: DbSession) -> list[AccountOut]:
 def set_active(ctx: AuthPwChange, response: Response) -> None:
     """Zapamiętuje konto jako domyślne dla nowych kart tej przeglądarki."""
     set_active_cookie(response, ctx.session.user_id)
+
+
+class TourIn(BaseModel):
+    done: bool = True
+
+
+@router.post("/tour", status_code=status.HTTP_204_NO_CONTENT)
+def set_tour(body: TourIn, ctx: AuthPwChange, db: DbSession) -> None:
+    """Oprowadzenie skończone albo pominięte (done) – albo do pokazania ponownie (not done)."""
+    ctx.session.user.tour_done_at = utcnow() if body.done else None
+    db.commit()
 
 
 @router.get("/me", response_model=MeOut)

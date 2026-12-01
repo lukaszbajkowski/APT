@@ -63,6 +63,8 @@ class MeOut(BaseModel):
     demo: bool = False
     demo_url: str | None = None
     demo_home_url: str | None = None
+    # oprowadzenie po aplikacji – pokaż przy wejściu
+    tour_pending: bool = False
 
 
 class ScopesIn(BaseModel):

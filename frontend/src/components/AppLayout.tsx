@@ -13,6 +13,7 @@ import { IconAddressBook,
   IconChecklist,
   IconListCheck,
   IconChevronDown,
+  IconRoute,
   IconChevronLeft,
   IconHelpCircle,
   IconX,
@@ -60,6 +61,7 @@ import { useAuth } from "../auth";
 import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
+import { Tour, startTour } from "./Tour";
 import { ExercisePanel } from "./DemoTraining";
 import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
@@ -566,6 +568,7 @@ function AppLayoutInner() {
           </p>
         )}
         <ExercisePanel />
+        <Tour role={me?.sim_role ?? me?.user.role ?? ""} paths={items.map((i) => i.to)} />
       </AppShell.Main>
     </AppShell>
   );
@@ -834,6 +837,9 @@ function AccountMenu({
         )}
         <Menu.Item leftSection={<IconFingerprint size={16} />} onClick={() => navigate(hasRole("employee") ? "/moje-konto/klucze" : "/moje-konto")}>
           {t("Logowanie i powiadomienia")}
+        </Menu.Item>
+        <Menu.Item leftSection={<IconRoute size={16} />} onClick={startTour}>
+          {t("Oprowadzenie po aplikacji")}
         </Menu.Item>
         <Menu.Item leftSection={<IconHelpCircle size={16} />} onClick={() => navigate("/pomoc")}>
           {t("Pomoc i prywatność")}

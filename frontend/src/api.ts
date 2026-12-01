@@ -44,6 +44,7 @@ export interface Me {
   demo?: boolean;
   demo_url?: string | null;
   demo_home_url?: string | null;
+  tour_pending?: boolean;
 }
 
 export interface DictionaryItem {

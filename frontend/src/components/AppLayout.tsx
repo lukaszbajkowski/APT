@@ -620,11 +620,20 @@ function NavList({
       {items.map((i, idx, arr) => {
         const active = isActivePath(i.to, path);
         const first = !!i.group && i.group !== arr[idx - 1]?.group;
-        const closed = !!i.group && collapsed.includes(i.group) && !arr.some((x) => x.group === i.group && isActivePath(x.to, path));
+        // grupa z otwartym ekranem nie zwija się – wtedy nagłówek bez strzałki (zwykły tekst, nie przycisk)
+        const locked = !!i.group && arr.some((x) => x.group === i.group && isActivePath(x.to, path));
+        const closed = !!i.group && collapsed.includes(i.group) && !locked;
         const groupBadge = first && closed ? arr.filter((x) => x.group === i.group).reduce((n, x) => n + (x.badge ?? 0), 0) : 0;
         return (
           <Fragment key={i.to + i.label}>
-            {first && i.group && (
+            {first && i.group && locked && (
+              <div className="nav-group" style={{ marginTop: idx === 0 ? 0 : "var(--mantine-spacing-md)" }}>
+                <Text size="xs" fw={700} c="dimmed">
+                  {t(i.group)}
+                </Text>
+              </div>
+            )}
+            {first && i.group && !locked && (
               <UnstyledButton
                 onClick={() => toggleGroup(i.group as string)}
                 aria-expanded={!closed}

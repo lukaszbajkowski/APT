@@ -120,7 +120,7 @@ a:focus-visible, .mantine-Anchor-root:focus-visible, .mantine-Text-root:focus-vi
   min-height: 32px;
   border-radius: var(--mantine-radius-sm);
 }
-.nav-group:hover { background: var(--apt-subtle); }
+button.nav-group:hover { background: var(--apt-subtle); }
 .nav-item {
   border-radius: var(--mantine-radius-md);
   min-height: 40px;

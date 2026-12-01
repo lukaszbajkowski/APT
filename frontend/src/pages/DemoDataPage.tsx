@@ -235,7 +235,7 @@ export function DemoDataPage() {
         onChange={(v) => setTab(v as "pokazy" | "cwiczenia")}
         data={[
           { value: "pokazy", label: "Pokazy" },
-          { value: "cwiczenia", label: "Ćwiczenia" },
+          { value: "cwiczenia", label: "Uczestnicy i wyniki" },
         ]}
       />
       {tab === "cwiczenia" ? (

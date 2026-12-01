@@ -73,7 +73,8 @@ services:
     networks: [internal, demo]
 
   # Tryb demo (piaskownica dla administratora): włącza COMPOSE_PROFILES=demo i APT_DEMO_DOMAIN w .env.
-  # Własna baza i własny wolumen; brak dostępu do sieci „internal” z prawdziwą bazą; bez poczty, SMS i tłumacza.
+  # Własna baza i własny wolumen; brak dostępu do sieci „internal” z prawdziwą bazą; bez SMS i tłumacza,
+  # poczta wyłącznie do zaproszeń na szkolenie.
   db-demo:
     image: postgres:16-alpine
     profiles: ["demo"]
@@ -109,6 +110,13 @@ services:
       APT_DEMO_HOME_DOMAIN: ${APT_DOMAIN:-}
       APT_DEMO_REDEEM_URL: http://api:8000
       APT_PUBLIC_URL: https://${APT_DEMO_DOMAIN:-localhost}
+      # poczta tylko do zaproszeń na szkolenie (reszta e-maili z demo trafia do „Co by wyszło”)
+      APT_SMTP_HOST: ${APT_SMTP_HOST:-}
+      APT_SMTP_PORT: ${APT_SMTP_PORT:-465}
+      APT_SMTP_SECURITY: ${APT_SMTP_SECURITY:-ssl}
+      APT_SMTP_USER: ${APT_SMTP_USER:-}
+      APT_SMTP_PASSWORD: ${APT_SMTP_PASSWORD:-}
+      APT_MAIL_FROM: ${APT_MAIL_FROM:-}
     volumes:
       - demodata:/app/data
     networks: [demo]

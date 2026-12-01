@@ -537,6 +537,14 @@ def install_outbox() -> None:
     from app import mailer, push, sms
 
     mailer.outbox = _Sink("email")
+    # wysyłka bezpośrednia (np. dokument e-mailem) też do „Co by wyszło”; prawdziwą drogą – tylko zaproszenia
+    if not hasattr(mailer, "real_send_now"):
+        mailer.real_send_now = mailer.send_now  # type: ignore[attr-defined]
+
+    def send_now(to: str, mail) -> None:  # noqa: ANN001
+        _record("email", to, mail.subject, mail.text())
+
+    mailer.send_now = send_now
     sms.outbox = _Sink("sms")
     real_notify = push.notify_users
 

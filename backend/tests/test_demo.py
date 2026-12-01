@@ -117,7 +117,7 @@ def test_sandbox_reset_keeps_admin_logged_in(admin_client, sandbox):
 def test_sandbox_rich_data_echo_outbox_snapshot(admin_client, sandbox):
     from app import mailer, push, sms
 
-    saved = (mailer.outbox, sms.outbox, push.notify_users)
+    saved = (mailer.outbox, sms.outbox, push.notify_users, mailer.send_now)
     try:
         demo.install_outbox()
         assert admin_client.post("/api/demo/reset").status_code == 204
@@ -138,7 +138,12 @@ def test_sandbox_rich_data_echo_outbox_snapshot(admin_client, sandbox):
         assert not last["from_staff"]
         # wysyłki trafiają do „Co by wyszło”
         mailer.outbox.append(("a@example.invalid", "Temat", "Treść"))
-        assert admin_client.get("/api/demo/outbox").json()[0]["subject"] == "Temat"
+        # wysyłka bezpośrednia (np. dokument e-mailem) w demo też nie wychodzi naprawdę
+        from app.emails import Email
+
+        mailer.send_now("b@example.invalid", Email(subject="Dokument", title="Dokument"))
+        assert admin_client.get("/api/demo/outbox").json()[0]["subject"] == "Dokument"
+        assert admin_client.get("/api/demo/outbox").json()[1]["subject"] == "Temat"
         # migawka: zapis → zmiana → przywrócenie
         before = admin_client.get("/api/demo/status").json()["employees"]
         assert admin_client.post("/api/demo/snapshot").status_code == 204
@@ -154,7 +159,7 @@ def test_sandbox_rich_data_echo_outbox_snapshot(admin_client, sandbox):
         r = admin_client.post(f"/api/demo/scenarios/{keys[0]}").json()
         assert r["steps"] and r["link"]
     finally:
-        mailer.outbox, sms.outbox, push.notify_users = saved
+        mailer.outbox, sms.outbox, push.notify_users, mailer.send_now = saved
         with engine.begin() as conn:
             conn.execute(text("DROP SCHEMA IF EXISTS demo_snapshot CASCADE"))
 
@@ -232,3 +237,39 @@ def test_sandbox_unique_names_and_placeholder_photos(admin_client, sandbox):
 
 def test_placeholder_photo_hidden_outside_sandbox(admin_client):
     assert admin_client.post("/api/demo/employees/1/placeholder-photo").status_code == 404
+
+
+def test_training_invite_sent_by_email(admin_client, sandbox, monkeypatch):
+    from app import demo_training, mailer
+
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(mailer, "enabled", lambda: True)
+    monkeypatch.setattr(mailer, "send_now", lambda to, mail: sent.append((to, mail.subject)))
+    monkeypatch.setattr(
+        mailer, "real_send_now", lambda to, mail: sent.append((to, mail.subject)), raising=False
+    )
+    with SessionLocal() as db:
+        demo_training.ensure_schema(db)
+    try:
+        r = admin_client.post(
+            "/api/demo/invites", json={"name": "Ola Kursantka", "role": "agency", "email": "ola@example.com"}
+        ).json()
+        assert r["sent"] is True and sent == [
+            ("ola@example.com", "Zaproszenie na szkolenie z aplikacji APT iD")
+        ]
+        inv = admin_client.get("/api/demo/invites").json()[0]
+        assert inv["email"] == "ola@example.com" and inv["sent_at"]
+        # bez adresu – tylko link do skopiowania
+        assert (
+            admin_client.post("/api/demo/invites", json={"name": "Bez Maila", "role": "hr"}).json()["sent"]
+            is False
+        )
+        assert (
+            admin_client.post(
+                "/api/demo/invites", json={"name": "Zly", "role": "hr", "email": "nie-email"}
+            ).status_code
+            == 422
+        )
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA IF EXISTS demo_meta CASCADE"))

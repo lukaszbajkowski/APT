@@ -240,15 +240,19 @@ export function ExercisePanel() {
 export function TrainingAdmin() {
   const qc = useQueryClient();
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<{ email: string; sent: boolean; enabled: boolean } | null>(null);
   const [role, setRole] = useState<string | null>("hr");
   const [link, setLink] = useState<string | null>(null);
-  const invites = useQuery({ queryKey: ["demo-invites"], queryFn: () => api<{ id: number; name: string; role: string; expires_at: string }[]>("/demo/invites") });
+  const invites = useQuery({ queryKey: ["demo-invites"], queryFn: () => api<{ id: number; name: string; role: string; email: string | null; sent_at: string | null; expires_at: string }[]>("/demo/invites") });
   const results = useQuery({ queryKey: ["demo-results"], queryFn: () => api<{ name: string; role_label: string; exercise: string; tasks: string | null; quiz: string | null; started_at: string; finished_at: string | null }[]>("/demo/results"), refetchInterval: 10000 });
   const create = useMutation({
-    mutationFn: () => api<{ url: string }>("/demo/invites", { method: "POST", body: { name: name.trim(), role } }),
+    mutationFn: () => api<{ url: string; sent: boolean; mail_enabled: boolean }>("/demo/invites", { method: "POST", body: { name: name.trim(), role, email: email.trim() || null } }),
     onSuccess: (r) => {
       setLink(r.url);
+      setSentTo(email.trim() ? { email: email.trim(), sent: r.sent, enabled: r.mail_enabled } : null);
       setName("");
+      setEmail("");
       qc.invalidateQueries({ queryKey: ["demo-invites"] });
     },
     onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
@@ -266,15 +270,26 @@ export function TrainingAdmin() {
           Zaproś na szkolenie
         </Text>
         <Text size="sm" c="dimmed" mb="sm">
-          Osobisty link na 7 dni – uczestnik wchodzi tylko do trybu demo, w wybranej roli, prosto do ćwiczeń.
+          Osobisty link na 7 dni – uczestnik wchodzi tylko do trybu demo, w wybranej roli, prosto do ćwiczeń. Z adresem
+          e-mail zaproszenie wyjdzie od razu na skrzynkę.
         </Text>
         <Group align="flex-end" gap="sm" wrap="wrap">
           <TextInput label="Imię i nazwisko uczestnika" value={name} onChange={(ev) => setName(ev.currentTarget.value)} maxLength={120} style={{ flex: "1 1 220px" }} />
+          <TextInput label="E-mail (opcjonalnie)" type="email" value={email} onChange={(ev) => setEmail(ev.currentTarget.value)} maxLength={254} style={{ flex: "1 1 220px" }} />
           <Select label="Rola" data={ROLES} value={role} onChange={setRole} allowDeselect={false} style={{ flex: "0 1 160px" }} />
           <Button variant="default" loading={create.isPending} disabled={name.trim().length < 2} onClick={() => create.mutate()}>
             Utwórz zaproszenie
           </Button>
         </Group>
+        {sentTo && (
+          <Text size="sm" mt="sm" c={sentTo.sent ? undefined : "orange"}>
+            {sentTo.sent
+              ? `Wysłano zaproszenie na ${sentTo.email}.`
+              : sentTo.enabled
+                ? `Nie udało się wysłać na ${sentTo.email} – skopiuj link poniżej i wyślij go sam.`
+                : "Poczta nie jest skonfigurowana na serwerze – skopiuj link poniżej i wyślij go sam."}
+          </Text>
+        )}
         {link && (
           <Group gap="xs" mt="sm" wrap="nowrap">
             <Text size="sm" style={{ wordBreak: "break-all", flex: 1 }} className="ui-mono">
@@ -301,7 +316,8 @@ export function TrainingAdmin() {
                   {i.name}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  {ROLES.find((r) => r.value === i.role)?.label} · link ważny do {formatDateTime(i.expires_at)}
+                  {ROLES.find((r) => r.value === i.role)?.label}
+                  {i.email ? ` · ${i.email}${i.sent_at ? " (wysłano)" : ""}` : ""} · link ważny do {formatDateTime(i.expires_at)}
                 </Text>
               </span>
               <Button size="xs" variant="default" onClick={() => del.mutate(i.id)}>

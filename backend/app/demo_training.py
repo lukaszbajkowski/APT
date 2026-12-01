@@ -218,6 +218,8 @@ def ensure_schema(db: Session) -> None:
             "name text NOT NULL, role text NOT NULL, created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL)"
         )
     )
+    db.execute(text("ALTER TABLE demo_meta.invites ADD COLUMN IF NOT EXISTS email text"))
+    db.execute(text("ALTER TABLE demo_meta.invites ADD COLUMN IF NOT EXISTS sent_at timestamptz"))
     db.execute(
         text(
             "CREATE TABLE IF NOT EXISTS demo_meta.progress (who text NOT NULL, name text NOT NULL, role text NOT NULL, "
@@ -236,28 +238,72 @@ def _hash(token: str) -> str:
 # ---------------------------------------------------------------- zaproszenia
 
 
-def create_invite(db: Session, name: str, role: str) -> str:
+def create_invite(db: Session, name: str, role: str, email: str | None = None) -> tuple[str, int, datetime]:
     token = secrets.token_urlsafe(24)
     now = datetime.now(TZ)
-    db.execute(
+    expires = now + timedelta(days=INVITE_DAYS)
+    invite_id = db.execute(
         text(
-            "INSERT INTO demo_meta.invites (token_hash, name, role, created_at, expires_at) VALUES (:h, :n, :r, :c, :e)"
+            "INSERT INTO demo_meta.invites (token_hash, name, role, created_at, expires_at, email) "
+            "VALUES (:h, :n, :r, :c, :e, :m) RETURNING id"
         ),
-        {"h": _hash(token), "n": name, "r": role, "c": now, "e": now + timedelta(days=INVITE_DAYS)},
-    )
+        {"h": _hash(token), "n": name, "r": role, "c": now, "e": expires, "m": email},
+    ).scalar()
     db.commit()
-    return token
+    return token, invite_id, expires
+
+
+def send_invite(
+    db: Session, invite_id: int, name: str, role: str, email: str, url: str, expires: datetime
+) -> bool:
+    """Prawdziwy e-mail z zaproszeniem – jedyna wiadomość, która w demo wychodzi naprawdę (reszta: „Co by wyszło”).
+
+    Wysyłka od razu (nie w tle), żeby administrator wiedział, czy się udało. Bez skonfigurowanej poczty – False."""
+    from app import mailer
+    from app.emails import Email
+
+    if not mailer.enabled():
+        return False
+    mail = Email(
+        subject="Zaproszenie na szkolenie z aplikacji APT iD",
+        title="Zaproszenie na szkolenie",
+        greeting=f"Dzień dobry, {name}!",
+        paragraphs=[
+            "Zapraszamy na szkolenie z obsługi aplikacji APT iD. Ćwiczysz w trybie demo – na danych testowych, "
+            "więc nic nie zepsujesz i nie dotkniesz prawdziwych danych.",
+            "Aplikacja poprowadzi Cię przez zadania i sama sprawdzi, czy zostały wykonane. Na końcu każdego ćwiczenia "
+            "jest krótki sprawdzian.",
+        ],
+        button=("Rozpocznij szkolenie", url),
+        details=[
+            ("Rola w ćwiczeniach", ROLE_LABEL.get(role, role)),
+            ("Link ważny do", expires.strftime("%d.%m.%Y, %H:%M")),
+        ],
+        notice="Link jest osobisty – nie przekazuj go innym osobom.",
+        preheader="Ćwiczenia w trybie demo – na danych testowych.",
+    )
+    try:
+        getattr(mailer, "real_send_now", mailer.send_now)(email, mail)
+    except Exception:  # noqa: BLE001
+        return False
+    db.execute(text("UPDATE demo_meta.invites SET sent_at = now() WHERE id = :i"), {"i": invite_id})
+    db.commit()
+    return True
 
 
 def list_invites(db: Session) -> list[dict]:
     rows = db.execute(
-        text("SELECT id, name, role, created_at, expires_at FROM demo_meta.invites ORDER BY created_at DESC")
+        text(
+            "SELECT id, name, role, email, sent_at, created_at, expires_at FROM demo_meta.invites ORDER BY created_at DESC"
+        )
     ).mappings()
     return [
         {
             "id": r["id"],
             "name": r["name"],
             "role": r["role"],
+            "email": r["email"],
+            "sent_at": r["sent_at"].isoformat() if r["sent_at"] else None,
             "created_at": r["created_at"].isoformat(),
             "expires_at": r["expires_at"].isoformat(),
         }

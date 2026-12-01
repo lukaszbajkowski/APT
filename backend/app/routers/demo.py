@@ -16,7 +16,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from app import demo, demo_training
+from app import demo, demo_training, mailer
 from app.audit import audit, client_ip, user_agent
 from app.config import get_settings
 from app.deps import AdminAuth, Auth, AuthContext, DbSession, require_roles, set_session_cookies, utcnow
@@ -216,15 +216,22 @@ ROLES = "^(hr|manager|agency)$"
 class InviteIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     role: str = Field(pattern=ROLES)
+    # prawdziwy adres uczestnika – zaproszenie wychodzi e-mailem (opcjonalnie)
+    email: str | None = Field(default=None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @router.post("/invites")
 def create_invite(body: InviteIn, ctx: AdminAuth, request: Request, db: DbSession) -> dict:
     _sandbox(db)
-    token = demo_training.create_invite(db, body.name.strip(), body.role)
+    email = (body.email or "").strip() or None
+    token, invite_id, expires = demo_training.create_invite(db, body.name.strip(), body.role, email)
     # adres strony, z której admin tworzy zaproszenie (za serwerem pośredniczącym Host bywa wewnętrzny)
     base = (request.headers.get("origin") or get_settings().public_url or str(request.base_url)).rstrip("/")
-    return {"url": f"{base}/api/demo/join?t={token}", "days": demo_training.INVITE_DAYS}
+    url = f"{base}/api/demo/join?t={token}"
+    sent = bool(email) and demo_training.send_invite(
+        db, invite_id, body.name.strip(), body.role, email, url, expires
+    )
+    return {"url": url, "days": demo_training.INVITE_DAYS, "sent": sent, "mail_enabled": mailer.enabled()}
 
 
 @router.get("/invites")

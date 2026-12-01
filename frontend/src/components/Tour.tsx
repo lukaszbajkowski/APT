@@ -794,7 +794,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
             block:
               phone || el.offsetHeight > window.innerHeight * 0.6
                 ? "start"
-                : "nearest",
+                : "center",
           });
           // telefon: część strony, która po przewinięciu i tak zostaje pod arkuszem – krok pomijamy
           if (
@@ -900,7 +900,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       e.preventDefault();
       btns[(at + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
     };
-    const stopWheel = (e: WheelEvent) => {
+    const stopWheel = (e: WheelEvent | TouchEvent) => {
       if (!(e.target as HTMLElement)?.closest?.(".ui-tour-card"))
         e.preventDefault();
     };
@@ -915,20 +915,46 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     if (!(window.history.state as { aptTour?: boolean } | null)?.aptTour)
       guard();
     const onPop = () => guard();
+    // przewijanie strony wyłączone (pasek, klawisze, gładzik, palec); oprowadzenie samo przewija do omawianej części
+    const html = document.documentElement;
+    const prevOverflow = html.style.overflow;
+    const prevGutter = html.style.scrollbarGutter;
+    if (html.scrollHeight > html.clientHeight)
+      html.style.scrollbarGutter = "stable"; // bez przeskoku treści w bok
+    html.style.overflow = "hidden";
+    const stopKeys = (e: KeyboardEvent) => {
+      if (
+        ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(
+          e.key,
+        )
+      )
+        e.preventDefault();
+      if (
+        e.key === " " &&
+        !(e.target as HTMLElement)?.closest?.(".ui-tour-card")
+      )
+        e.preventDefault();
+    };
+    const opts = { passive: false, capture: true } as const;
     window.addEventListener("popstate", onPop);
     document.addEventListener("focusin", onFocus);
     window.addEventListener("keydown", onTab, true);
-    const layer = document.querySelector(".ui-tour");
-    layer?.addEventListener("wheel", stopWheel as EventListener, {
-      passive: false,
-    });
+    window.addEventListener("keydown", stopKeys, true);
+    document.addEventListener("wheel", stopWheel, opts);
+    document.addEventListener("touchmove", stopWheel, opts);
+    document.addEventListener("pointerdown", stopDown, true);
+    document.addEventListener("mousedown", stopDown, true);
     return () => {
+      window.removeEventListener("popstate", onPop);
       document.removeEventListener("focusin", onFocus);
       window.removeEventListener("keydown", onTab, true);
+      window.removeEventListener("keydown", stopKeys, true);
       document.removeEventListener("wheel", stopWheel, true);
+      document.removeEventListener("touchmove", stopWheel, true);
       document.removeEventListener("pointerdown", stopDown, true);
       document.removeEventListener("mousedown", stopDown, true);
-      window.removeEventListener("popstate", onPop);
+      html.style.overflow = prevOverflow;
+      html.style.scrollbarGutter = prevGutter;
     };
   }, [open, i]);
 

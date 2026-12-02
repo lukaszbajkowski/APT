@@ -298,7 +298,14 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
             </UnstyledButton>
           )}
         </div>
-        <div className="ui-tc-view" ref={view} onScroll={onScroll}>
+        <div
+          className="ui-tc-view"
+          ref={view}
+          onScroll={onScroll}
+          tabIndex={0}
+          role="group"
+          aria-label={t("Karty oprowadzenia – strzałki w lewo i w prawo")}
+        >
           {cards.map((_, n) => slot(n))}
         </div>
         <div className="ui-tc-actions">

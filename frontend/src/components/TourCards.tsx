@@ -301,6 +301,8 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
     const b = d.s[d.s.length - 1];
     const v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
     const w = e.currentTarget.clientWidth;
+    // odległość z położenia palca przy puszczeniu (stan z ostatniego odświeżenia bywa przy szybkim ruchu spóźniony)
+    const dx = e.clientX - d.x0;
     const dir = dx < 0 ? 1 : -1;
     const go =
       (Math.abs(v) >= 0.5 && Math.sign(v) === -dir) || Math.abs(dx) > w / 3;

@@ -166,7 +166,12 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   const mode = useTourMode();
   const [i, setI] = useState(0);
   const [dx, setDx] = useState(0);
+  const [anim, setAnim] = useState(false); // true – tor dojeżdża (przejście CSS), false – idzie za palcem
   const drag = useRef<{ x0: number; s: [number, number][] } | null>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const reduce =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const open = mode === "cards";
   useEffect(() => {
     if (open) setI(0);
@@ -178,9 +183,8 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
     html.style.overflow = "hidden";
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") finish();
-      if (e.key === "ArrowRight")
-        setI((x) => Math.min(x + 1, cards.length - 1));
-      if (e.key === "ArrowLeft") setI((x) => Math.max(x - 1, 0));
+      if (e.key === "ArrowRight") slide(1);
+      if (e.key === "ArrowLeft") slide(-1);
     };
     // bez ucieczki: fokus zostaje na kartach (Tab nie wychodzi do strony pod spodem)
     const f = (e: FocusEvent) => {
@@ -228,7 +232,6 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
       path: "",
     },
   ];
-  const c = cards[Math.min(i, cards.length - 1)];
   const last = i >= cards.length - 1;
   function finish() {
     closeTour();
@@ -239,8 +242,27 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
       );
     }
   }
-  // przesuwanie w bok: szybki ruch (≥ 0,5 px/ms przy puszczeniu, próbki z ostatnich 100 ms) albo ⅓ szerokości
+  // przejście do sąsiedniej karty: tor dojeżdża o całą szerokość, potem zmiana numeru bez animacji
+  function slide(d: number) {
+    const n = i + d;
+    if (n < 0 || n >= cards.length || anim) return;
+    const w = view.current?.clientWidth ?? 0;
+    if (reduce || !w) {
+      setDx(0);
+      setI(n);
+      return;
+    }
+    setAnim(true);
+    setDx(-d * w);
+    window.setTimeout(() => {
+      setAnim(false);
+      setDx(0);
+      setI(n);
+    }, 300);
+  }
+  // przesuwanie w bok: karta za palcem (na brzegach opór), szybki ruch ≥ 0,5 px/ms (próbki z 100 ms) albo ⅓ szerokości
   const down = (e: RPointerEvent<HTMLDivElement>) => {
+    if (anim) return;
     drag.current = { x0: e.clientX, s: [[e.timeStamp, e.clientX]] };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
@@ -249,7 +271,9 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
     if (!d) return;
     d.s.push([e.timeStamp, e.clientX]);
     while (d.s.length > 2 && e.timeStamp - d.s[0][0] > 100) d.s.shift();
-    setDx(e.clientX - d.x0);
+    const raw = e.clientX - d.x0;
+    const edge = (raw > 0 && i === 0) || (raw < 0 && i === cards.length - 1);
+    setDx(edge ? raw * 0.25 : raw);
   };
   const up = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -259,10 +283,41 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
     const b = d.s[d.s.length - 1];
     const v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
     const w = e.currentTarget.clientWidth;
-    const go = Math.abs(v) >= 0.5 || Math.abs(dx) > w / 3;
-    if (go && dx < 0) setI((x) => Math.min(x + 1, cards.length - 1));
-    if (go && dx > 0) setI((x) => Math.max(x - 1, 0));
-    setDx(0);
+    const dir = dx < 0 ? 1 : -1;
+    const go =
+      (Math.abs(v) >= 0.5 && Math.sign(v) === -dir) || Math.abs(dx) > w / 3;
+    const n = i + dir;
+    if (go && dx !== 0 && n >= 0 && n < cards.length) slide(dir);
+    else {
+      setAnim(true);
+      setDx(0);
+      window.setTimeout(() => setAnim(false), 300);
+    }
+  };
+  const slot = (n: number) => {
+    const x = cards[n];
+    if (!x) return <div className="ui-tc-card" key={`e${n}`} aria-hidden />;
+    return (
+      <div className="ui-tc-card" key={n} aria-hidden={n !== i || undefined}>
+        {x.path ? (
+          <LivePreview path={x.path} title={x.title} />
+        ) : (
+          <Sketch kind={x.kind} title={x.sketch} />
+        )}
+        <div className="ui-tc-body">
+          <Text
+            component="h2"
+            id={n === i ? "ui-tc-title" : undefined}
+            fw={600}
+            size="xl"
+            m={0}
+          >
+            {x.title}
+          </Text>
+          <Text size="md">{x.text}</Text>
+        </div>
+      </div>
+    );
   };
   return (
     <Portal>
@@ -288,35 +343,32 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
           )}
         </div>
         <div
-          className="ui-tc-card"
+          className="ui-tc-view"
+          ref={view}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
-          key={i}
         >
-          {c.path ? (
-            <LivePreview path={c.path} title={c.title} />
-          ) : (
-            <Sketch kind={c.kind} title={c.sketch} />
-          )}
-          <div className="ui-tc-body">
-            <Text component="h2" id="ui-tc-title" fw={600} size="xl" m={0}>
-              {c.title}
-            </Text>
-            <Text size="md">{c.text}</Text>
+          <div
+            className="ui-tc-track"
+            data-anim={anim || undefined}
+            style={{ transform: `translateX(calc(-100% / 3 + ${dx}px))` }}
+          >
+            {slot(i - 1)}
+            {slot(i)}
+            {slot(i + 1)}
           </div>
         </div>
         <div className="ui-tc-actions">
           {i > 0 && (
-            <Button variant="default" size="md" onClick={() => setI(i - 1)}>
+            <Button variant="default" size="md" onClick={() => slide(-1)}>
               {t("Wstecz")}
             </Button>
           )}
           <Button
             size="md"
-            onClick={() => (last ? finish() : setI(i + 1))}
+            onClick={() => (last ? finish() : slide(1))}
             data-autofocus
             autoFocus
           >

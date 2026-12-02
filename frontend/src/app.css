@@ -2517,9 +2517,7 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-tc-card {
   flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; touch-action: pan-y;
   border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-lg); background: var(--apt-surface);
-  animation: ui-tc-in 220ms ease-out;
 }
-@keyframes ui-tc-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 .ui-tc-sketch {
   flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--s-2); overflow: hidden;
   margin: var(--s-4) var(--s-4) 0; padding: var(--s-3); border: 1px solid var(--mantine-color-default-border); border-bottom: 0;
@@ -2553,15 +2551,7 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-page-help { align-self: center; }
 .ui-page-help-wrap:empty { display: none; }
 .topbar-help { display: grid; place-items: center; }
-/* karty startowe w poziomie (mało wysokości): szkic po lewej, opis i przyciski po prawej */
-@media (orientation: landscape) {
-  .ui-tc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: var(--s-4); row-gap: var(--s-2); padding-left: calc(var(--s-4) + env(safe-area-inset-left, 0px)); padding-right: calc(var(--s-4) + env(safe-area-inset-right, 0px)); }
-  .ui-tc-progress, .ui-tc-top { grid-column: 1 / -1; }
-  .ui-tc-card { display: contents; }
-  .ui-tc-sketch { grid-column: 1; grid-row: 3 / 5; margin: 0; border-bottom: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); }
-  .ui-tc-body { grid-column: 2; grid-row: 3; border-top: 0; padding: 0; justify-content: center; }
-  .ui-tc-actions { grid-column: 2; grid-row: 4; }
-}
+
 /* karta startowa: prawdziwy ekran w pomniejszeniu (ramka), bez klikania */
 .ui-tc-live {
   flex: 1; min-height: 0; position: relative; overflow: hidden; margin: var(--s-4) var(--s-4) 0;
@@ -2569,9 +2559,7 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   background: var(--mantine-color-body); display: flex; justify-content: center;
 }
 .ui-tc-live iframe { border: 0; flex: none; transform-origin: top center; pointer-events: none; background: var(--mantine-color-body); }
-@media (orientation: landscape) {
-  .ui-tc-live { grid-column: 1; grid-row: 3 / 5; margin: 0; border-bottom: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); }
-}
+
 /* telefon w poziomie: dymek w jednym rzędzie (tekst po lewej, przyciski po prawej) */
 .ui-tour[data-flat] .ui-tour-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-3); row-gap: 2px; padding: var(--s-2) var(--s-3); }
 .ui-tour[data-flat] .ui-tour-card > * { grid-column: 1; }
@@ -2590,3 +2578,17 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-tc-sketch { margin: 0; border-bottom: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-lg); }
 .ui-tc-body { border-top: 0; padding: var(--s-3) var(--s-1) var(--s-1); gap: var(--s-1); }
 .ui-tc-top { min-height: 32px; }
+
+/* karty startowe: tor trzech kart (poprzednia, bieżąca, następna) – przy przesuwaniu widać całą sąsiednią kartę */
+.ui-tc-view { flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; margin: 0 calc(-1 * var(--s-2)); }
+.ui-tc-track { display: flex; height: 100%; width: 300%; will-change: transform; }
+.ui-tc-track[data-anim] { transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ui-tc-track > .ui-tc-card { flex: none; width: calc(100% / 3); box-sizing: border-box; padding: 0 var(--s-2); height: 100%; }
+.ui-tc-progress span { transition: background-color 300ms ease; }
+@media (prefers-reduced-motion: reduce) { .ui-tc-track[data-anim], .ui-tc-progress span { transition: none; } }
+/* w poziomie (mało wysokości): w karcie podgląd po lewej, tytuł i opis po prawej */
+@media (orientation: landscape) {
+  .ui-tc-track > .ui-tc-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-4); align-items: center; }
+  .ui-tc-track > .ui-tc-card > .ui-tc-live, .ui-tc-track > .ui-tc-card > .ui-tc-sketch { height: 100%; }
+  .ui-tc-actions { margin-left: auto; width: 50%; }
+}

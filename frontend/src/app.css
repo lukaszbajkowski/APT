@@ -256,10 +256,11 @@ button.nav-group:hover { background: var(--apt-subtle); }
 .topbar {
   height: 52px;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 52px;
+  grid-template-columns: 96px minmax(0, 1fr) 96px;
   align-items: center;
   padding: 0 2px;
 }
+.topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); }
 .topbar-btn {
   width: 48px;
   height: 48px;

@@ -25,6 +25,7 @@ import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { inPreview, useIsPhone } from "../lib/device";
 import {
+  useTourVersion,
   closeTour,
   markPageSeen,
   pageSeen,
@@ -332,6 +333,16 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   );
 }
 
+/** Odświeżanie „?” i podpowiedzi: zmiana stanu oprowadzenia oraz co chwilę (części ekranu doczytują się z opóźnieniem). */
+function useTourTick() {
+  useTourVersion();
+  const [, set] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => set((x) => x + 1), 800);
+    return () => window.clearInterval(id);
+  }, []);
+}
+
 /** „?” przy tytule ekranu (komputer: obok tytułu strony, telefon: w górnym pasku) – instruktaż tego ekranu. */
 export function PageHelpButton({
   size = 36,
@@ -343,7 +354,7 @@ export function PageHelpButton({
   const t = useT();
   const phone = useIsPhone();
   const { pathname } = useLocation();
-  useTourMode();
+  useTourTick();
   if (inPreview || !pageTourCount(pathname, phone)) return null;
   return (
     <Tooltip label={t("Jak działa ten ekran")} openDelay={300}>
@@ -369,6 +380,7 @@ export function PageTourHint() {
   const { me } = useAuth();
   const { pathname } = useLocation();
   const mode = useTourMode();
+  useTourTick();
   const n = pageTourCount(pathname, phone);
   if (
     inPreview ||

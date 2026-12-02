@@ -4,6 +4,7 @@
  * pasek zapisu jak w edycji szablonu. Telefon – lista w ramce (przesunięcie: Napisz / Edytuj), szczegóły i edycja
  * na osobnych ekranach, wybór jak „Zaznacz kilka osób”.
  */
+import { PageHelpButton } from "../components/TourCards";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Group, SegmentedControl, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
@@ -111,7 +112,12 @@ export function RecipientListsPage() {
         head={
           <div className="ui-inbox-head">
             <Title order={1}>Listy odbiorców</Title>
-            <Button onClick={() => setEditing("new")}>Nowa lista</Button>
+            <Group gap={8}>
+              <Button onClick={() => setEditing("new")}>Nowa lista</Button>
+              <span className="ui-desktop-only ui-page-help-wrap">
+                <PageHelpButton square />
+              </span>
+            </Group>
           </div>
         }
         list={

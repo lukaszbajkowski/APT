@@ -82,13 +82,14 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         only: "desktop",
       },
       {
-        sel: ".ui-cases",
+        sel: ".ui-case-groups, .ui-cases",
         title: "Lista spraw",
         text: "Każdy wiersz to jedna sprawa z terminem. Przycisk po prawej od razu ją załatwia: odpowiedz, odhacz, wpisz nowe badanie.",
         only: "desktop",
       },
       {
-        sel: ".ui-home-extras",
+        sel: ".ui-home-extras .ui-dsec, .ui-home-extras > :first-child",
+        has: "Najbliższe",
         title: "Najbliższe dni",
         text: "Pierwsze dni pracy, końce umów i inne terminy z najbliższych dwóch tygodni.",
         only: "desktop",
@@ -116,6 +117,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     text: "Kartoteka osób, które widzisz – z danymi, badaniami, szkoleniami i dokumentami.",
     parts: [
       {
+        has: "Dodaj",
         sel: ".ui-page-title",
         title: "Dodawanie osób",
         text: "Po prawej: dodaj jedną osobę albo zaimportuj wiele z arkusza.",
@@ -149,7 +151,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         only: "desktop",
       },
       {
-        sel: ".ui-head-action:last-child",
+        sel: '.ui-head-action[aria-label*="Dodaj"], .ui-head-action[aria-label*="Nowa"]',
         title: "Dodaj osobę",
         text: "Plus u góry dodaje nową osobę.",
         only: "phone",
@@ -486,6 +488,12 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     text: "Osoby z agencji, które w danym miesiącu pracowały choć jeden dzień.",
     parts: [
       {
+        sel: ".ui-page-title",
+        title: "Zestawienia dla agencji",
+        text: "Wybierz agencję i miesiąc – lista osób, które w tym czasie pracowały, do pobrania.",
+        only: "desktop",
+      },
+      {
         sel: ".ui-emp-table",
         title: "Zestawienie",
         text: "Wybierz agencję i miesiąc; listę pobierzesz do arkusza.",
@@ -513,6 +521,168 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     text: "Klucze dostępu na Twoich urządzeniach, powiadomienia i język aplikacji.",
   },
 };
+
+// pozostałe ekrany: nagłówek (co to za ekran i co tu zrobisz) i główna lista – „?” jest na każdym ekranie z menu
+const HEAD = ".ui-page-title, .ui-head, .ui-inbox-head";
+const LIST =
+  ".ui-emp-table, .ui-case-groups, .ui-cases, .ui-inbox-list, .ui-cl-list, .ui-group, .ui-dsec, .mantine-Table-table";
+const MORE: [string, string, string, string][] = [
+  [
+    "/listy-odbiorcow",
+    "Listy odbiorców",
+    "Stałe grupy osób do komunikatów i wiadomości – np. zmiana nocna albo jeden wydział. Nową listę dodasz przyciskiem po prawej.",
+    "Każda lista: nazwa, liczba osób i kto ją ostatnio zmieniał. Kliknij, żeby edytować skład.",
+  ],
+  [
+    "/do-zrobienia",
+    "Do zrobienia",
+    "Wszystkie sprawy czekające na kadry, od najpilniejszych.",
+    "Kliknij sprawę, żeby od razu ją załatwić.",
+  ],
+  [
+    "/braki",
+    "Braki w danych",
+    "Osoby, którym brakuje zdjęcia, PESEL, badań albo szkoleń – bez tego nie wydrukujesz karty albo zestawienia.",
+    "Kliknij osobę, żeby uzupełnić brakujące dane na jej karcie.",
+  ],
+  [
+    "/konta-pracownikow",
+    "Konta pracowników",
+    "Kto z pracowników ma konto w aplikacji, kto czeka na aktywację i kto ma je wyłączone.",
+    "Przy każdej osobie stan konta; w „⋯” zaproszenie, nowy klucz albo wyłączenie.",
+  ],
+  [
+    "/slowniki",
+    "Słowniki",
+    "Wydziały, stanowiska, agencje, kraje i rodzaje dokumentów – listy, z których wybierasz w formularzach.",
+    "Wybierz słownik i pozycję; zmiany od razu widać w całej aplikacji.",
+  ],
+  [
+    "/checklisty",
+    "Checklisty",
+    "Szablony zadań przy przyjęciu i odejściu osoby – co, kto i w jakim terminie.",
+    "Zadania w grupach; przeciągnij, żeby zmienić kolejność, kliknij, żeby edytować.",
+  ],
+  [
+    "/szablony",
+    "Szablony dokumentów",
+    "Wzory umów i oświadczeń – pola wypełniają się danymi z kartoteki.",
+    "Kliknij szablon, żeby zobaczyć podgląd, pola i gdzie jest używany.",
+  ],
+  [
+    "/przeglad-dostepu",
+    "Przegląd dostępu",
+    "Kto ma dostęp do czego – do okresowego sprawdzenia uprawnień.",
+    "Konta z rolą i zakresem; zaznacz sprawdzone albo zmień uprawnienia.",
+  ],
+  [
+    "/retencja",
+    "Retencja danych",
+    "Dane osób po okresie przechowywania (RODO) – do przejrzenia i trwałego usunięcia.",
+    "Lista osób do usunięcia z datą końca przechowywania.",
+  ],
+  [
+    "/komunikaty-techniczne",
+    "Komunikaty techniczne",
+    "Ogłoszenia o przerwach i zmianach w aplikacji – widoczne dla wszystkich na górze ekranu.",
+    "Zaplanowane i bieżące komunikaty; nowy dodasz przyciskiem po prawej.",
+  ],
+  [
+    "/tlumaczenia",
+    "Tłumaczenia",
+    "Poprawki automatycznych tłumaczeń aplikacji na języki pracowników.",
+    "Wybierz język i tekst, wpisz lepsze tłumaczenie.",
+  ],
+  [
+    "/dziennik",
+    "Dziennik zdarzeń",
+    "Kto, co i kiedy zrobił w aplikacji – do kontroli i wyjaśniania zmian.",
+    "Zdarzenia od najnowszych; filtruj po osobie, rodzaju i dacie.",
+  ],
+  [
+    "/wzornik",
+    "Wzornik",
+    "Żywa dokumentacja wyglądu aplikacji – przyciski, listy i wzory gestów.",
+    "Każda sekcja pokazuje gotowy element z opisem, kiedy go używać.",
+  ],
+  [
+    "/moje-konto",
+    "Moje konto",
+    "Twoja karta, dane i najważniejsze sprawy w jednym miejscu.",
+    "Tu widzisz, co czeka na Ciebie – dotknij, żeby przejść dalej.",
+  ],
+  [
+    "/moje-konto/do-podpisu",
+    "Do podpisu",
+    "Dokumenty do przeczytania i podpisania.",
+    "Otwórz dokument, przeczytaj go do końca i podpisz.",
+  ],
+  [
+    "/moje-konto/komunikaty",
+    "Komunikaty",
+    "Ogłoszenia od firmy w Twoim języku.",
+    "Otwórz komunikat – kadry zobaczą, że jest przeczytany.",
+  ],
+  [
+    "/moje-konto/wiadomosci",
+    "Napisz do kadr",
+    "Rozmowy z kadrami – piszesz w swoim języku, kadry dostają tłumaczenie.",
+    "Dotknij rozmowy, żeby przeczytać odpowiedź albo napisać.",
+  ],
+  [
+    "/moje-konto/klucze",
+    "Logowanie i powiadomienia",
+    "Klucze dostępu na Twoich urządzeniach, powiadomienia i język aplikacji.",
+    "Tu dodasz nowe urządzenie albo usuniesz zgubione.",
+  ],
+];
+// telefon i pusty stan: nagłówek ekranu jako pierwszy krok tam, gdzie części są tylko na komputerze
+const HEADS: [string, string, string][] = [
+  [
+    "/uzytkownicy",
+    "Użytkownicy",
+    "Konta personelu: kadry, kierownicy, agencje – z rolą i zakresem. Nowe konto dodasz przyciskiem u góry.",
+  ],
+  [
+    "/stan-systemu",
+    "Stan systemu",
+    "Czy wszystko działa: kopie zapasowe, błędy aplikacji, miejsce na dysku.",
+  ],
+  [
+    "/zgloszenia",
+    "Zgłoszenia nowych osób",
+    "Agencja zgłasza nową osobę, kadry sprawdzają i przyjmują ją do kartoteki. Oczekujące są na górze.",
+  ],
+  [
+    "/zestawienia",
+    "Zestawienia dla agencji",
+    "Osoby z agencji, które w danym miesiącu pracowały choć jeden dzień – do pobrania.",
+  ],
+  [
+    "/raporty",
+    "Raporty",
+    "Zestawienia zatrudnienia, badań i szkoleń – przewiń, żeby zobaczyć więcej; pobierzesz je w „⋯”.",
+  ],
+  [
+    "/zadania",
+    "Zadania",
+    "Checklisty wdrożenia i odejścia – zadania przypisane Tobie albo wszystkie.",
+  ],
+];
+for (const [path, title, text] of HEADS)
+  ABOUT[path]?.parts?.unshift({
+    sel: ".ui-head, .ui-page-title",
+    title,
+    text,
+    only: "phone",
+  });
+for (const [path, title, text, list] of MORE) {
+  const a = (ABOUT[path] ??= { title, text });
+  a.parts ??= [
+    { sel: HEAD, title, text },
+    { sel: LIST, title: "Lista", text: list },
+  ];
+}
 
 // kroki każdej roli (zatwierdzona makieta) – z tego tylko pozycje, które są w menu
 const ORDER: Record<string, string[]> = {
@@ -565,7 +735,11 @@ type Mode = null | "full" | "page" | "cards";
 let mode: Mode = null;
 let pagePath = "";
 const subs = new Set<() => void>();
-const emit = () => subs.forEach((f) => f());
+let ver = 0; // zmienia się przy każdej zmianie (podpowiedź ukryta, start, koniec) – odświeża „?” i podpowiedź
+const emit = () => {
+  ver++;
+  subs.forEach((f) => f());
+};
 // numer kroku poza komponentem – przejście na inną stronę nie zaczyna od nowa
 let stepNow = 0;
 let autoStarted = false; // tylko raz na wizytę, nie przy każdym przejściu na inną stronę
@@ -577,8 +751,31 @@ export function startTour() {
   stepNow = 0;
   emit();
 }
+// część jest teraz na ekranie (widoczna); części z pokazem na żywo (act/prep) pojawiają się dopiero w trakcie – liczą się zawsze
+function present(x: Part) {
+  if (x.act || x.prep) return true;
+  const main = document.querySelector(".mantine-AppShell-main");
+  if (!main) return false;
+  return x.sel
+    .split(", ")
+    .some((sel) =>
+      [...main.querySelectorAll<HTMLElement>(sel)].some(
+        (e) =>
+          e.getClientRects().length &&
+          (!x.has || (e.textContent ?? "").includes(x.has)),
+      ),
+    );
+}
+let pageKeep: Set<string> = new Set(); // części obecne przy starcie instruktażu ekranu
 /** Instruktaż jednego ekranu (przycisk „?” i podpowiedź przy pierwszej wizycie). */
 export function startPageTour(path: string) {
+  const phone = isPhoneNow();
+  pageKeep = new Set(
+    (ABOUT[aboutKey(path)]?.parts ?? [])
+      .filter((x) => (!x.only || (x.only === "phone") === phone) && present(x))
+      .map((x) => x.title),
+  );
+  if (!pageKeep.size) return;
   mode = "page";
   pagePath = path;
   stepNow = 0;
@@ -591,6 +788,14 @@ const close = () => {
   emit();
 };
 export const closeTour = () => close();
+export const useTourVersion = () =>
+  useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => subs.delete(cb);
+    },
+    () => ver,
+  );
 export const useTourMode = () =>
   useSyncExternalStore(
     (cb) => {
@@ -602,10 +807,24 @@ export const useTourMode = () =>
 
 // ekran → wpis z opisem („/dzis” w demo to ta sama „Dziś”)
 const aboutKey = (path: string) => (path === "/dzis" ? "/" : path);
+// tylko podczas tworzenia: lista części ekranu do automatycznego audytu
+if (import.meta.env.DEV)
+  (window as unknown as { __aptTour: unknown }).__aptTour = (
+    path: string,
+    phone: boolean,
+  ) =>
+    (ABOUT[aboutKey(path)]?.parts ?? [])
+      .filter((x) => !x.only || (x.only === "phone") === phone)
+      .map((x) => ({
+        sel: x.sel,
+        has: x.has,
+        title: x.title,
+        act: !!x.act || !!x.prep,
+      }));
 /** Ile kroków ma instruktaż tego ekranu na tym urządzeniu (0 – brak „?” i podpowiedzi). */
 export function pageTourCount(path: string, phone: boolean) {
   return (ABOUT[aboutKey(path)]?.parts ?? []).filter(
-    (x) => !x.only || (x.only === "phone") === phone,
+    (x) => (!x.only || (x.only === "phone") === phone) && present(x),
   ).length;
 }
 const seenKey = (path: string) => `apt-tour-seen:${aboutKey(path)}`;
@@ -720,7 +939,11 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
   const first = me?.user.full_name.split(" ")[0] ?? "";
   const partSteps = (p: string, key: string) =>
     (ABOUT[key]?.parts ?? [])
-      .filter((x) => !x.only || (x.only === "phone") === phone)
+      .filter(
+        (x) =>
+          (!x.only || (x.only === "phone") === phone) &&
+          (tmode !== "page" || pageKeep.has(x.title)),
+      )
       .map((x) => ({
         to: p,
         sel: x.sel,
@@ -791,6 +1014,12 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     let timer = 0;
     const upd = () => setRect(el?.getBoundingClientRect() ?? null);
     let cancelled = false;
+    // część niewidoczna na tym ekranie: następny krok; za ostatnim (albo przed pierwszym) – koniec, nie puste tło
+    const skip = () => {
+      const n = i + dir;
+      if (n < 0 || n >= steps.length) finish();
+      else setI(n);
+    };
     let restore = () => {};
     const typed: HTMLElement[] = []; // pola wpisane w pokazie – czyszczone przy wyjściu z kroku
     // pokaz na żywo: kliknięcia, wpisywanie litera po literze, pauzy – po kolei; kliknięcia najpierw w podświetlonej części
@@ -932,8 +1161,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
           }, 500);
       } else if (step.sel && tries++ < (pageReady() ? 30 : 60))
         timer = window.setTimeout(find, 50);
-      else if (step.sel)
-        setI((x) => Math.max(0, Math.min(x + dir, steps.length - 1)));
+      else if (step.sel) skip();
       else setRect(null);
     };
     setRect(null);

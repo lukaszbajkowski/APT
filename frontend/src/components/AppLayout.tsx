@@ -210,7 +210,11 @@ function MobileTopBar() {
           <IconX size={26} stroke={2.2} />
         </UnstyledButton>
       ) : (
-        <AccountMenu compact />
+        <span className="topbar-right">
+          {/* z lewej jest „Wróć” – „?” obok konta, żeby był na każdym ekranie */}
+          {back && !own.close && <PageHelpButton size={36} />}
+          <AccountMenu compact />
+        </span>
       )}
     </div>
   );

@@ -45,6 +45,8 @@ export const isPhone = device === "phone";
 
 export function markDevice() {
   document.documentElement.dataset.device = device;
+  // podgląd w karcie oprowadzenia: bez stref paska stanu (miejsce na godzinę i baterię jest tylko na prawdziwym ekranie)
+  if (window.self !== window.top) document.documentElement.dataset.preview = "";
 }
 
 /** Czy pokazać interfejs telefonu. Stała przez całą wizytę (hak dla czytelności w komponentach). */

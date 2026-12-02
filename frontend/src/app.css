@@ -2581,3 +2581,12 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 /* telefon: menu boczne niepotrzebne (dolne menu + „Więcej”); schowane całkiem – w poziomie, z wcięciem aparatu,
    jego dopełnienie z boku wystawało pasem przy lewej krawędzi */
 :where(:root[data-device="phone"]) .mantine-AppShell-navbar { display: none; }
+
+/* karty startowe – bez podwójnej ramki: podgląd ekranu na całą szerokość, pod nim tytuł i opis bez osobnej karty */
+:root[data-preview] { --apt-safe-top: 0px !important; --apt-safe-bottom: 0px !important; --apt-safe-left: 0px !important; --apt-safe-right: 0px !important; }
+.ui-tc { gap: var(--s-2); }
+.ui-tc-card { border: 0; background: none; border-radius: 0; }
+.ui-tc-live { margin: 0; border: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-lg); box-shadow: var(--mantine-shadow-sm); }
+.ui-tc-sketch { margin: 0; border-bottom: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-lg); }
+.ui-tc-body { border-top: 0; padding: var(--s-3) var(--s-1) var(--s-1); gap: var(--s-1); }
+.ui-tc-top { min-height: 32px; }

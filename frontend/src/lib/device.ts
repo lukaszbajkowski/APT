@@ -51,3 +51,6 @@ export function markDevice() {
 export function useIsPhone(): boolean {
   return isPhone;
 }
+
+/** Aplikacja wyświetlona jako podgląd w karcie oprowadzenia (ramka): bez oprowadzenia, podpowiedzi i aparatu. */
+export const inPreview = typeof window !== "undefined" && window.self !== window.top;

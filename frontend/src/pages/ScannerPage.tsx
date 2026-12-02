@@ -1,3 +1,4 @@
+import { inPreview } from "../lib/device";
 import {
   useCallback,
   useEffect,
@@ -343,7 +344,7 @@ export function ScannerPage() {
     if (!mobile || !navigator.permissions?.query) return;
     navigator.permissions
       .query({ name: "camera" as PermissionName })
-      .then((p) => p.state === "granted" && void start())
+      .then((p) => p.state === "granted" && !inPreview && void start())
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mobile]);

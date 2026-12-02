@@ -16,7 +16,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useT } from "../lib/i18n";
-import { useIsPhone } from "../lib/device";
+import { inPreview, useIsPhone } from "../lib/device";
 
 type Part = {
   sel: string;
@@ -104,9 +104,9 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         text: "Wpisz nazwisko albo numer karty – wyniki pojawiają się od razu, bez przechodzenia na listę.",
       },
       {
-        sel: ".ui-section",
+        sel: ".ui-section .ui-row",
         title: "Do zrobienia",
-        text: "Sprawy, które czekają: brakujące zdjęcia, kończące się badania, zadania. Dotknij wiersza, żeby załatwić.",
+        text: "Każdy wiersz to sprawa, która czeka: brakujące zdjęcia, kończące się badania, zadania. Dotknij, żeby załatwić.",
         only: "phone",
       },
     ],
@@ -382,7 +382,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     text: "Karty pobytu, wizy i zezwolenia na pracę – nieważne i kończące się w ciągu 60 dni.",
     parts: [
       {
-        sel: ".ui-emp-table, .ui-group",
+        sel: ".ui-emp-table, .ui-group > :first-child",
         title: "Do odnowienia",
         text: "Kto, jaki dokument, ważny do kiedy i stan. Kliknij osobę, żeby wpisać nowy dokument na jej karcie.",
       },
@@ -424,6 +424,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
         sel: ".ui-months-wrap, .ui-chart-wrap",
         title: "Miesiąc po miesiącu",
         text: "Przyjęcia i odejścia w każdym miesiącu – kliknięcie miesiąca podświetla go na wykresie. Patrz: przechodzimy po ostatnich miesiącach.",
+        only: "desktop",
       },
     ],
   },
@@ -571,6 +572,7 @@ let autoStarted = false; // tylko raz na wizytę, nie przy każdym przejściu na
 const isPhoneNow = () => document.documentElement.dataset.device === "phone";
 /** Oprowadzenie po aplikacji: telefon – karty startowe, komputer – pełne oprowadzenie po stronach. */
 export function startTour() {
+  if (inPreview) return;
   mode = isPhoneNow() ? "cards" : "full";
   stepNow = 0;
   emit();
@@ -585,6 +587,7 @@ export function startPageTour(path: string) {
 }
 const close = () => {
   mode = null;
+  document.querySelectorAll(".ui-tour-spacer").forEach((x) => x.remove());
   emit();
 };
 export const closeTour = () => close();
@@ -863,6 +866,16 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       el = target(step, phone);
       if (el) {
         if (step.sel) {
+          // telefon: zapas pod treścią – krótką stronę też da się przewinąć tak, żeby omawiana część była nad dymkiem
+          const m = document.querySelector<HTMLElement>(
+            ".mantine-AppShell-main",
+          );
+          if (m && phone && !m.querySelector(".ui-tour-spacer")) {
+            const sp = document.createElement("div");
+            sp.className = "ui-tour-spacer";
+            sp.style.height = "70vh";
+            m.appendChild(sp);
+          }
           el.style.scrollMarginTop = "72px";
           el.style.scrollMarginBottom = "24px";
           el.scrollIntoView({
@@ -886,7 +899,15 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
                 ".mantine-SegmentedControl-control[data-active]",
               ),
             ]);
-            restore = () =>
+            // zakładki telefonu (.ui-seg-item) – ten sam powrót
+            const segs = roots.flatMap((r) => [
+              ...r.querySelectorAll<HTMLElement>(".ui-seg-item[data-active]"),
+            ]);
+            restore = () => {
+              segs.forEach((b) => {
+                if (b.isConnected && !b.hasAttribute("data-active"))
+                  window.setTimeout(() => b.click(), 0);
+              });
               before.forEach((ctl) => {
                 if (ctl.isConnected && !ctl.hasAttribute("data-active"))
                   window.setTimeout(
@@ -894,6 +915,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
                     0,
                   );
               });
+            };
             run(
               step.show!,
               () => {
@@ -934,14 +956,29 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
         .catch(() => undefined)
         .finally(() => (timer = window.setTimeout(find, 350)));
     } else find();
-    window.addEventListener("resize", upd);
+    // obrót telefonu / zmiana okna: omawiana część z powrotem w widoku, dymek przeliczony
+    const onResize = () => {
+      if (el && step.sel)
+        el.scrollIntoView({
+          block:
+            phone || el.offsetHeight > window.innerHeight * 0.6
+              ? "start"
+              : "center",
+        });
+      upd();
+    };
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", upd, true);
     return () => {
       cancelled = true;
       restore(); // „Dalej” w trakcie pokazu – strona i tak wraca do stanu sprzed pokazu
-      window.setTimeout(() => typed.forEach((x) => (x as HTMLInputElement).value && setVal(x, "")), 0);
+      window.setTimeout(
+        () =>
+          typed.forEach((x) => (x as HTMLInputElement).value && setVal(x, "")),
+        0,
+      );
       window.clearTimeout(timer);
-      window.removeEventListener("resize", upd);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", upd, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -986,6 +1023,7 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     // przewijanie strony wyłączone (pasek, klawisze, gładzik, palec); oprowadzenie samo przewija do omawianej części
     const html = document.documentElement;
     const prevOverflow = html.style.overflow;
+
     const prevGutter = html.style.scrollbarGutter;
     if (html.scrollHeight > html.clientHeight)
       html.style.scrollbarGutter = "stable"; // bez przeskoku treści w bok
@@ -1061,12 +1099,18 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     else cardStyle = { right: 24, bottom: 24 };
   }
   // telefon: mały dymek tuż pod albo nad omawianą częścią; gdy się nie mieści – nad dolnym menu
+  // telefon w poziomie: mało wysokości – niski dymek w jednym rzędzie tuż nad dolnym menu, część przewinięta pod górny pasek
+  const flat = phone && vw > vh;
+  const tabTop =
+    document.querySelector(".tabbar")?.getBoundingClientRect().top ?? vh;
   if (phone && rect) {
-    const PH = 220;
-    if (rect.bottom + 12 + PH <= vh - 74) cardStyle = { top: rect.bottom + 12 };
+    const PH = flat ? 96 : 220;
+    if (flat) cardStyle = { bottom: vh - tabTop + 8 };
+    else if (rect.bottom + 12 + PH <= tabTop)
+      cardStyle = { top: rect.bottom + 12 };
     else if (rect.top - 12 - PH >= 60)
       cardStyle = { bottom: vh - rect.top + 12 };
-    else cardStyle = { bottom: 86 };
+    else cardStyle = { bottom: vh - tabTop + 12 };
   }
   const hole = rect && {
     left: Math.max(rect.left - 4, 2),
@@ -1076,7 +1120,11 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
   };
   return (
     <Portal>
-      <div className="ui-tour" data-phone={phone || undefined}>
+      <div
+        className="ui-tour"
+        data-phone={phone || undefined}
+        data-flat={flat || undefined}
+      >
         {rect ? (
           <div className="ui-tour-hole" style={hole ?? undefined} aria-hidden />
         ) : (

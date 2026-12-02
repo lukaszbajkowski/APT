@@ -28,7 +28,7 @@ import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
-import { useIsPhone } from "../lib/device";
+import { inPreview, useIsPhone } from "../lib/device";
 import {
   closeTour,
   markPageSeen,
@@ -124,6 +124,41 @@ function Sketch({ kind, title }: { kind: Kind; title: string }) {
   );
 }
 
+/** Prawdziwy ekran aplikacji, pomniejszony, na żywo i bez klikania (ramka z tą samą sesją; w środku bez oprowadzenia). */
+function LivePreview({ path, title }: { path: string; title: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(0.5);
+  const W = 390;
+  const H = 844;
+  const [flat, setFlat] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      // pion: na całą szerokość karty (ekran przycięty u dołu); poziom: cały ekran telefonu zmieszczony w wysokości
+      const flat = el.clientWidth > el.clientHeight;
+      setK(Math.min(el.clientWidth / W, flat ? el.clientHeight / H : 1, 1));
+      setFlat(flat);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="ui-tc-live" ref={box} aria-hidden>
+      <iframe
+        src={path}
+        title={title}
+        tabIndex={-1}
+        style={{
+          width: W,
+          height: flat ? H : `${100 / k}%`,
+          transform: `scale(${k})`,
+        }}
+      />
+    </div>
+  );
+}
+
 /** Karty startowe (telefon): po jednej na sekcję, przesuwane w bok; bez ucieczki – zamyka tylko „Pomiń” albo koniec. */
 export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   const t = useT();
@@ -174,12 +209,14 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
         "Krótko pokażemy, co tu znajdziesz. Przesuń w bok albo stuknij „Dalej”.",
       ),
       sketch: "",
+      path: "",
     },
     ...tourSections(role, paths).map((s) => ({
       kind: KIND[s.path] ?? "list",
       title: t(s.title),
       text: t(s.text),
       sketch: t(s.title),
+      path: s.path === "/" && paths.includes("/dzis") ? "/dzis" : s.path,
     })),
     {
       kind: "done" as Kind,
@@ -188,6 +225,7 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
         "Na każdym ekranie „?” w nagłówku pokaże krok po kroku, jak go używać. Oprowadzenie wróci z menu konta.",
       ),
       sketch: "",
+      path: "",
     },
   ];
   const c = cards[Math.min(i, cards.length - 1)];
@@ -258,7 +296,11 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
           style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
           key={i}
         >
-          <Sketch kind={c.kind} title={c.sketch} />
+          {c.path ? (
+            <LivePreview path={c.path} title={c.title} />
+          ) : (
+            <Sketch kind={c.kind} title={c.sketch} />
+          )}
           <div className="ui-tc-body">
             <Text component="h2" id="ui-tc-title" fw={600} size="xl" m={0}>
               {c.title}
@@ -291,12 +333,18 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
 }
 
 /** „?” przy tytule ekranu (komputer: obok tytułu strony, telefon: w górnym pasku) – instruktaż tego ekranu. */
-export function PageHelpButton({ size = 36, square = false }: { size?: number; square?: boolean }) {
+export function PageHelpButton({
+  size = 36,
+  square = false,
+}: {
+  size?: number;
+  square?: boolean;
+}) {
   const t = useT();
   const phone = useIsPhone();
   const { pathname } = useLocation();
   useTourMode();
-  if (!pageTourCount(pathname, phone)) return null;
+  if (inPreview || !pageTourCount(pathname, phone)) return null;
   return (
     <Tooltip label={t("Jak działa ten ekran")} openDelay={300}>
       <ActionIcon
@@ -322,7 +370,14 @@ export function PageTourHint() {
   const { pathname } = useLocation();
   const mode = useTourMode();
   const n = pageTourCount(pathname, phone);
-  if (!n || mode || me?.tour_pending || me?.sim_role || pageSeen(pathname))
+  if (
+    inPreview ||
+    !n ||
+    mode ||
+    me?.tour_pending ||
+    me?.sim_role ||
+    pageSeen(pathname)
+  )
     return null;
   return (
     <div className="ui-tour-hint" role="note">

@@ -2562,3 +2562,19 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   .ui-tc-body { grid-column: 2; grid-row: 3; border-top: 0; padding: 0; justify-content: center; }
   .ui-tc-actions { grid-column: 2; grid-row: 4; }
 }
+/* karta startowa: prawdziwy ekran w pomniejszeniu (ramka), bez klikania */
+.ui-tc-live {
+  flex: 1; min-height: 0; position: relative; overflow: hidden; margin: var(--s-4) var(--s-4) 0;
+  border: 1px solid var(--mantine-color-default-border); border-bottom: 0; border-radius: var(--mantine-radius-md) var(--mantine-radius-md) 0 0;
+  background: var(--mantine-color-body); display: flex; justify-content: center;
+}
+.ui-tc-live iframe { border: 0; flex: none; transform-origin: top center; pointer-events: none; background: var(--mantine-color-body); }
+@media (orientation: landscape) {
+  .ui-tc-live { grid-column: 1; grid-row: 3 / 5; margin: 0; border-bottom: 1px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); }
+}
+/* telefon w poziomie: dymek w jednym rzędzie (tekst po lewej, przyciski po prawej) */
+.ui-tour[data-flat] .ui-tour-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-3); row-gap: 2px; padding: var(--s-2) var(--s-3); }
+.ui-tour[data-flat] .ui-tour-card > * { grid-column: 1; }
+.ui-tour[data-flat] .ui-tour-card .mantine-Text-root:not(h2) { font-size: var(--mantine-font-size-sm); }
+.ui-tour[data-flat] .ui-tour-bar { display: none; }
+.ui-tour[data-flat] .ui-tour-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; }

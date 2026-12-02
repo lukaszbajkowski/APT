@@ -962,17 +962,49 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
         .finally(() => (timer = window.setTimeout(find, 350)));
     } else find();
     // obrót telefonu / zmiana okna: omawiana część z powrotem w widoku, dymek przeliczony
-    const onResize = () => {
-      if (el && step.sel)
+    const settle = () => {
+      if (!el) return;
+      if (step.sel) {
+        const barBottom =
+          document
+            .querySelector(".mantine-AppShell-header")
+            ?.getBoundingClientRect().bottom ?? 0;
+        el.style.scrollMarginTop = `${Math.max(barBottom, 56) + 16}px`;
         el.scrollIntoView({
           block:
             phone || el.offsetHeight > window.innerHeight * 0.6
               ? "start"
               : "center",
         });
+      }
       upd();
     };
+    // obrót telefonu: układ (pasek adresu, animacja obrotu) ustala się z opóźnieniem – przeliczenie kilka razy
+    const rot: number[] = [];
+    const onResize = () => {
+      rot.forEach((x) => window.clearTimeout(x));
+      rot.length = 0;
+      settle();
+      [80, 200, 400, 700, 1000].forEach((ms) =>
+        rot.push(window.setTimeout(settle, ms)),
+      );
+    };
     window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    // stałe śledzenie: przełączona zakładka, doczytana lista, przesunięty układ – ramka i dymek idą za częścią
+    const follow = window.setInterval(() => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      setRect((o) =>
+        o &&
+        Math.abs(o.top - r.top) < 1 &&
+        Math.abs(o.height - r.height) < 1 &&
+        Math.abs(o.left - r.left) < 1
+          ? o
+          : r,
+      );
+    }, 200);
+    window.visualViewport?.addEventListener("resize", onResize);
     window.addEventListener("scroll", upd, true);
     return () => {
       cancelled = true;
@@ -984,6 +1016,10 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
       );
       window.clearTimeout(timer);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+      window.clearInterval(follow);
+      window.visualViewport?.removeEventListener("resize", onResize);
+      rot.forEach((x) => window.clearTimeout(x));
       window.removeEventListener("scroll", upd, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1110,8 +1146,20 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     document.querySelector(".tabbar")?.getBoundingClientRect().top ?? vh;
   if (phone && rect) {
     const PH = flat ? 96 : 220;
-    if (flat) cardStyle = { bottom: vh - tabTop + 8 };
-    else if (rect.bottom + 12 + PH <= tabTop)
+    if (flat) {
+      // ekran bez przewijania (np. Wiadomości): część zostaje nisko – wtedy dymek u góry, pod nagłówkiem
+      const headBottom =
+        document
+          .querySelector(".mantine-AppShell-header")
+          ?.getBoundingClientRect().bottom ?? 0;
+      // nad dolnym menu, gdy się mieści; inaczej pod nagłówkiem; w ostateczności na nagłówku (w oprowadzeniu i tak nieczynny)
+      if (tabTop - rect.bottom >= PH + 16)
+        cardStyle = { bottom: vh - tabTop + 8 };
+      else if (rect.top - headBottom >= PH + 16)
+        cardStyle = { top: headBottom + 8 };
+      else if (rect.top >= PH + 16) cardStyle = { top: 8 };
+      else cardStyle = { bottom: vh - tabTop + 8 };
+    } else if (rect.bottom + 12 + PH <= tabTop)
       cardStyle = { top: rect.bottom + 12 };
     else if (rect.top - 12 - PH >= 60)
       cardStyle = { bottom: vh - rect.top + 12 };

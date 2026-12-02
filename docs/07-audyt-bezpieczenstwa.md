@@ -35,7 +35,7 @@ Zakres: kod backendu (FastAPI) i frontendu (React), konfiguracja wdrożenia (Doc
   pikseli obrazów, nazwy w nagłówkach oczyszczane.
 - **Wstrzyknięcia:** brak SQL składanego z danych użytkownika (SQLAlchemy z parametrami); frontend bez `eval`,
   `innerHTML` tylko dla SVG z kodem QR generowanym przez serwer.
-- **Wdrożenie:** Caddy (HTTPS, HSTS, CSP, `X-Frame-Options: DENY`, `nosniff`), kontener API bez roota, baza tylko w sieci
+- **Wdrożenie:** Caddy (HTTPS, HSTS, CSP, `X-Frame-Options: SAMEORIGIN` i `frame-ancestors 'self'` (ramki tylko z tej samej domeny – podgląd ekranów w oprowadzeniu; obce strony nadal nie osadzą aplikacji), `nosniff`), kontener API bez roota, baza tylko w sieci
   wewnętrznej, `ufw` (22/80/443), `fail2ban`, logowanie roota tylko kluczem, `.env` z prawami 600, kopie szyfrowane (gpg).
 
 ## Zalecenia (niepilne)

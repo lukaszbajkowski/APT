@@ -17,7 +17,7 @@ read -rp "Protokół [ftp/sftp] (ftp = FTP z szyfrowaniem TLS) [ftp]: " PROTO </
 PROTO="${PROTO:-ftp}"
 [[ "$PROTO" =~ ^(ftp|sftp)$ ]] || { echo "Nieznany protokół: $PROTO" >&2; exit 1; }
 read -rp "Serwer (np. serwer123456.home.pl): " HOST </dev/tty
-DEFAULT_PORT=21; [ "$PROTO" = sftp ] && DEFAULT_PORT=22
+DEFAULT_PORT=21; [ "$PROTO" = sftp ] && DEFAULT_PORT=22  # home.pl: SSH/SFTP na porcie 22222
 read -rp "Port [$DEFAULT_PORT]: " PORT </dev/tty
 PORT="${PORT:-$DEFAULT_PORT}"
 read -rp "Użytkownik: " USER_NAME </dev/tty
@@ -31,7 +31,7 @@ HOSTKEY=""
 if [ "$PROTO" = sftp ]; then
   # odcisk klucza serwera SSH – bez niego połączenie nie byłoby sprawdzone, więc bez niego nie zapisujemy konfiguracji
   echo "Pobieram odcisk klucza serwera SFTP…"
-  HOSTKEY="$( (ssh-keyscan -T 15 -p "$PORT" -t ed25519,rsa "$HOST" 2>/dev/null || true) | head -n1 | (ssh-keygen -lf - -E sha256 2>/dev/null || true) | awk '{print $2}' | sed 's/^SHA256://')"
+  HOSTKEY="$( (ssh-keyscan -T 15 -p "$PORT" -t ed25519,ecdsa,rsa "$HOST" 2>/dev/null || true) | head -n1 | (ssh-keygen -lf - -E sha256 2>/dev/null || true) | awk '{print $2}' | sed 's/^SHA256://')"
   if [ -z "$HOSTKEY" ]; then
     echo "Nie udało się pobrać klucza serwera $HOST:$PORT (SSH). Sprawdź adres i port oraz czy dostęp przez SSH jest włączony." >&2
     exit 1

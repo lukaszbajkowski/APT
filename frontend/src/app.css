@@ -2579,19 +2579,22 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-tc-body { border-top: 0; padding: var(--s-3) var(--s-1) var(--s-1); gap: var(--s-1); }
 .ui-tc-top { min-height: 32px; }
 
-/* karty startowe: tor trzech kart (poprzednia, bieżąca, następna) – przy przesuwaniu widać całą sąsiednią kartę */
-.ui-tc-view { flex: 1; min-height: 0; overflow: hidden; touch-action: none; margin: 0 calc(-1 * var(--s-2)); }
-.ui-tc-track { display: flex; height: 100%; width: 300%; will-change: transform; }
-.ui-tc-track[data-anim] { transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.ui-tc-track > .ui-tc-card { flex: none; width: calc(100% / 3); box-sizing: border-box; padding: 0 var(--s-2); height: 100%; }
+/* karty startowe: natywne przewijanie z przyciąganiem (bezwładność, odbicie, blokada pionu – jak galerie iOS) */
+.ui-tc-view {
+  flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; margin: 0 calc(-1 * var(--s-2));
+}
+.ui-tc-view::-webkit-scrollbar { display: none; }
+.ui-tc-view > .ui-tc-card { flex: none; width: 100%; box-sizing: border-box; padding: 0 var(--s-2); height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .ui-tc-progress span { transition: background-color 300ms ease; }
-@media (prefers-reduced-motion: reduce) { .ui-tc-track[data-anim], .ui-tc-progress span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ui-tc-progress span { transition: none; } }
 /* w poziomie (mało wysokości): w karcie podgląd po lewej, tytuł i opis po prawej */
 @media (orientation: landscape) {
-  .ui-tc-track > .ui-tc-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-4); align-items: center; }
-  .ui-tc-track > .ui-tc-card > .ui-tc-live, .ui-tc-track > .ui-tc-card > .ui-tc-sketch { height: 100%; }
+  .ui-tc-view > .ui-tc-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-4); align-items: center; }
+  .ui-tc-view > .ui-tc-card > .ui-tc-live, .ui-tc-view > .ui-tc-card > .ui-tc-sketch { height: 100%; }
   .ui-tc-actions { margin-left: auto; width: 50%; }
 }
 /* ekran kart nie przewija się ani nie sprężynuje (iOS) – gesty obsługuje tylko przesuwanie kart */
-.ui-tc { overflow: hidden; touch-action: none; overscroll-behavior: none; }
+.ui-tc { overflow: hidden; overscroll-behavior: none; }
+.ui-tc-progress, .ui-tc-top, .ui-tc-actions { touch-action: none; }
 .ui-tc button { touch-action: manipulation; }

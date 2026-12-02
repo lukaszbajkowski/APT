@@ -3,12 +3,7 @@
  * karty startowe na telefonie (pierwsze logowanie i menu konta), podpowiedź „Pierwszy raz tutaj?” przy pierwszej
  * wizycie na ekranie oraz przycisk „?” z instruktażem tego ekranu.
  */
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as RPointerEvent,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActionIcon,
   Button,
@@ -165,14 +160,6 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   const { me, setMe } = useAuth();
   const mode = useTourMode();
   const [i, setI] = useState(0);
-  const [dx, setDx] = useState(0);
-  const [anim, setAnim] = useState(false); // true – tor dojeżdża (przejście CSS), false – idzie za palcem
-  const drag = useRef<{
-    x0: number;
-    y0: number;
-    axis: "" | "x" | "y";
-    s: [number, number][];
-  } | null>(null);
   const view = useRef<HTMLDivElement>(null);
   const reduce =
     typeof window !== "undefined" &&
@@ -247,79 +234,28 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
       );
     }
   }
-  // przejście do sąsiedniej karty: tor dojeżdża o całą szerokość, potem zmiana numeru bez animacji
+  // natywne przewijanie z przyciąganiem do karty (jak galerie iOS): bezwładność, odbicie na brzegach i blokada pionu
+  // robi przeglądarka; numer karty z położenia przewinięcia, przyciski przewijają płynnie
   function slide(d: number) {
+    const v = view.current;
     const n = i + d;
-    if (n < 0 || n >= cards.length || anim) return;
-    const w = view.current?.clientWidth ?? 0;
-    if (reduce || !w) {
-      setDx(0);
-      setI(n);
-      return;
-    }
-    setAnim(true);
-    setDx(-d * w);
-    window.setTimeout(() => {
-      setAnim(false);
-      setDx(0);
-      setI(n);
-    }, 300);
+    if (!v || n < 0 || n >= cards.length) return;
+    v.scrollTo({
+      left: n * v.clientWidth,
+      behavior: reduce ? "auto" : "smooth",
+    });
   }
-  // przesuwanie w bok: karta za palcem (na brzegach opór), szybki ruch ≥ 0,5 px/ms (próbki z 100 ms) albo ⅓ szerokości
-  const down = (e: RPointerEvent<HTMLDivElement>) => {
-    if (anim) return;
-    drag.current = {
-      x0: e.clientX,
-      y0: e.clientY,
-      axis: "",
-      s: [[e.timeStamp, e.clientX]],
-    };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-  const move = (e: RPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    // kierunek ustalany po pierwszych 8 px: ruch pionowy (i po skosie bardziej w pionie) nie przesuwa kart
-    if (!d.axis) {
-      const ax = Math.abs(e.clientX - d.x0);
-      const ay = Math.abs(e.clientY - d.y0);
-      if (Math.max(ax, ay) < 8) return;
-      d.axis = ax > ay ? "x" : "y";
-    }
-    if (d.axis === "y") return;
-    d.s.push([e.timeStamp, e.clientX]);
-    while (d.s.length > 2 && e.timeStamp - d.s[0][0] > 100) d.s.shift();
-    const raw = e.clientX - d.x0;
-    const edge = (raw > 0 && i === 0) || (raw < 0 && i === cards.length - 1);
-    setDx(edge ? raw * 0.25 : raw);
-  };
-  const up = (e: RPointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d || d.axis !== "x") return;
-    const a = d.s[0];
-    const b = d.s[d.s.length - 1];
-    const v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
-    const w = e.currentTarget.clientWidth;
-    // odległość z położenia palca przy puszczeniu (stan z ostatniego odświeżenia bywa przy szybkim ruchu spóźniony)
-    const dx = e.clientX - d.x0;
-    const dir = dx < 0 ? 1 : -1;
-    const go =
-      (Math.abs(v) >= 0.5 && Math.sign(v) === -dir) || Math.abs(dx) > w / 3;
-    const n = i + dir;
-    if (go && dx !== 0 && n >= 0 && n < cards.length) slide(dir);
-    else {
-      setAnim(true);
-      setDx(0);
-      window.setTimeout(() => setAnim(false), 300);
-    }
+  const onScroll = () => {
+    const v = view.current;
+    if (!v || !v.clientWidth) return;
+    const n = Math.round(v.scrollLeft / v.clientWidth);
+    if (n !== i && n >= 0 && n < cards.length) setI(n);
   };
   const slot = (n: number) => {
     const x = cards[n];
-    if (!x) return <div className="ui-tc-card" key={`e${n}`} aria-hidden />;
     return (
       <div className="ui-tc-card" key={n} aria-hidden={n !== i || undefined}>
-        {x.path ? (
+        {x.path && Math.abs(n - i) <= 1 ? (
           <LivePreview path={x.path} title={x.title} />
         ) : (
           <Sketch kind={x.kind} title={x.sketch} />
@@ -362,23 +298,8 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
             </UnstyledButton>
           )}
         </div>
-        <div
-          className="ui-tc-view"
-          ref={view}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={up}
-        >
-          <div
-            className="ui-tc-track"
-            data-anim={anim || undefined}
-            style={{ transform: `translateX(calc(-100% / 3 + ${dx}px))` }}
-          >
-            {slot(i - 1)}
-            {slot(i)}
-            {slot(i + 1)}
-          </div>
+        <div className="ui-tc-view" ref={view} onScroll={onScroll}>
+          {cards.map((_, n) => slot(n))}
         </div>
         <div className="ui-tc-actions">
           {i > 0 && (

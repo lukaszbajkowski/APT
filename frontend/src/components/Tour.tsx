@@ -876,7 +876,12 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
             sp.style.height = "70vh";
             m.appendChild(sp);
           }
-          el.style.scrollMarginTop = "72px";
+          // odstęp od góry = prawdziwy dół górnego paska (na iPhonie z paskiem stanu – wyraźnie więcej niż 56 px)
+          const barBottom =
+            document
+              .querySelector(".mantine-AppShell-header")
+              ?.getBoundingClientRect().bottom ?? 0;
+          el.style.scrollMarginTop = `${Math.max(barBottom, 56) + 16}px`;
           el.style.scrollMarginBottom = "24px";
           el.scrollIntoView({
             block:

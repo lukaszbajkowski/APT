@@ -167,7 +167,12 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   const [i, setI] = useState(0);
   const [dx, setDx] = useState(0);
   const [anim, setAnim] = useState(false); // true – tor dojeżdża (przejście CSS), false – idzie za palcem
-  const drag = useRef<{ x0: number; s: [number, number][] } | null>(null);
+  const drag = useRef<{
+    x0: number;
+    y0: number;
+    axis: "" | "x" | "y";
+    s: [number, number][];
+  } | null>(null);
   const view = useRef<HTMLDivElement>(null);
   const reduce =
     typeof window !== "undefined" &&
@@ -263,12 +268,25 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   // przesuwanie w bok: karta za palcem (na brzegach opór), szybki ruch ≥ 0,5 px/ms (próbki z 100 ms) albo ⅓ szerokości
   const down = (e: RPointerEvent<HTMLDivElement>) => {
     if (anim) return;
-    drag.current = { x0: e.clientX, s: [[e.timeStamp, e.clientX]] };
+    drag.current = {
+      x0: e.clientX,
+      y0: e.clientY,
+      axis: "",
+      s: [[e.timeStamp, e.clientX]],
+    };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const move = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
+    // kierunek ustalany po pierwszych 8 px: ruch pionowy (i po skosie bardziej w pionie) nie przesuwa kart
+    if (!d.axis) {
+      const ax = Math.abs(e.clientX - d.x0);
+      const ay = Math.abs(e.clientY - d.y0);
+      if (Math.max(ax, ay) < 8) return;
+      d.axis = ax > ay ? "x" : "y";
+    }
+    if (d.axis === "y") return;
     d.s.push([e.timeStamp, e.clientX]);
     while (d.s.length > 2 && e.timeStamp - d.s[0][0] > 100) d.s.shift();
     const raw = e.clientX - d.x0;
@@ -278,7 +296,7 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   const up = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     drag.current = null;
-    if (!d) return;
+    if (!d || d.axis !== "x") return;
     const a = d.s[0];
     const b = d.s[d.s.length - 1];
     const v = b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;

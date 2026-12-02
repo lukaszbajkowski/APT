@@ -2578,3 +2578,6 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-tour[data-flat] .ui-tour-card .mantine-Text-root:not(h2) { font-size: var(--mantine-font-size-sm); }
 .ui-tour[data-flat] .ui-tour-bar { display: none; }
 .ui-tour[data-flat] .ui-tour-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+/* telefon: menu boczne niepotrzebne (dolne menu + „Więcej”); schowane całkiem – w poziomie, z wcięciem aparatu,
+   jego dopełnienie z boku wystawało pasem przy lewej krawędzi */
+:where(:root[data-device="phone"]) .mantine-AppShell-navbar { display: none; }

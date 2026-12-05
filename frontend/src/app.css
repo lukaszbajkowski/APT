@@ -1858,6 +1858,15 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-cl-paper .ui-cl-row[data-lifted]{background:transparent;outline:none;box-shadow:none;border-radius:0}
 .ui-cl-paper .ui-cl-row[data-lifted] .ui-cl-pick{outline:2px solid var(--mantine-primary-color-filled);outline-offset:-2px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
 .ui-cl-paper .ui-cl-name{font-weight:500}
+/* Użytkownicy: szukanie, rola i przełącznik w jednym wierszu; po zawinięciu (data-wrapped) szukanie na całą szerokość,
+   rola i przełącznik dzielą drugi wiersz po równo – jak zawinięty nagłówek */
+.ui-users-search{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3)}
+.ui-users-search > .mantine-TextInput-root{flex:1 1 320px;min-width:0}
+.ui-users-role{flex:0 0 220px;min-width:0}
+.ui-users-search[data-wrapped] > .mantine-TextInput-root{flex-basis:100%}
+.ui-users-search[data-wrapped] > .ui-users-role,.ui-users-search[data-wrapped] > .mantine-SegmentedControl-root{flex:1 1 0}
+.ui-users-search[data-wrapped] > .mantine-SegmentedControl-root{display:flex}
+.ui-users-search[data-wrapped] > .mantine-SegmentedControl-root .mantine-SegmentedControl-control{flex:1 1 0}
 /* Lista w grupach (Wzornik): wiersz bez pola wyboru, po prawej statusy i „⋯” */
 .ui-cl-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s-1)}
 .ui-cl-line > .ui-cl-pick{grid-template-columns:minmax(0,1fr) auto}

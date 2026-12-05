@@ -40,6 +40,7 @@ import {
   Segments,
   StatusBadge,
   SwipePager,
+  WrapRow,
   type SheetAction,
   PageTitle,
 } from "../components/Mobile";
@@ -580,20 +581,18 @@ export function UsersPage() {
 
       {!mobile && (
         // jak w Pracownikach: wyszukiwarka i przełącznik w jednym wierszu
-        <Group
-          align="center"
-          gap={12}
-          wrap="nowrap"
-          className="ui-emp-search-row"
-        >
+        // jeden wiersz: szukanie, rola, aktywni / wyłączeni; po zawinięciu (useWrapFlag) części dzielą wiersz po równo
+        <WrapRow className="ui-users-search">
           <TextInput
             aria-label="Szukaj użytkownika"
             placeholder="Imię, nazwisko lub login"
             leftSection={<IconSearch size={16} aria-hidden />}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
-            style={{ flex: 1, minWidth: 0 }}
           />
+          <div className="ui-users-role">
+            <MultiPick label="Rola" options={roleOptions} value={roles} onChange={setRoles} />
+          </div>
           <SegmentedControl
             value={showDisabled ? "wylaczeni" : "aktywni"}
             onChange={(v) =>
@@ -613,17 +612,7 @@ export function UsersPage() {
               },
             ]}
           />
-        </Group>
-      )}
-      {!mobile && (
-        <div className="ui-filterbar">
-          <MultiPick
-            label="Rola"
-            options={roleOptions}
-            value={roles}
-            onChange={setRoles}
-          />
-        </div>
+        </WrapRow>
       )}
 
       {users.isLoading && <Loading />}

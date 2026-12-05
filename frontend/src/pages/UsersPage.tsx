@@ -36,9 +36,7 @@ import {
   ActionSheet,
   CompactEmpty,
   FormScreen,
-  ListRow,
   PageHead,
-  Section,
   Segments,
   StatusBadge,
   SwipePager,
@@ -691,34 +689,24 @@ export function UsersPage() {
                 }
               />
             ) : (
-              <Stack key={String(dis)} gap={24}>
-                {byRole(list).map((g) => (
-                  <Section
-                    key={g.r}
-                    title={`${ROLE_LABELS[g.r]} · ${g.list.length}`}
-                  >
-                    {g.list.map((u) => (
-                      <ListRow
-                        key={u.id}
-                        leading={
-                          <span className="ui-thread-avatar" aria-hidden>
-                            {u.full_name
-                              .split(" ")
-                              .map((x) => x[0])
-                              .join("")
-                              .slice(0, 2)
-                              .toUpperCase()}
-                          </span>
-                        }
-                        title={u.full_name}
-                        description={`${u.is_test ? "Testowe · " : ""}${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
-                        trailing={phoneStatus(u)}
-                        onClick={() => setSheetUser(u)}
-                      />
-                    ))}
-                  </Section>
-                ))}
-              </Stack>
+              <GroupedList
+                key={String(dis)}
+                phone
+                label="Konta"
+                groups={byRole(list).map((g) => ({
+                  key: g.r,
+                  label: ROLE_LABELS[g.r],
+                  count: `${g.list.length} ${accountWord(g.list.length)}`,
+                  rows: g.list.map((u) => ({
+                    key: u.id,
+                    label: `Akcje: ${u.full_name}`,
+                    onClick: () => setSheetUser(u),
+                    name: u.full_name,
+                    meta: [u.username, u.is_test ? "Konto testowe" : null, u.last_login_at ? `Ostatnio ${formatDateTime(u.last_login_at)}` : "Nie logował się"].filter(Boolean).join(" · "),
+                    end: phoneStatus(u),
+                  })),
+                }))}
+              />
             );
           })}
         </SwipePager>

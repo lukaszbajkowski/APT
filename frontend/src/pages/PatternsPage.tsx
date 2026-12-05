@@ -529,7 +529,7 @@ function GroupedListPattern() {
       <Text size="sm" c="dimmed">
         Komputer: ten sam wygląd co „Lista do zaznaczania”, ale bez pola wyboru – do przeglądania rzeczy podzielonych na grupy
         (np. Użytkownicy po roli). Nagłówek grupy z liczbą, w wierszu nazwa i opis, po prawej statusy jeden pod drugim (od
-        najważniejszego) i „⋯”. Kliknięcie w wiersz otwiera edycję. Telefon: sekcje z podpisem i wiersze ListRow.
+        najważniejszego) i „⋯”. Kliknięcie w wiersz otwiera edycję. Telefon: te same grupy na kartce, jak Checklisty na telefonie (GroupedList z „phone”); dotknięcie wiersza otwiera arkusz akcji.
       </Text>
       <GroupedList
         label="Przykład listy w grupach"

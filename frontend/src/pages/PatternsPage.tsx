@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
 import { Drawer } from "../components/AptDrawer";
+import { GroupedList } from "../components/GroupedList";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconChevronDown, IconChevronLeft, IconDownload, IconFileTypePdf, IconX, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
 
@@ -21,6 +22,7 @@ export function PatternsPage() {
       <MessagingPatterns />
 
       <PickListPattern />
+      <GroupedListPattern />
 
       <SimpleGrid cols={2} spacing="sm">
         <Button size="md" leftSection={<IconPrinter size={18} />}>
@@ -516,6 +518,39 @@ function PickListPattern() {
           ])}
         </div>
       </div>
+    </Stack>
+  );
+}
+
+function GroupedListPattern() {
+  return (
+    <Stack gap="sm">
+      <Title order={3}>Lista w grupach</Title>
+      <Text size="sm" c="dimmed">
+        Komputer: ten sam wygląd co „Lista do zaznaczania”, ale bez pola wyboru – do przeglądania rzeczy podzielonych na grupy
+        (np. Użytkownicy po roli). Nagłówek grupy z liczbą, w wierszu nazwa i opis, po prawej statusy jeden pod drugim (od
+        najważniejszego) i „⋯”. Kliknięcie w wiersz otwiera edycję. Telefon: sekcje z podpisem i wiersze ListRow.
+      </Text>
+      <GroupedList
+        label="Przykład listy w grupach"
+        groups={[
+          {
+            key: "hr",
+            label: "Kadry",
+            count: "2 konta",
+            rows: [
+              { key: 1, name: "Anna Nowak", meta: "anna · Widzi: Wszyscy pracownicy", end: <StatusBadge tone="ok">2FA włączone</StatusBadge> },
+              { key: 2, name: "Marta Kowalska", meta: "marta.k · Nie logował się", end: <StatusBadge tone="warn">Brak 2FA</StatusBadge> },
+            ],
+          },
+          {
+            key: "mgr",
+            label: "Kierownik",
+            count: "1 konto",
+            rows: [{ key: 3, name: "Jan Wiśniewski", meta: "j.wisniewski · Widzi: Wydział Montażu", end: <StatusBadge tone="ok">2FA włączone</StatusBadge> }],
+          },
+        ]}
+      />
     </Stack>
   );
 }

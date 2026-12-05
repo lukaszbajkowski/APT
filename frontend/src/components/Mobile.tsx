@@ -1141,6 +1141,10 @@ export function PageTitle({ title, meta, description, actions }: { title: ReactN
               {typeof meta === "string" ? meta.split(" · ").map(cap).join(" · ") : meta}
             </Text>
           )}
+          {/* po zawinięciu nagłówka „?” przechodzi do linii tytułu (akcje zajmują wtedy całą szerokość pod spodem) */}
+          <span className="ui-desktop-only ui-page-help-top">
+            <PageHelpButton square />
+          </span>
         </Group>
         {/* „?” – instruktaż tego ekranu: na końcu akcji, kwadratowy jak „⋯” (komputer; na telefonie jest w górnym pasku) */}
         <Group gap={8}>

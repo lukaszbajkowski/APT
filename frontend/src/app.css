@@ -1858,15 +1858,22 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-cl-paper .ui-cl-row[data-lifted]{background:transparent;outline:none;box-shadow:none;border-radius:0}
 .ui-cl-paper .ui-cl-row[data-lifted] .ui-cl-pick{outline:2px solid var(--mantine-primary-color-filled);outline-offset:-2px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
 .ui-cl-paper .ui-cl-name{font-weight:500}
-/* Użytkownicy: szukanie, rola i przełącznik w jednym wierszu; po zawinięciu (data-wrapped) szukanie na całą szerokość,
-   rola i przełącznik dzielą drugi wiersz po równo – jak zawinięty nagłówek */
-.ui-users-search{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3)}
-.ui-users-search > .mantine-TextInput-root{flex:1 1 320px;min-width:0}
-.ui-users-role{flex:0 0 220px;min-width:0}
-.ui-users-search[data-wrapped] > .mantine-TextInput-root{flex-basis:100%}
-.ui-users-search[data-wrapped] > .ui-users-role,.ui-users-search[data-wrapped] > .mantine-SegmentedControl-root{flex:1 1 0}
-.ui-users-search[data-wrapped] > .mantine-SegmentedControl-root{display:flex}
-.ui-users-search[data-wrapped] > .mantine-SegmentedControl-root .mantine-SegmentedControl-control{flex:1 1 0}
+/* wiersz szukania (Pracownicy, Użytkownicy): szukanie, filtry i przełącznik w jednej linii; po zawinięciu (data-wrapped,
+   useWrapFlag) szukanie na całą szerokość, filtry i przełącznik dzielą kolejne wiersze po równo – jak zawinięty nagłówek */
+.ui-search-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3)}
+.ui-search-row > .mantine-TextInput-root{flex:1 1 240px;min-width:0}
+.ui-search-row > .ui-filterbar{display:flex!important;flex:0 1 auto;flex-wrap:wrap;gap:var(--s-3);min-width:0}
+.ui-search-row > .ui-filterbar > *{flex:0 0 160px;min-width:0}
+.ui-search-row > .ui-filterbar > :only-child{flex-basis:220px}
+.ui-search-row > .ui-filterbar > :is(.ui-saved-btn,:has(.ui-saved-btn)){flex:none}
+.ui-search-row .ui-saved-label{display:none}
+.ui-search-row .ui-saved-btn{padding-inline:0;width:36px}
+.ui-search-row .ui-saved-btn .mantine-Button-section{margin:0}
+.ui-search-row[data-wrapped] > .mantine-TextInput-root{flex-basis:100%}
+.ui-search-row[data-wrapped] > .ui-filterbar{flex:999 1 700px}
+.ui-search-row[data-wrapped] > .ui-filterbar > :not(.ui-saved-btn,:has(.ui-saved-btn)){flex:1 1 150px}
+.ui-search-row[data-wrapped] > .mantine-SegmentedControl-root{display:flex;flex:1 1 auto;min-width:max-content}
+.ui-search-row[data-wrapped] > .mantine-SegmentedControl-root .mantine-SegmentedControl-control{flex:1 1 0}
 /* Lista w grupach (Wzornik): wiersz bez pola wyboru, po prawej statusy i „⋯” */
 .ui-cl-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s-1)}
 .ui-cl-line > .ui-cl-pick{grid-template-columns:minmax(0,1fr) auto}
@@ -1897,6 +1904,11 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
    przyciski z napisem dzielą wiersz po równo, „⋯” zostaje kwadratowy; przełącznik pod tytułem (.ui-under-title)
    i przełącznik na kartce – na całą szerokość, części po równo */
 .ui-inbox-head[data-wrapped] > .mantine-Group-root:last-child{width:100%;flex-wrap:wrap}
+/* „?” po zawinięciu: w linii tytułu, po prawej; w wierszu akcji znika */
+.ui-page-help-top{display:none!important}
+.ui-inbox-head[data-wrapped] > .mantine-Group-root:first-child{flex:1 1 100%}
+.ui-inbox-head[data-wrapped] .ui-page-help-top{display:inline-flex!important;margin-left:auto;align-self:center}
+.ui-inbox-head[data-wrapped] > .mantine-Group-root:last-child > .ui-page-help-wrap{display:none!important}
 .ui-inbox-head[data-wrapped] > .mantine-Group-root:last-child > .mantine-Button-root{flex:1 1 0;min-width:max-content}
 .ui-page-title:has(> .ui-inbox-head[data-wrapped]) ~ .ui-under-title > .mantine-SegmentedControl-root,
 .ui-paper-headrow[data-wrapped] > .mantine-SegmentedControl-root{display:flex;width:100%;margin-left:0}

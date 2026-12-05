@@ -582,7 +582,7 @@ export function UsersPage() {
       {!mobile && (
         // jak w Pracownikach: wyszukiwarka i przełącznik w jednym wierszu
         // jeden wiersz: szukanie, rola, aktywni / wyłączeni; po zawinięciu (useWrapFlag) części dzielą wiersz po równo
-        <WrapRow className="ui-users-search">
+        <WrapRow className="ui-search-row">
           <TextInput
             aria-label="Szukaj użytkownika"
             placeholder="Imię, nazwisko lub login"
@@ -590,7 +590,7 @@ export function UsersPage() {
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
           />
-          <div className="ui-users-role">
+          <div className="ui-filterbar">
             <MultiPick label="Rola" options={roleOptions} value={roles} onChange={setRoles} />
           </div>
           <SegmentedControl

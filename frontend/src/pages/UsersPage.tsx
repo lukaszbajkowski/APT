@@ -10,6 +10,7 @@ import { api, ApiError, formatDateTime, ROLE_LABELS, type DictionaryItem, type R
 import { useAuth } from "../auth";
 import { ErrorState, EmptyState, Loading } from "../components/States";
 import { ActionSheet, CompactEmpty, FormScreen, ListRow, PageHead, Segments, StatusBadge, SwipePager, type SheetAction, PageTitle } from "../components/Mobile";
+import { MultiPick } from "../components/MultiPick";
 import { useConfirm } from "../lib/confirm";
 import { useIsPhone } from "../lib/device";
 
@@ -59,7 +60,7 @@ export function UsersPage() {
   const confirm = useConfirm();
   const [sheetUser, setSheetUser] = useState<User | null>(null);
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [roles, setRoles] = useState<string[]>([]);
   const [tempPassword, setTempPassword] = useState<{ username: string; password: string; inviteTo?: string } | null>(null);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["users"] });
@@ -163,14 +164,11 @@ export function UsersPage() {
   const activeCount = users.data?.filter((u) => u.is_active).length;
   const disabledCount = users.data?.filter((u) => !u.is_active).length;
   const term = search.trim().toLowerCase();
-  const roleOptions = [
-    { value: "all", label: "Wszystkie" },
-    ...(Object.keys(ROLE_LABELS) as Role[])
-      .map((r) => ({ r, n: (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length }))
-      .filter(({ r, n }) => n > 0 || r === roleFilter)
-      .map(({ r, n }) => ({ value: r, label: `${ROLE_LABELS[r]} ${n}` })),
-  ];
-  const roleOk = (u: User) => roleFilter === "all" || u.role === roleFilter;
+  const roleCount = (r: Role) => (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length;
+  const roleOptions = (Object.keys(ROLE_LABELS) as Role[])
+    .filter((r) => roleCount(r) > 0 || roles.includes(r))
+    .map((r) => ({ value: r, label: `${ROLE_LABELS[r]} · ${roleCount(r)}` }));
+  const roleOk = (u: User) => !roles.length || roles.includes(u.role);
   const visible = users.data?.filter((u) => u.is_active !== showDisabled && roleOk(u) && (!term || `${u.full_name} ${u.username}`.toLowerCase().includes(term))) ?? [];
 
   // akcje wymagające potwierdzenia: reset hasła, reset 2FA, wyłączenie konta
@@ -220,15 +218,9 @@ export function UsersPage() {
           <Select
             aria-label="Rola"
             allowDeselect={false}
-            value={roleFilter}
-            onChange={(v) => setRoleFilter(v ?? "all")}
-            data={[
-              { value: "all", label: "Wszystkie role" },
-              ...(Object.keys(ROLE_LABELS) as Role[])
-                .map((r) => ({ r, n: (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length }))
-                .filter(({ r, n }) => n > 0 || r === roleFilter)
-                .map(({ r, n }) => ({ value: r, label: `${ROLE_LABELS[r]} · ${n}` })),
-            ]}
+            value={roles[0] ?? "all"}
+            onChange={(v) => setRoles(!v || v === "all" ? [] : [v])}
+            data={[{ value: "all", label: "Wszystkie role" }, ...roleOptions]}
             size="md"
           />
           <Segments
@@ -240,12 +232,6 @@ export function UsersPage() {
             ]}
           />
         </>
-      )}
-
-      {!mobile && users.data && (
-        <div className="ui-under-title">
-          <SegmentedControl aria-label="Rola" value={roleFilter} onChange={setRoleFilter} data={roleOptions} />
-        </div>
       )}
 
       {!mobile && (
@@ -270,12 +256,17 @@ export function UsersPage() {
           />
         </Group>
       )}
+      {!mobile && (
+        <div className="ui-filterbar">
+          <MultiPick label="Rola" options={roleOptions} value={roles} onChange={setRoles} />
+        </div>
+      )}
 
       {users.isLoading && <Loading />}
       {users.error && <ErrorState error={users.error} onRetry={() => users.refetch()} />}
 
       {!mobile && users.data && visible.length === 0 && (
-        <EmptyState compact title={term ? `Brak wyników dla „${search.trim()}”` : showDisabled ? "Brak wyłączonych kont" : "Brak aktywnych kont"} text={term ? "Sprawdź pisownię." : showDisabled ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem powyżej."} />
+        <EmptyState compact title={term ? `Brak wyników dla „${search.trim()}”` : roles.length ? "Brak kont w tych rolach" : showDisabled ? "Brak wyłączonych kont" : "Brak aktywnych kont"} text={term ? "Sprawdź pisownię." : roles.length ? "Wybierz inną rolę." : showDisabled ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem powyżej."} />
       )}
 
       {mobile && users.data && (

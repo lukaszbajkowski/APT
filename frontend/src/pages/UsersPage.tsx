@@ -168,8 +168,7 @@ export function UsersPage() {
   const roleOptions = (Object.keys(ROLE_LABELS) as Role[])
     .filter((r) => roleCount(r) > 0 || roles.includes(r))
     .map((r) => ({ value: r, label: `${ROLE_LABELS[r]} · ${roleCount(r)}` }));
-  // makieta: konta w sekcjach po roli (?uklad=grupy) – do decyzji właściciela
-  const grouped = new URLSearchParams(location.search).get("uklad") === "grupy";
+  // konta w sekcjach po roli (decyzja właściciela)
   const byRole = <T extends User>(list: T[]) =>
     (Object.keys(ROLE_LABELS) as Role[]).map((r) => ({ r, list: list.filter((u) => u.role === r) })).filter((g) => g.list.length > 0);
   const roleOk = (u: User) => !roles.length || roles.includes(u.role);
@@ -203,15 +202,14 @@ export function UsersPage() {
   const renderTable = (rows: User[]) => (
         <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
         <Table.ScrollContainer minWidth={560}>
-          <Table highlightOnHover verticalSpacing={8} className="ui-emp-table" layout={grouped ? "fixed" : undefined}>
+          <Table highlightOnHover verticalSpacing={8} className="ui-emp-table" layout="fixed">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th w={grouped ? "16%" : undefined}>Login</Table.Th>
-                <Table.Th w={grouped ? "22%" : undefined}>Imię i nazwisko</Table.Th>
-                {!grouped && <Table.Th>Rola</Table.Th>}
-                <Table.Th w={grouped ? "18%" : undefined}>Zakres</Table.Th>
-                <Table.Th w={grouped ? "22%" : undefined}>Status</Table.Th>
-                <Table.Th w={grouped ? "18%" : undefined}>Ostatnie logowanie</Table.Th>
+                <Table.Th w="16%">Login</Table.Th>
+                <Table.Th w="22%">Imię i nazwisko</Table.Th>
+                <Table.Th w="18%">Zakres</Table.Th>
+                <Table.Th w="22%">Status</Table.Th>
+                <Table.Th w="18%">Ostatnie logowanie</Table.Th>
                 <Table.Th w={48}>
                   <span className="ui-sr-only">Akcje</span>
                 </Table.Th>
@@ -231,7 +229,6 @@ export function UsersPage() {
                       </Text>
                     )}
                   </Table.Td>
-                  {!grouped && <Table.Td>{ROLE_LABELS[u.role]}</Table.Td>}
                   <Table.Td>
                     {u.role === "agency" ? (
                       <Text size="sm">{u.agency_id ? agencyName(u.agency_id) : "—"}</Text>
@@ -413,7 +410,6 @@ export function UsersPage() {
                 text={search.trim() ? "Sprawdź pisownię." : dis ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem „+”."}
               />
             ) : (
-              grouped ? (
                 <Stack key={String(dis)} gap={24}>
                   {byRole(list).map((g) => (
                     <Section key={g.r} title={`${ROLE_LABELS[g.r]} · ${g.list.length}`}>
@@ -430,27 +426,12 @@ export function UsersPage() {
                     </Section>
                   ))}
                 </Stack>
-              ) : (
-              <div key={String(dis)} className="ui-group">
-                {list.map((u) => (
-                  <ListRow
-                    key={u.id}
-                    leading={<span className="ui-thread-avatar" aria-hidden>{u.full_name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}</span>}
-                    title={u.full_name}
-                    description={`${ROLE_LABELS[u.role]}${u.is_test ? " · Testowe" : ""} · ${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
-                    trailing={isLocked(u) ? <StatusBadge tone="error">Zablokowany</StatusBadge> : !u.is_active ? <StatusBadge tone="neutral">Wyłączony</StatusBadge> : u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined}
-                    onClick={() => setSheetUser(u)}
-                  />
-                ))}
-              </div>
-              )
             );
           })}
         </SwipePager>
       )}
 
-      {!mobile && users.data && visible.length > 0 && !grouped && renderTable(visible)}
-      {!mobile && users.data && visible.length > 0 && grouped &&
+      {!mobile && users.data && visible.length > 0 &&
         byRole(visible).map((g) => (
           <section key={g.r}>
             <SectionHead title={ROLE_LABELS[g.r]} extra={<Text size="sm" c="dimmed">{g.list.length}</Text>} />

@@ -163,6 +163,13 @@ export function UsersPage() {
   const activeCount = users.data?.filter((u) => u.is_active).length;
   const disabledCount = users.data?.filter((u) => !u.is_active).length;
   const term = search.trim().toLowerCase();
+  const roleOptions = [
+    { value: "all", label: "Wszystkie" },
+    ...(Object.keys(ROLE_LABELS) as Role[])
+      .map((r) => ({ r, n: (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length }))
+      .filter(({ r, n }) => n > 0 || r === roleFilter)
+      .map(({ r, n }) => ({ value: r, label: `${ROLE_LABELS[r]} ${n}` })),
+  ];
   const roleOk = (u: User) => roleFilter === "all" || u.role === roleFilter;
   const visible = users.data?.filter((u) => u.is_active !== showDisabled && roleOk(u) && (!term || `${u.full_name} ${u.username}`.toLowerCase().includes(term))) ?? [];
 
@@ -235,6 +242,12 @@ export function UsersPage() {
         </>
       )}
 
+      {!mobile && users.data && (
+        <div className="ui-under-title">
+          <SegmentedControl aria-label="Rola" value={roleFilter} onChange={setRoleFilter} data={roleOptions} />
+        </div>
+      )}
+
       {!mobile && (
         // jak w Pracownikach: wyszukiwarka i przełącznik w jednym wierszu
         <Group align="center" gap={12} wrap="nowrap" className="ui-emp-search-row">
@@ -245,20 +258,6 @@ export function UsersPage() {
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 0 }}
-          />
-          <Select
-            aria-label="Rola"
-            allowDeselect={false}
-            value={roleFilter}
-            onChange={(v) => setRoleFilter(v ?? "all")}
-            data={[
-              { value: "all", label: "Wszystkie role" },
-              ...(Object.keys(ROLE_LABELS) as Role[])
-                .map((r) => ({ r, n: (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length }))
-                .filter(({ r, n }) => n > 0 || r === roleFilter)
-                .map(({ r, n }) => ({ value: r, label: `${ROLE_LABELS[r]} · ${n}` })),
-            ]}
-            w={220}
           />
           <SegmentedControl
             value={showDisabled ? "wylaczeni" : "aktywni"}

@@ -1198,16 +1198,6 @@ body[data-slide="r"] .ui-group, body[data-slide="r"] .ui-empty { animation: ui-i
   .ui-emp-table td{white-space:normal}
   .ui-att-short{white-space:normal}
 }
-@container emp (max-width:620px){
-  /* zasada „zawinięty nagłówek na całą szerokość”: szukanie, przełącznik i filtry wypełniają cały wiersz */
-  .ui-emp-search-row{flex-wrap:wrap!important}
-  .ui-emp-search-row > .mantine-TextInput-root{flex:1 1 100%!important}
-  .ui-emp-search-row > .mantine-SegmentedControl-root{display:flex;width:100%}
-  .ui-emp-search-row > .mantine-SegmentedControl-root .mantine-SegmentedControl-control{flex:1 1 0}
-  .ui-filterbar{display:flex!important;flex-wrap:wrap}
-  .ui-filterbar > *{flex:1 1 160px}
-  .ui-filterbar > :last-child{flex:none}
-}
 
 /* nagłówek strony (PageTitle) */
 .ui-page-desc{margin-top:var(--s-1);max-width:72ch}
@@ -1871,7 +1861,7 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-search-row .ui-saved-btn .mantine-Button-section{margin:0}
 .ui-search-row[data-wrapped] > .mantine-TextInput-root{flex-basis:100%}
 .ui-search-row[data-wrapped] > .ui-filterbar{flex:999 1 700px}
-.ui-search-row[data-wrapped] > .ui-filterbar > :not(.ui-saved-btn,:has(.ui-saved-btn)){flex:1 1 150px}
+.ui-search-row[data-wrapped] > .ui-filterbar > :not(.ui-saved-btn,:has(.ui-saved-btn)){flex:1 1 120px}
 .ui-search-row[data-wrapped] > .mantine-SegmentedControl-root{display:flex;flex:1 1 auto;min-width:max-content}
 .ui-search-row[data-wrapped] > .mantine-SegmentedControl-root .mantine-SegmentedControl-control{flex:1 1 0}
 /* Lista w grupach (Wzornik): wiersz bez pola wyboru, po prawej statusy i „⋯” */

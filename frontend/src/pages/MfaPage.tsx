@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Alert,
-  
   Box,
   Button,
   Center,
@@ -18,10 +17,18 @@ import {
   Text,
   TextInput,
   ThemeIcon,
+  Skeleton,
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconAlertCircle, IconCheck, IconCopy, IconDownload, IconShieldCheck, IconShieldLock } from "@tabler/icons-react";
+import {
+  IconAlertCircle,
+  IconCheck,
+  IconCopy,
+  IconDownload,
+  IconShieldCheck,
+  IconShieldLock,
+} from "@tabler/icons-react";
 
 import { useAuth } from "../auth";
 import { api, errorText, type Me } from "../api";
@@ -49,7 +56,9 @@ function downloadCodes(codes: string[], username: string) {
     ...codes,
     "",
   ].join("\n");
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const url = URL.createObjectURL(
+    new Blob([text], { type: "text/plain;charset=utf-8" }),
+  );
   const a = document.createElement("a");
   a.href = url;
   a.download = `kody-zapasowe-${username}.txt`;
@@ -57,7 +66,15 @@ function downloadCodes(codes: string[], username: string) {
   URL.revokeObjectURL(url);
 }
 
-function CodeInput({ value, onChange, label = "Kod z aplikacji" }: { value: string; onChange: (v: string) => void; label?: string }) {
+function CodeInput({
+  value,
+  onChange,
+  label = "Kod z aplikacji",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label?: string;
+}) {
   return (
     <TextInput
       label={label}
@@ -73,19 +90,40 @@ function CodeInput({ value, onChange, label = "Kod z aplikacji" }: { value: stri
       maxLength={7}
       value={value}
       onChange={(e) => onChange(e.currentTarget.value.replace(/[^\d ]/g, ""))}
-      styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 20, letterSpacing: 5 } }}
+      styles={{
+        input: {
+          fontFamily: "var(--mantine-font-family-monospace)",
+          fontSize: "var(--mantine-font-size-lg)",
+          letterSpacing: 5,
+        },
+      }}
       maw={220}
     />
   );
 }
 
-function RecoveryCodes({ codes, username, onDone, doneLabel }: { codes: string[]; username: string; onDone: () => void; doneLabel: string }) {
+function RecoveryCodes({
+  codes,
+  username,
+  onDone,
+  doneLabel,
+}: {
+  codes: string[];
+  username: string;
+  onDone: () => void;
+  doneLabel: string;
+}) {
   const [saved, setSaved] = useState(false);
   return (
     <Stack>
-      <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />} title="Zapisz kody zapasowe">
-        Jeśli zgubisz telefon, zalogujesz się jednym z tych kodów (każdy działa raz). Zapisz je teraz – później nie
-        będzie można ich zobaczyć ponownie.
+      <Alert
+        color="orange"
+        variant="light"
+        icon={<IconAlertCircle size={18} />}
+        title="Zapisz kody zapasowe"
+      >
+        Jeśli zgubisz telefon, zalogujesz się jednym z tych kodów (każdy działa
+        raz). Zapisz je teraz – później nie będzie można ich zobaczyć ponownie.
       </Alert>
       <Paper withBorder p="md">
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing={6}>
@@ -99,16 +137,30 @@ function RecoveryCodes({ codes, username, onDone, doneLabel }: { codes: string[]
       <Group>
         <CopyButton value={codes.join("\n")}>
           {({ copied, copy }) => (
-            <Button variant="default" leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />} onClick={copy}>
+            <Button
+              variant="default"
+              leftSection={
+                copied ? <IconCheck size={16} /> : <IconCopy size={16} />
+              }
+              onClick={copy}
+            >
               {copied ? "Skopiowano" : "Kopiuj"}
             </Button>
           )}
         </CopyButton>
-        <Button variant="default" leftSection={<IconDownload size={16} />} onClick={() => downloadCodes(codes, username)}>
+        <Button
+          variant="default"
+          leftSection={<IconDownload size={16} />}
+          onClick={() => downloadCodes(codes, username)}
+        >
           Pobierz plik .txt
         </Button>
       </Group>
-      <Checkbox label="Zapisałem kody w bezpiecznym miejscu" checked={saved} onChange={(e) => setSaved(e.currentTarget.checked)} />
+      <Checkbox
+        label="Zapisałem kody w bezpiecznym miejscu"
+        checked={saved}
+        onChange={(e) => setSaved(e.currentTarget.checked)}
+      />
       <Group justify="flex-end">
         <Button disabled={!saved} onClick={onDone}>
           {doneLabel}
@@ -139,12 +191,23 @@ function SetupFlow({ forced }: { forced: boolean }) {
     }
   }
 
-  async function enable(e: FormEvent) {
-    e.preventDefault();
+  // klucz od razu po wejściu – bez dodatkowego „Pokaż”
+  useEffect(() => {
+    if (!setup && !busy && !error) void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function enable(e?: FormEvent) {
+    e?.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      setResult(await api<CodesResult>("/auth/mfa/enable", { method: "POST", body: { code } }));
+      setResult(
+        await api<CodesResult>("/auth/mfa/enable", {
+          method: "POST",
+          body: { code },
+        }),
+      );
     } catch (err) {
       setError(errorText(err));
       setCode("");
@@ -161,7 +224,10 @@ function SetupFlow({ forced }: { forced: boolean }) {
         doneLabel={forced ? "Przejdź do aplikacji" : "Gotowe"}
         onDone={() => {
           setMe(result.me);
-          notifications.show({ color: "green", message: "Logowanie dwuetapowe jest włączone." });
+          notifications.show({
+            color: "green",
+            message: "Logowanie dwuetapowe jest włączone.",
+          });
           if (forced) navigate("/", { replace: true });
         }}
       />
@@ -177,67 +243,77 @@ function SetupFlow({ forced }: { forced: boolean }) {
       )}
       <List type="ordered" spacing="xs" size="sm" className="ui-desktop-only">
         <List.Item>
-          Zainstaluj w telefonie aplikację do kodów, np. <b>Google Authenticator</b> lub <b>Microsoft Authenticator</b>{" "}
-          (na iPhonie wystarczą też wbudowane <b>Hasła</b>).
+          Zainstaluj w telefonie aplikację do kodów, np.{" "}
+          <b>Google Authenticator</b> lub <b>Microsoft Authenticator</b> (na
+          iPhonie wystarczą też wbudowane <b>Hasła</b>).
         </List.Item>
-        <List.Item>Zeskanuj w niej kod QR.</List.Item>
+        <List.Item>Zeskanuj w niej kod QR poniżej.</List.Item>
         <List.Item>Wpisz 6-cyfrowy kod, który pokaże aplikacja.</List.Item>
       </List>
       <List type="ordered" spacing="xs" size="sm" className="ui-phone-only">
-        <List.Item>Dotknij „Skopiuj klucz” poniżej.</List.Item>
+        <List.Item>Dotknij „Dodaj do aplikacji z kodami”.</List.Item>
         <List.Item>
-          Na iPhonie otwórz <b>Hasła</b> → konto <b>aptid.pl</b> → <b>Skonfiguruj kod weryfikacyjny</b> → <b>Wpisz klucz
-          konfiguracji</b> i wklej klucz. (W Google / Microsoft Authenticator: dodaj konto → wpisz klucz ręcznie.)
+          Wróć tutaj – 6-cyfrowy kod podpowie się nad klawiaturą albo wpisz go z
+          aplikacji.
         </List.Item>
-        <List.Item>Wpisz 6-cyfrowy kod, który pokaże aplikacja.</List.Item>
       </List>
       {!setup ? (
-        <Group>
-          <Button onClick={start} loading={busy} leftSection={<IconShieldLock size={16} />}>
-            <Text component="span" className="ui-desktop-only">Pokaż kod QR</Text>
-            <Text component="span" className="ui-phone-only">Pokaż klucz do aplikacji</Text>
-          </Button>
-        </Group>
+        error ? (
+          <Group>
+            <Button
+              onClick={start}
+              loading={busy}
+              leftSection={<IconShieldLock size={16} />}
+            >
+              Spróbuj ponownie
+            </Button>
+          </Group>
+        ) : (
+          <Skeleton
+            h={200}
+            w={200}
+            radius="md"
+            aria-label="Przygotowanie klucza"
+          />
+        )
       ) : (
         <form onSubmit={enable}>
           <Stack>
             <Stack gap="xs" className="ui-phone-only">
-              <Code fz="md" style={{ wordBreak: "break-all", textAlign: "center", padding: 12 }}>
+              <Code
+                fz="md"
+                style={{
+                  wordBreak: "break-all",
+                  textAlign: "center",
+                  padding: 12,
+                }}
+              >
                 {setup.secret}
               </Code>
+              <Button
+                component="a"
+                href={setup.otpauth_uri}
+                size="md"
+                h="auto"
+                py="xs"
+                styles={{
+                  label: { whiteSpace: "normal", textAlign: "center" },
+                }}
+              >
+                Dodaj do aplikacji z kodami
+              </Button>
+              <Text size="xs" c="dimmed">
+                {IS_IOS
+                  ? "iPhone zaproponuje dodanie kodu w Hasłach – wybierz wpis aptid.pl (wpis z hasłem). Wróć tu, a kod podpowie się sam nad klawiaturą."
+                  : "Otworzy się aplikacja do kodów (np. Google Authenticator) z gotowym kluczem. Wróć tu, a kod wpisz albo wklej."}
+              </Text>
               <CopyButton value={setup.secret.replace(/ /g, "")}>
                 {({ copied, copy }) => (
-                  <Button size="md" onClick={copy}>
-                    {copied ? "Skopiowano" : "Skopiuj klucz"}
+                  <Button size="md" variant="default" onClick={copy}>
+                    {copied ? "Skopiowano" : "Nie działa? Skopiuj klucz"}
                   </Button>
                 )}
               </CopyButton>
-              {!IS_IOS && (
-                <>
-                  <Button
-                    component="a"
-                    href={setup.otpauth_uri}
-                    variant="light"
-                    size="md"
-                    h="auto"
-                    py="xs"
-                    styles={{ label: { whiteSpace: "normal", textAlign: "center" } }}
-                  >
-                    Otwórz w aplikacji z kodami
-                  </Button>
-                  <Text size="xs" c="dimmed">
-                    Otworzy się zainstalowana aplikacja do kodów (np. Google Authenticator). Jeśli nic się nie stanie,
-                    użyj skopiowanego klucza.
-                  </Text>
-                </>
-              )}
-              {IS_IOS && (
-                <Text size="xs" c="dimmed">
-                  Na iPhonie dodaj kod ręcznie w Hasłach. Kod można dopisać tylko do wpisu z hasłem – wpis z kluczem
-                  dostępu go nie przyjmie. Jeśli wpisu z hasłem do aptid.pl nie ma, użyj „+” i utwórz go, a potem
-                  dodaj klucz konfiguracji.
-                </Text>
-              )}
             </Stack>
             <Group align="flex-start" gap="xl" className="ui-desktop-only">
               <Box
@@ -254,9 +330,7 @@ function SetupFlow({ forced }: { forced: boolean }) {
                   Nie możesz zeskanować? Dodaj konto ręcznie i wpisz klucz:
                 </Text>
                 <Group gap={8}>
-                  <Code fz="sm">
-                    {setup.secret}
-                  </Code>
+                  <Code fz="sm">{setup.secret}</Code>
                   <CopyButton value={setup.secret.replace(/ /g, "")}>
                     {({ copied, copy }) => (
                       <Button size="compact-xs" variant="subtle" onClick={copy}>
@@ -266,14 +340,29 @@ function SetupFlow({ forced }: { forced: boolean }) {
                   </CopyButton>
                 </Group>
                 <Text size="xs" c="dimmed">
-                  Typ: oparty na czasie, 6 cyfr. Na telefonie z tą przeglądarką możesz też{" "}
-                  <a href={setup.otpauth_uri}>otworzyć aplikację bezpośrednio</a>.
+                  Typ: oparty na czasie, 6 cyfr. Na telefonie z tą przeglądarką
+                  możesz też{" "}
+                  <a href={setup.otpauth_uri}>
+                    otworzyć aplikację bezpośrednio
+                  </a>
+                  .
                 </Text>
               </Stack>
             </Group>
-            <CodeInput value={code} onChange={setCode} />
+            <CodeInput
+              value={code}
+              onChange={(v) => {
+                setCode(v);
+                // 6 cyfr (wpisane, wklejone albo podpowiedziane przez telefon) – włączenie bez klikania
+                if (v.replace(/\D/g, "").length === 6 && !busy)
+                  window.setTimeout(
+                    () => document.getElementById("mfa-enable")?.click(),
+                    0,
+                  );
+              }}
+            />
             <Group>
-              <Button type="submit" loading={busy}>
+              <Button type="submit" loading={busy} id="mfa-enable">
                 Włącz logowanie dwuetapowe
               </Button>
             </Group>
@@ -300,11 +389,19 @@ function EnabledPanel() {
     setBusy(true);
     try {
       if (mode === "codes") {
-        const res = await api<CodesResult>("/auth/mfa/recovery-codes", { method: "POST", body: { code } });
+        const res = await api<CodesResult>("/auth/mfa/recovery-codes", {
+          method: "POST",
+          body: { code },
+        });
         setMe(res.me);
         setCodes(res.recovery_codes);
       } else {
-        setMe(await api<Me>("/auth/mfa/disable", { method: "POST", body: { password } }));
+        setMe(
+          await api<Me>("/auth/mfa/disable", {
+            method: "POST",
+            body: { password },
+          }),
+        );
         notifications.show({ message: "Wyłączono logowanie dwuetapowe." });
       }
       setMode("none");
@@ -318,7 +415,14 @@ function EnabledPanel() {
   }
 
   if (codes) {
-    return <RecoveryCodes codes={codes} username={me.user.username} doneLabel="Gotowe" onDone={() => setCodes(null)} />;
+    return (
+      <RecoveryCodes
+        codes={codes}
+        username={me.user.username}
+        doneLabel="Gotowe"
+        onDone={() => setCodes(null)}
+      />
+    );
   }
 
   return (
@@ -345,7 +449,11 @@ function EnabledPanel() {
             Wygeneruj nowe kody zapasowe
           </Button>
           {!me.user.mfa_required && (
-            <Button variant="subtle" color="red" onClick={() => setMode("disable")}>
+            <Button
+              variant="subtle"
+              color="red"
+              onClick={() => setMode("disable")}
+            >
               Wyłącz
             </Button>
           )}
@@ -356,14 +464,26 @@ function EnabledPanel() {
           <Stack>
             {mode === "codes" ? (
               <>
-                <Text size="sm">Stare kody przestaną działać. Potwierdź kodem z aplikacji.</Text>
+                <Text size="sm">
+                  Stare kody przestaną działać. Potwierdź kodem z aplikacji.
+                </Text>
                 <CodeInput value={code} onChange={setCode} />
               </>
             ) : (
-              <PasswordInput label="Potwierdź hasłem" required value={password} onChange={(e) => setPassword(e.currentTarget.value)} maw={320} />
+              <PasswordInput
+                label="Potwierdź hasłem"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+                maw={320}
+              />
             )}
             <Group>
-              <Button type="submit" loading={busy} color={mode === "disable" ? "red" : undefined}>
+              <Button
+                type="submit"
+                loading={busy}
+                color={mode === "disable" ? "red" : undefined}
+              >
                 {mode === "codes" ? "Wygeneruj" : "Wyłącz logowanie dwuetapowe"}
               </Button>
               <Button variant="default" onClick={() => setMode("none")}>
@@ -377,7 +497,9 @@ function EnabledPanel() {
   );
 }
 
-const IS_IOS = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
+const IS_IOS =
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 export function MfaPage() {
   const { me, logout } = useAuth();
@@ -391,49 +513,60 @@ export function MfaPage() {
         <Stack>
           <div>
             {forced && (
-              <Text size="xs" fw={600} c="var(--mantine-primary-color-text)" mb={4}>
+              <Text
+                size="xs"
+                fw={600}
+                c="var(--mantine-primary-color-text)"
+                mb={4}
+              >
                 Ostatni krok przed wejściem do aplikacji
               </Text>
             )}
             <Group gap="xs">
               <Title order={3}>Logowanie dwuetapowe</Title>
               {me.user.mfa_required && (
-                <StatusBadge tone="warn">
-                  wymagane dla Twojej roli
-                </StatusBadge>
+                <StatusBadge tone="warn">wymagane dla Twojej roli</StatusBadge>
               )}
             </Group>
             <Text size="sm" c="dimmed">
-              Przy logowaniu oprócz hasła podasz kod z aplikacji w telefonie. Nawet jeśli ktoś pozna Twoje hasło, nie
-              zaloguje się bez telefonu.
+              Przy logowaniu oprócz hasła podasz kod z aplikacji w telefonie.
+              Nawet jeśli ktoś pozna Twoje hasło, nie zaloguje się bez telefonu.
             </Text>
           </div>
           {forced && !me.user.mfa_enabled && (
-            <Alert color="blue" variant="light" title="Dlaczego to widzisz i ile to potrwa">
+            <Alert
+              color="blue"
+              variant="light"
+              title="Dlaczego to widzisz i ile to potrwa"
+            >
               <Text size="sm">
-                Twoje konto ma dostęp do danych osobowych pracowników (PESEL, zdjęcia, dokumenty), dlatego sam login i hasło nie wystarczą.
-                To jednorazowa konfiguracja, około 3 minut – potem wchodzisz już normalnie.
-              </Text>
-              <Text size="sm" mt={8} fw={600}>
-                Co zrobisz:
-              </Text>
-              <Text size="sm">
-                1. Zainstaluj w telefonie aplikację do kodów (np. Google Authenticator, Microsoft Authenticator).
-                <br />
-                2. Zeskanuj kod QR pokazany niżej i wpisz 6-cyfrowy kod z aplikacji.
-                <br />
-                3. Zapisz kody awaryjne w bezpiecznym miejscu – pomogą, gdy zgubisz telefon.
+                Twoje konto ma dostęp do danych osobowych pracowników (PESEL,
+                zdjęcia, dokumenty), dlatego sam login i hasło nie wystarczą. To
+                jednorazowa konfiguracja, około 3 minut – potem wchodzisz już
+                normalnie.
               </Text>
             </Alert>
           )}
-          {me.user.mfa_enabled ? <EnabledPanel /> : <SetupFlow forced={forced} />}
+          {me.user.mfa_enabled ? (
+            <EnabledPanel />
+          ) : (
+            <SetupFlow forced={forced} />
+          )}
           <Group justify="flex-start">
             {forced ? (
-              <Button variant="subtle" color="gray" onClick={() => logout().then(() => navigate("/login"))}>
+              <Button
+                variant="subtle"
+                color="gray"
+                onClick={() => logout().then(() => navigate("/login"))}
+              >
                 Wyloguj
               </Button>
             ) : (
-              <Button variant="subtle" color="gray" onClick={() => navigate(-1)}>
+              <Button
+                variant="subtle"
+                color="gray"
+                onClick={() => navigate(-1)}
+              >
                 Wróć
               </Button>
             )}

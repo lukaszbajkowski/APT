@@ -24,6 +24,8 @@ export interface User {
   agency_id?: number | null;
   mfa_enabled: boolean;
   mfa_required: boolean;
+  /** konto testowe – administrator może je trwale usunąć */
+  is_test?: boolean;
   language?: string | null;
   timezone?: string | null;
   timezone_manual?: boolean;
@@ -512,6 +514,7 @@ export const ACTION_LABELS: Record<string, string> = {
   password_change_failed: "Nieudana zmiana hasła",
   password_reset: "Reset hasła",
   user_created: "Utworzenie użytkownika",
+  user_deleted: "Usunięcie konta testowego",
   user_updated: "Zmiana użytkownika",
   user_unlocked: "Odblokowanie konta",
   employee_created: "Dodanie pracownika",

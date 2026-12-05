@@ -54,6 +54,7 @@ export function Select(props: SelectProps) {
         rightSectionPointerEvents="none"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
+        aria-label={props["aria-label"] ? `${props["aria-label"]}: ${current?.label ?? ""}` : undefined}
       >
         {current ? current.label : <Input.Placeholder>{placeholder}</Input.Placeholder>}
       </InputBase>

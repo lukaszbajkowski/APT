@@ -134,6 +134,7 @@ def create_user(body: UserCreateIn, ctx: AdminAuth, request: Request, db: DbSess
         is_active=True,
         must_change_password=True,
         failed_login_count=0,
+        is_test=body.is_test,
     )
     _set_scopes(user, body.scopes)
     db.add(user)
@@ -149,6 +150,7 @@ def create_user(body: UserCreateIn, ctx: AdminAuth, request: Request, db: DbSess
             "username": user.username,
             "role": user.role.value,
             "scopes": _scopes_snapshot(user),
+            "is_test": user.is_test,
         },
     )
     invite_token = None
@@ -163,6 +165,30 @@ def create_user(body: UserCreateIn, ctx: AdminAuth, request: Request, db: DbSess
         temporary_password=temporary_password,
         invite_sent=invite_token is not None,
     )
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_test_user(user_id: int, ctx: AdminAuth, request: Request, db: DbSession) -> None:
+    """Trwale usuwa konto testowe. Zwykłych kont nie usuwa się – wyłącza się je (ślad w dzienniku)."""
+    user = _get_user(db, user_id)
+    if not user.is_test:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="Usunąć można tylko konto testowe. Zwykłe konto wyłącz.",
+        )
+    if user.id == ctx.user.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nie możesz usunąć własnego konta.")
+    audit(
+        db,
+        request,
+        "user_deleted",
+        user=ctx.user,
+        entity_type="user",
+        entity_id=user.id,
+        details={"username": user.username, "role": user.role.value, "is_test": True},
+    )
+    db.delete(user)
+    db.commit()
 
 
 @router.patch("/{user_id}", response_model=UserOut)

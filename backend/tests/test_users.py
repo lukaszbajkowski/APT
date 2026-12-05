@@ -153,3 +153,19 @@ def test_dictionaries_readable_by_any_logged_user(client, make_user):
     login(client, "podglad")
     assert [a["code"] for a in client.get("/api/agencies").json()] == ["APT1"]
     assert [d["code"] for d in client.get("/api/departments").json()] == ["W1"]
+
+
+def test_only_test_accounts_can_be_deleted(admin_client):
+    plain = admin_client.post(
+        "/api/users", json={"username": "zwykly", "full_name": "Zwykły Ktoś", "role": "hr"}
+    )
+    test = admin_client.post(
+        "/api/users", json={"username": "proba", "full_name": "Konto Próbne", "role": "hr", "is_test": True}
+    )
+    assert test.json()["user"]["is_test"] is True
+    assert admin_client.delete(f"/api/users/{plain.json()['user']['id']}").status_code == 400
+    tid = test.json()["user"]["id"]
+    assert admin_client.delete(f"/api/users/{tid}").status_code == 204
+    assert admin_client.get(f"/api/users/{tid}").status_code == 404
+    with SessionLocal() as db:
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "user_deleted")) is not None

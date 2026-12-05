@@ -40,6 +40,7 @@ class UserOut(BaseModel):
     created_at: datetime
     scopes: list[ScopeOut]
     agency_id: int | None = None  # konto agencji pracy
+    is_test: bool = False  # konto testowe – można je usunąć
     mfa_enabled: bool
     mfa_required: bool
     language: str | None = None
@@ -94,6 +95,7 @@ class UserCreateIn(BaseModel):
     role: Role
     scopes: ScopesIn = Field(default_factory=ScopesIn)
     agency_id: int | None = None  # wymagane dla roli „agency”
+    is_test: bool = False
 
     @field_validator("username", mode="before")
     @classmethod

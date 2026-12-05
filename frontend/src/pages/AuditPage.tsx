@@ -18,6 +18,7 @@ function describe(e: AuditEntry): string {
   const d = e.details ?? {};
   switch (e.action) {
     case "user_created":
+    case "user_deleted":
       return `login: ${String(d.username ?? "")}, rola: ${String(d.role ?? "")}`;
     case "login_failed":
       if (d.reason === "unknown") return "nieznany login";

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Button, Code, CopyButton, Group, Menu, Modal, MultiSelect, Stack, Table, Text, TextInput, SegmentedControl, Paper } from "@mantine/core";
+import { ActionIcon, Alert, Checkbox, Button, Code, CopyButton, Group, Menu, Modal, MultiSelect, Stack, Table, Text, TextInput, SegmentedControl, Paper } from "@mantine/core";
 import { Select } from "../components/AptSelect";
 import { notifications } from "@mantine/notifications";
 import { IconDots, IconPlus, IconSearch } from "@tabler/icons-react";
@@ -23,9 +23,10 @@ interface FormState {
   agency_ids: string[];
   department_ids: string[];
   agency_id: string | null;
+  is_test: boolean;
 }
 
-const EMPTY_FORM: FormState = { username: "", full_name: "", email: "", role: "viewer", agency_ids: [], department_ids: [], agency_id: null };
+const EMPTY_FORM: FormState = { username: "", full_name: "", email: "", role: "viewer", agency_ids: [], department_ids: [], agency_id: null, is_test: false };
 
 function isLocked(u: User) {
   return !!u.locked_until && new Date(u.locked_until) > new Date();
@@ -58,6 +59,7 @@ export function UsersPage() {
   const confirm = useConfirm();
   const [sheetUser, setSheetUser] = useState<User | null>(null);
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
   const [tempPassword, setTempPassword] = useState<{ username: string; password: string; inviteTo?: string } | null>(null);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["users"] });
@@ -78,6 +80,7 @@ export function UsersPage() {
       agency_ids: [],
       department_ids: u.scopes.filter((s) => s.department_id !== null).map((s) => String(s.department_id)),
       agency_id: u.agency_id ? String(u.agency_id) : null,
+      is_test: !!u.is_test,
     });
     setFormError(null);
     setEditing(u);
@@ -93,7 +96,7 @@ export function UsersPage() {
       if (editing === "new") {
         const res = await api<{ user: User; temporary_password: string; invite_sent: boolean }>("/users", {
           method: "POST",
-          body: { username: form.username, full_name: form.full_name, email: form.email || null, role: form.role, scopes, agency_id: form.agency_id ? Number(form.agency_id) : null },
+          body: { username: form.username, full_name: form.full_name, email: form.email || null, role: form.role, scopes, agency_id: form.agency_id ? Number(form.agency_id) : null, is_test: form.is_test },
         });
         setTempPassword({
           username: res.user.username,
@@ -121,7 +124,7 @@ export function UsersPage() {
   });
 
   const action = useMutation({
-    mutationFn: async ({ user, kind }: { user: User; kind: "reset" | "unlock" | "toggle" | "mfa" | "link" }) => {
+    mutationFn: async ({ user, kind }: { user: User; kind: "reset" | "unlock" | "toggle" | "mfa" | "link" | "delete" }) => {
       if (kind === "reset") {
         const res = await api<{ temporary_password: string }>(`/users/${user.id}/reset-password`, {
           method: "POST",
@@ -137,6 +140,9 @@ export function UsersPage() {
           color: "green",
           message: `Wyłączono logowanie dwuetapowe konta ${user.username}. Przy następnym logowaniu skonfiguruje je od nowa.`,
         });
+      } else if (kind === "delete") {
+        await api(`/users/${user.id}`, { method: "DELETE" });
+        notifications.show({ color: "green", message: `Usunięto konto testowe ${user.username}.` });
       } else if (kind === "unlock") {
         await api(`/users/${user.id}/unlock`, { method: "POST" });
         notifications.show({ color: "green", message: `Odblokowano konto ${user.username}.` });
@@ -157,17 +163,19 @@ export function UsersPage() {
   const activeCount = users.data?.filter((u) => u.is_active).length;
   const disabledCount = users.data?.filter((u) => !u.is_active).length;
   const term = search.trim().toLowerCase();
-  const visible = users.data?.filter((u) => u.is_active !== showDisabled && (!term || `${u.full_name} ${u.username}`.toLowerCase().includes(term))) ?? [];
+  const roleOk = (u: User) => roleFilter === "all" || u.role === roleFilter;
+  const visible = users.data?.filter((u) => u.is_active !== showDisabled && roleOk(u) && (!term || `${u.full_name} ${u.username}`.toLowerCase().includes(term))) ?? [];
 
   // akcje wymagające potwierdzenia: reset hasła, reset 2FA, wyłączenie konta
-  const run = async (u: User, kind: "reset" | "unlock" | "toggle" | "mfa" | "link") => {
+  const run = async (u: User, kind: "reset" | "unlock" | "toggle" | "mfa" | "link" | "delete") => {
     const asks: Record<string, { title: string; message: string; label: string } | undefined> = {
       reset: { title: "Zresetować hasło?", message: `Konto ${u.username} dostanie nowe hasło tymczasowe, stare przestanie działać.`, label: "Resetuj" },
       mfa: { title: "Zresetować logowanie dwuetapowe?", message: `${u.username} skonfiguruje je od nowa przy następnym logowaniu.`, label: "Resetuj" },
+      delete: { title: "Usunąć konto testowe?", message: `Konto ${u.username} zniknie na stałe. W dzienniku zdarzeń zostanie wpis o usunięciu.`, label: "Usuń" },
       toggle: u.is_active ? { title: "Wyłączyć konto?", message: `${u.username} nie zaloguje się do aplikacji.`, label: "Wyłącz" } : undefined,
     };
     const a = asks[kind];
-    if (a && !(await confirm({ title: a.title, message: a.message, confirmLabel: a.label, danger: kind === "toggle" }))) return;
+    if (a && !(await confirm({ title: a.title, message: a.message, confirmLabel: a.label, danger: kind === "toggle" || kind === "delete" }))) return;
     action.mutate({ user: u, kind });
   };
   const userActions = (u: User): SheetAction[] => {
@@ -179,6 +187,7 @@ export function UsersPage() {
     if (isLocked(u)) acts.push({ label: "Odblokuj", onClick: () => { setSheetUser(null); void run(u, "unlock"); } });
     if (u.mfa_enabled && u.id !== me?.user.id) acts.push({ label: "Resetuj logowanie dwuetapowe", onClick: () => { setSheetUser(null); void run(u, "mfa"); } });
     if (u.id !== me?.user.id) acts.push({ label: u.is_active ? "Wyłącz konto" : "Włącz konto", danger: u.is_active, onClick: () => { setSheetUser(null); void run(u, "toggle"); } });
+    if (u.is_test && u.id !== me?.user.id) acts.push({ label: "Usuń konto testowe", danger: true, onClick: () => { setSheetUser(null); void run(u, "delete"); } });
     return acts;
   };
 
@@ -201,6 +210,20 @@ export function UsersPage() {
       {mobile && (
         <>
           <TextInput aria-label="Szukaj użytkownika" placeholder="Szukaj" leftSection={<IconSearch size={18} aria-hidden />} size="md" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
+          <Select
+            aria-label="Rola"
+            allowDeselect={false}
+            value={roleFilter}
+            onChange={(v) => setRoleFilter(v ?? "all")}
+            data={[
+              { value: "all", label: "Wszystkie role" },
+              ...(Object.keys(ROLE_LABELS) as Role[])
+                .map((r) => ({ r, n: (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length }))
+                .filter(({ r, n }) => n > 0 || r === roleFilter)
+                .map(({ r, n }) => ({ value: r, label: `${ROLE_LABELS[r]} · ${n}` })),
+            ]}
+            size="md"
+          />
           <Segments
             value={showDisabled ? "wylaczeni" : "aktywni"}
             onChange={(v) => setMobileDisabled(v === "wylaczeni")}
@@ -222,6 +245,20 @@ export function UsersPage() {
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
             style={{ flex: 1, minWidth: 0 }}
+          />
+          <Select
+            aria-label="Rola"
+            allowDeselect={false}
+            value={roleFilter}
+            onChange={(v) => setRoleFilter(v ?? "all")}
+            data={[
+              { value: "all", label: "Wszystkie role" },
+              ...(Object.keys(ROLE_LABELS) as Role[])
+                .map((r) => ({ r, n: (users.data ?? []).filter((u) => u.role === r && u.is_active !== showDisabled).length }))
+                .filter(({ r, n }) => n > 0 || r === roleFilter)
+                .map(({ r, n }) => ({ value: r, label: `${ROLE_LABELS[r]} · ${n}` })),
+            ]}
+            w={220}
           />
           <SegmentedControl
             value={showDisabled ? "wylaczeni" : "aktywni"}
@@ -246,7 +283,7 @@ export function UsersPage() {
         <SwipePager index={showDisabled ? 1 : 0} onIndex={(i) => setMobileDisabled(i === 1)}>
           {[false, true].map((dis) => {
             const list = (users.data ?? [])
-              .filter((u) => u.is_active !== dis)
+              .filter((u) => u.is_active !== dis && roleOk(u))
               .filter((u) => !search.trim() || `${u.full_name} ${u.username}`.toLowerCase().includes(search.trim().toLowerCase()));
             return list.length === 0 ? (
               <CompactEmpty
@@ -261,7 +298,7 @@ export function UsersPage() {
                     key={u.id}
                     leading={<span className="ui-thread-avatar" aria-hidden>{u.full_name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}</span>}
                     title={u.full_name}
-                    description={`${ROLE_LABELS[u.role]} · ${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
+                    description={`${ROLE_LABELS[u.role]}${u.is_test ? " · Testowe" : ""} · ${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
                     trailing={isLocked(u) ? <StatusBadge tone="error">Zablokowany</StatusBadge> : !u.is_active ? <StatusBadge tone="neutral">Wyłączony</StatusBadge> : u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined}
                     onClick={() => setSheetUser(u)}
                   />
@@ -329,6 +366,7 @@ export function UsersPage() {
                     <Group gap={4}>
                       {u.is_active ? <StatusBadge tone="ok">aktywne</StatusBadge> : <StatusBadge tone="neutral">wyłączone</StatusBadge>}
                       {isLocked(u) && <StatusBadge tone="error">zablokowane</StatusBadge>}
+                      {u.is_test && <StatusBadge tone="neutral">testowe</StatusBadge>}
                       {u.mfa_enabled ? (
                         <StatusBadge tone="ok">
                           2FA
@@ -380,6 +418,11 @@ export function UsersPage() {
                             onClick={() => void run(u, "toggle")}
                           >
                             {u.is_active ? "Wyłącz konto" : "Włącz konto"}
+                          </Menu.Item>
+                        )}
+                        {u.is_test && u.id !== me?.user.id && (
+                          <Menu.Item color="red" onClick={() => void run(u, "delete")}>
+                            Usuń konto testowe
                           </Menu.Item>
                         )}
                       </Menu.Dropdown>
@@ -466,6 +509,14 @@ export function UsersPage() {
                 />
               </>
             )}
+            {editing === "new" && (
+              <Checkbox
+                label="Konto testowe"
+                description="Można je później trwale usunąć. Zwykłe konto da się tylko wyłączyć."
+                checked={form.is_test}
+                onChange={(e) => setForm({ ...form, is_test: e.currentTarget.checked })}
+              />
+            )}
         </FormScreen>
       )}
       <Modal
@@ -533,6 +584,14 @@ export function UsersPage() {
                   searchable
                 />
               </>
+            )}
+            {editing === "new" && (
+              <Checkbox
+                label="Konto testowe"
+                description="Można je później trwale usunąć. Zwykłe konto da się tylko wyłączyć."
+                checked={form.is_test}
+                onChange={(e) => setForm({ ...form, is_test: e.currentTarget.checked })}
+              />
             )}
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setFormOpen(false)}>

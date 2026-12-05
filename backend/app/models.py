@@ -117,6 +117,8 @@ class User(TimestampMixin, Base):
     )
     # oprowadzenie po aplikacji obejrzane lub pominięte (puste = pokaż przy wejściu)
     tour_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # konto testowe: administrator może je trwale usunąć (zwykłe konta tylko się wyłącza)
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
     # Logowanie dwuetapowe (TOTP). Sekret zaszyfrowany kluczem APT_DATA_KEY.
     # Gdy totp_enabled_at jest puste, a sekret jest ustawiony – konfiguracja w toku.

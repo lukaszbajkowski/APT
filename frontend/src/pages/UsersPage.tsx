@@ -9,7 +9,7 @@ import { IconDots, IconPlus, IconSearch } from "@tabler/icons-react";
 import { api, ApiError, formatDateTime, ROLE_LABELS, type DictionaryItem, type Role, type User } from "../api";
 import { useAuth } from "../auth";
 import { ErrorState, EmptyState, Loading } from "../components/States";
-import { ActionSheet, CompactEmpty, FormScreen, ListRow, PageHead, Segments, StatusBadge, SwipePager, type SheetAction, PageTitle } from "../components/Mobile";
+import { ActionSheet, CompactEmpty, FormScreen, ListRow, PageHead, Section, SectionHead, Segments, StatusBadge, SwipePager, type SheetAction, PageTitle } from "../components/Mobile";
 import { MultiPick } from "../components/MultiPick";
 import { useConfirm } from "../lib/confirm";
 import { useIsPhone } from "../lib/device";
@@ -168,6 +168,10 @@ export function UsersPage() {
   const roleOptions = (Object.keys(ROLE_LABELS) as Role[])
     .filter((r) => roleCount(r) > 0 || roles.includes(r))
     .map((r) => ({ value: r, label: `${ROLE_LABELS[r]} · ${roleCount(r)}` }));
+  // makieta: konta w sekcjach po roli (?uklad=grupy) – do decyzji właściciela
+  const grouped = new URLSearchParams(location.search).get("uklad") === "grupy";
+  const byRole = <T extends User>(list: T[]) =>
+    (Object.keys(ROLE_LABELS) as Role[]).map((r) => ({ r, list: list.filter((u) => u.role === r) })).filter((g) => g.list.length > 0);
   const roleOk = (u: User) => !roles.length || roles.includes(u.role);
   const visible = users.data?.filter((u) => u.is_active !== showDisabled && roleOk(u) && (!term || `${u.full_name} ${u.username}`.toLowerCase().includes(term))) ?? [];
 
@@ -196,128 +200,25 @@ export function UsersPage() {
     return acts;
   };
 
-  return (
-    <Stack className="ui-emp">
-      {mobile ? (
-        <PageHead title="Użytkownicy" subtitle="Konta systemu" action={{ label: "Dodaj użytkownika", icon: <IconPlus size={22} />, onClick: openNew }} />
-      ) : (
-        <PageTitle
-          title="Użytkownicy"
-          meta={activeCount !== undefined ? `${activeCount} ${activeCount === 1 ? "aktywne konto" : activeCount % 10 >= 2 && activeCount % 10 <= 4 && (activeCount % 100 < 12 || activeCount % 100 > 14) ? "aktywne konta" : "aktywnych kont"}` : undefined}
-          actions={
-            <Button leftSection={<IconPlus size={16} />} onClick={openNew}>
-              Dodaj użytkownika
-            </Button>
-          }
-        />
-      )}
-
-      {mobile && (
-        <>
-          <TextInput aria-label="Szukaj użytkownika" placeholder="Szukaj" leftSection={<IconSearch size={18} aria-hidden />} size="md" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
-          <Select
-            aria-label="Rola"
-            allowDeselect={false}
-            value={roles[0] ?? "all"}
-            onChange={(v) => setRoles(!v || v === "all" ? [] : [v])}
-            data={[{ value: "all", label: "Wszystkie role" }, ...roleOptions]}
-            size="md"
-          />
-          <Segments
-            value={showDisabled ? "wylaczeni" : "aktywni"}
-            onChange={(v) => setMobileDisabled(v === "wylaczeni")}
-            items={[
-              { value: "aktywni", label: `Aktywni${activeCount !== undefined ? ` · ${activeCount}` : ""}` },
-              { value: "wylaczeni", label: `Wyłączeni${disabledCount !== undefined ? ` · ${disabledCount}` : ""}` },
-            ]}
-          />
-        </>
-      )}
-
-      {!mobile && (
-        // jak w Pracownikach: wyszukiwarka i przełącznik w jednym wierszu
-        <Group align="center" gap={12} wrap="nowrap" className="ui-emp-search-row">
-          <TextInput
-            aria-label="Szukaj użytkownika"
-            placeholder="Imię, nazwisko lub login"
-            leftSection={<IconSearch size={16} aria-hidden />}
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-            style={{ flex: 1, minWidth: 0 }}
-          />
-          <SegmentedControl
-            value={showDisabled ? "wylaczeni" : "aktywni"}
-            onChange={(v) => navigate(v === "wylaczeni" ? "/uzytkownicy/wylaczeni" : "/uzytkownicy")}
-            aria-label="Konta"
-            data={[
-              { value: "aktywni", label: `Aktywni${activeCount !== undefined ? ` ${activeCount}` : ""}` },
-              { value: "wylaczeni", label: `Wyłączeni${disabledCount !== undefined ? ` ${disabledCount}` : ""}` },
-            ]}
-          />
-        </Group>
-      )}
-      {!mobile && (
-        <div className="ui-filterbar">
-          <MultiPick label="Rola" options={roleOptions} value={roles} onChange={setRoles} />
-        </div>
-      )}
-
-      {users.isLoading && <Loading />}
-      {users.error && <ErrorState error={users.error} onRetry={() => users.refetch()} />}
-
-      {!mobile && users.data && visible.length === 0 && (
-        <EmptyState compact title={term ? `Brak wyników dla „${search.trim()}”` : roles.length ? "Brak kont w tych rolach" : showDisabled ? "Brak wyłączonych kont" : "Brak aktywnych kont"} text={term ? "Sprawdź pisownię." : roles.length ? "Wybierz inną rolę." : showDisabled ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem powyżej."} />
-      )}
-
-      {mobile && users.data && (
-        <SwipePager index={showDisabled ? 1 : 0} onIndex={(i) => setMobileDisabled(i === 1)}>
-          {[false, true].map((dis) => {
-            const list = (users.data ?? [])
-              .filter((u) => u.is_active !== dis && roleOk(u))
-              .filter((u) => !search.trim() || `${u.full_name} ${u.username}`.toLowerCase().includes(search.trim().toLowerCase()));
-            return list.length === 0 ? (
-              <CompactEmpty
-                key={String(dis)}
-                title={search.trim() ? `Brak wyników dla „${search.trim()}”` : dis ? "Brak wyłączonych kont" : "Brak aktywnych kont"}
-                text={search.trim() ? "Sprawdź pisownię." : dis ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem „+”."}
-              />
-            ) : (
-              <div key={String(dis)} className="ui-group">
-                {list.map((u) => (
-                  <ListRow
-                    key={u.id}
-                    leading={<span className="ui-thread-avatar" aria-hidden>{u.full_name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}</span>}
-                    title={u.full_name}
-                    description={`${ROLE_LABELS[u.role]}${u.is_test ? " · Testowe" : ""} · ${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
-                    trailing={isLocked(u) ? <StatusBadge tone="error">Zablokowany</StatusBadge> : !u.is_active ? <StatusBadge tone="neutral">Wyłączony</StatusBadge> : u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined}
-                    onClick={() => setSheetUser(u)}
-                  />
-                ))}
-              </div>
-            );
-          })}
-        </SwipePager>
-      )}
-
-      {!mobile && users.data && visible.length > 0 && (
+  const renderTable = (rows: User[]) => (
         <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
         <Table.ScrollContainer minWidth={560}>
-          <Table highlightOnHover verticalSpacing={8} className="ui-emp-table">
+          <Table highlightOnHover verticalSpacing={8} className="ui-emp-table" layout={grouped ? "fixed" : undefined}>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Login</Table.Th>
-                <Table.Th>Imię i nazwisko</Table.Th>
-                <Table.Th>Rola</Table.Th>
-                <Table.Th>Zakres</Table.Th>
-                <Table.Th>Status</Table.Th>
-                <Table.Th>Ostatnie logowanie</Table.Th>
+                <Table.Th w={grouped ? "16%" : undefined}>Login</Table.Th>
+                <Table.Th w={grouped ? "22%" : undefined}>Imię i nazwisko</Table.Th>
+                {!grouped && <Table.Th>Rola</Table.Th>}
+                <Table.Th w={grouped ? "18%" : undefined}>Zakres</Table.Th>
+                <Table.Th w={grouped ? "22%" : undefined}>Status</Table.Th>
+                <Table.Th w={grouped ? "18%" : undefined}>Ostatnie logowanie</Table.Th>
                 <Table.Th w={48}>
                   <span className="ui-sr-only">Akcje</span>
                 </Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {visible.map((u) => (
+              {rows.map((u) => (
                 <Table.Tr key={u.id}>
                   <Table.Td>
                     <Code>{u.username}</Code>
@@ -330,7 +231,7 @@ export function UsersPage() {
                       </Text>
                     )}
                   </Table.Td>
-                  <Table.Td>{ROLE_LABELS[u.role]}</Table.Td>
+                  {!grouped && <Table.Td>{ROLE_LABELS[u.role]}</Table.Td>}
                   <Table.Td>
                     {u.role === "agency" ? (
                       <Text size="sm">{u.agency_id ? agencyName(u.agency_id) : "—"}</Text>
@@ -424,7 +325,138 @@ export function UsersPage() {
           </Table>
         </Table.ScrollContainer>
         </Paper>
+  );
+
+  return (
+    <Stack className="ui-emp">
+      {mobile ? (
+        <PageHead title="Użytkownicy" subtitle="Konta systemu" action={{ label: "Dodaj użytkownika", icon: <IconPlus size={22} />, onClick: openNew }} />
+      ) : (
+        <PageTitle
+          title="Użytkownicy"
+          meta={activeCount !== undefined ? `${activeCount} ${activeCount === 1 ? "aktywne konto" : activeCount % 10 >= 2 && activeCount % 10 <= 4 && (activeCount % 100 < 12 || activeCount % 100 > 14) ? "aktywne konta" : "aktywnych kont"}` : undefined}
+          actions={
+            <Button leftSection={<IconPlus size={16} />} onClick={openNew}>
+              Dodaj użytkownika
+            </Button>
+          }
+        />
       )}
+
+      {mobile && (
+        <>
+          <TextInput aria-label="Szukaj użytkownika" placeholder="Szukaj" leftSection={<IconSearch size={18} aria-hidden />} size="md" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
+          <Select
+            aria-label="Rola"
+            allowDeselect={false}
+            value={roles[0] ?? "all"}
+            onChange={(v) => setRoles(!v || v === "all" ? [] : [v])}
+            data={[{ value: "all", label: "Wszystkie role" }, ...roleOptions]}
+            size="md"
+          />
+          <Segments
+            value={showDisabled ? "wylaczeni" : "aktywni"}
+            onChange={(v) => setMobileDisabled(v === "wylaczeni")}
+            items={[
+              { value: "aktywni", label: `Aktywni${activeCount !== undefined ? ` · ${activeCount}` : ""}` },
+              { value: "wylaczeni", label: `Wyłączeni${disabledCount !== undefined ? ` · ${disabledCount}` : ""}` },
+            ]}
+          />
+        </>
+      )}
+
+      {!mobile && (
+        // jak w Pracownikach: wyszukiwarka i przełącznik w jednym wierszu
+        <Group align="center" gap={12} wrap="nowrap" className="ui-emp-search-row">
+          <TextInput
+            aria-label="Szukaj użytkownika"
+            placeholder="Imię, nazwisko lub login"
+            leftSection={<IconSearch size={16} aria-hidden />}
+            value={search}
+            onChange={(e) => setSearch(e.currentTarget.value)}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <SegmentedControl
+            value={showDisabled ? "wylaczeni" : "aktywni"}
+            onChange={(v) => navigate(v === "wylaczeni" ? "/uzytkownicy/wylaczeni" : "/uzytkownicy")}
+            aria-label="Konta"
+            data={[
+              { value: "aktywni", label: `Aktywni${activeCount !== undefined ? ` ${activeCount}` : ""}` },
+              { value: "wylaczeni", label: `Wyłączeni${disabledCount !== undefined ? ` ${disabledCount}` : ""}` },
+            ]}
+          />
+        </Group>
+      )}
+      {!mobile && (
+        <div className="ui-filterbar">
+          <MultiPick label="Rola" options={roleOptions} value={roles} onChange={setRoles} />
+        </div>
+      )}
+
+      {users.isLoading && <Loading />}
+      {users.error && <ErrorState error={users.error} onRetry={() => users.refetch()} />}
+
+      {!mobile && users.data && visible.length === 0 && (
+        <EmptyState compact title={term ? `Brak wyników dla „${search.trim()}”` : roles.length ? "Brak kont w tych rolach" : showDisabled ? "Brak wyłączonych kont" : "Brak aktywnych kont"} text={term ? "Sprawdź pisownię." : roles.length ? "Wybierz inną rolę." : showDisabled ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem powyżej."} />
+      )}
+
+      {mobile && users.data && (
+        <SwipePager index={showDisabled ? 1 : 0} onIndex={(i) => setMobileDisabled(i === 1)}>
+          {[false, true].map((dis) => {
+            const list = (users.data ?? [])
+              .filter((u) => u.is_active !== dis && roleOk(u))
+              .filter((u) => !search.trim() || `${u.full_name} ${u.username}`.toLowerCase().includes(search.trim().toLowerCase()));
+            return list.length === 0 ? (
+              <CompactEmpty
+                key={String(dis)}
+                title={search.trim() ? `Brak wyników dla „${search.trim()}”` : dis ? "Brak wyłączonych kont" : "Brak aktywnych kont"}
+                text={search.trim() ? "Sprawdź pisownię." : dis ? "Wyłączone konta pojawią się tutaj." : "Dodaj pierwszego użytkownika przyciskiem „+”."}
+              />
+            ) : (
+              grouped ? (
+                <Stack key={String(dis)} gap={24}>
+                  {byRole(list).map((g) => (
+                    <Section key={g.r} title={`${ROLE_LABELS[g.r]} · ${g.list.length}`}>
+                      {g.list.map((u) => (
+                  <ListRow
+                    key={u.id}
+                    leading={<span className="ui-thread-avatar" aria-hidden>{u.full_name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}</span>}
+                    title={u.full_name}
+                    description={`${u.is_test ? "Testowe · " : ""}${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
+                    trailing={isLocked(u) ? <StatusBadge tone="error">Zablokowany</StatusBadge> : !u.is_active ? <StatusBadge tone="neutral">Wyłączony</StatusBadge> : u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined}
+                    onClick={() => setSheetUser(u)}
+                  />
+                      ))}
+                    </Section>
+                  ))}
+                </Stack>
+              ) : (
+              <div key={String(dis)} className="ui-group">
+                {list.map((u) => (
+                  <ListRow
+                    key={u.id}
+                    leading={<span className="ui-thread-avatar" aria-hidden>{u.full_name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}</span>}
+                    title={u.full_name}
+                    description={`${ROLE_LABELS[u.role]}${u.is_test ? " · Testowe" : ""} · ${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
+                    trailing={isLocked(u) ? <StatusBadge tone="error">Zablokowany</StatusBadge> : !u.is_active ? <StatusBadge tone="neutral">Wyłączony</StatusBadge> : u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined}
+                    onClick={() => setSheetUser(u)}
+                  />
+                ))}
+              </div>
+              )
+            );
+          })}
+        </SwipePager>
+      )}
+
+      {!mobile && users.data && visible.length > 0 && !grouped && renderTable(visible)}
+      {!mobile && users.data && visible.length > 0 && grouped &&
+        byRole(visible).map((g) => (
+          <section key={g.r}>
+            <SectionHead title={ROLE_LABELS[g.r]} extra={<Text size="sm" c="dimmed">{g.list.length}</Text>} />
+            {renderTable(g.list)}
+          </section>
+        ))}
 
       <ActionSheet
         opened={!!sheetUser}

@@ -171,6 +171,20 @@ export function UsersPage() {
   // konta w sekcjach po roli (decyzja właściciela)
   const byRole = <T extends User>(list: T[]) =>
     (Object.keys(ROLE_LABELS) as Role[]).map((r) => ({ r, list: list.filter((u) => u.role === r) })).filter((g) => g.list.length > 0);
+  // telefon: najważniejszy status (te same słowa co w tabeli) i liczba pozostałych problemów
+  const phoneStatus = (u: User) => {
+    const issues: { tone: "error" | "warn"; label: string }[] = [];
+    if (isLocked(u)) issues.push({ tone: "error", label: "Zablokowane" });
+    if (!u.mfa_enabled && u.mfa_required && u.is_active) issues.push({ tone: "warn", label: "Brak 2FA" });
+    if (u.must_change_password && u.is_active) issues.push({ tone: "warn", label: "Hasło tymczasowe" });
+    if (!issues.length) return u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined;
+    return (
+      <StatusBadge tone={issues[0].tone}>
+        {issues[0].label}
+        {issues.length > 1 ? ` +${issues.length - 1}` : ""}
+      </StatusBadge>
+    );
+  };
   const roleOk = (u: User) => !roles.length || roles.includes(u.role);
   const visible = users.data?.filter((u) => u.is_active !== showDisabled && roleOk(u) && (!term || `${u.full_name} ${u.username}`.toLowerCase().includes(term))) ?? [];
 
@@ -411,7 +425,7 @@ export function UsersPage() {
                     leading={<span className="ui-thread-avatar" aria-hidden>{u.full_name.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}</span>}
                     title={u.full_name}
                     description={`${u.is_test ? "Testowe · " : ""}${u.last_login_at ? formatDateTime(u.last_login_at) : "nie logował się"}`}
-                    trailing={isLocked(u) ? <StatusBadge tone="error">Zablokowany</StatusBadge> : !u.is_active ? <StatusBadge tone="neutral">Wyłączony</StatusBadge> : u.mfa_enabled ? <StatusBadge tone="ok">2FA</StatusBadge> : undefined}
+                    trailing={phoneStatus(u)}
                     onClick={() => setSheetUser(u)}
                   />
                       ))}

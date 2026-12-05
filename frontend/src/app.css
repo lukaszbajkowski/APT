@@ -474,6 +474,9 @@ h1.topbar-title-main { margin: 0; line-height: inherit; }
 }
 .ui-status > svg { display: none; }
 .ui-status[data-tone="warn"] > svg, .ui-status[data-tone="error"] > svg { display: inline; }
+/* w wąskiej kolumnie tabeli status zawija się zamiast wchodzić na sąsiednią kolumnę */
+.ui-emp-table .ui-status { white-space: normal; }
+.ui-emp-table .ui-status > svg { flex: none; }
 .ui-status[data-tone="ok"] { color: var(--mantine-color-text); }
 .ui-status[data-tone="warn"] { color: var(--mantine-color-orange-text); font-weight: 650; }
 .ui-status[data-tone="error"] { color: var(--mantine-color-red-text); font-weight: 650; }

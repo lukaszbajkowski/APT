@@ -207,7 +207,7 @@ export function UsersPage() {
               <Table.Tr>
                 <Table.Th w="16%">Login</Table.Th>
                 <Table.Th w="22%">Imię i nazwisko</Table.Th>
-                <Table.Th w="18%">Zakres</Table.Th>
+                <Table.Th w="18%">Widzi</Table.Th>
                 <Table.Th w="22%">Status</Table.Th>
                 <Table.Th w="18%">Ostatnie logowanie</Table.Th>
                 <Table.Th w={48}>
@@ -228,6 +228,11 @@ export function UsersPage() {
                         {u.email}
                       </Text>
                     )}
+                    {u.is_test && (
+                      <Text size="xs" c="dimmed">
+                        Konto testowe
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     {u.role === "agency" ? (
@@ -240,39 +245,26 @@ export function UsersPage() {
                             .join(", ")}
                         </Text>
                       ) : (
-                        <Text size="sm" c="orange">
-                          brak przypisań
-                        </Text>
+                        <StatusBadge tone="warn">Brak wydziałów</StatusBadge>
                       )
                     ) : (
                       <Text size="sm" c="dimmed">
-                        —
+                        Wszyscy pracownicy
                       </Text>
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <Group gap={4}>
-                      {u.is_active ? <StatusBadge tone="ok">aktywne</StatusBadge> : <StatusBadge tone="neutral">wyłączone</StatusBadge>}
-                      {isLocked(u) && <StatusBadge tone="error">zablokowane</StatusBadge>}
-                      {u.is_test && <StatusBadge tone="neutral">testowe</StatusBadge>}
+                    <Stack gap={4} align="flex-start">
+                      {isLocked(u) && <StatusBadge tone="error">Zablokowane</StatusBadge>}
                       {u.mfa_enabled ? (
-                        <StatusBadge tone="ok">
-                          2FA
-                        </StatusBadge>
+                        <StatusBadge tone="ok">2FA włączone</StatusBadge>
+                      ) : u.mfa_required && u.is_active ? (
+                        <StatusBadge tone="warn">Brak 2FA</StatusBadge>
                       ) : (
-                        u.mfa_required &&
-                        u.is_active && (
-                          <StatusBadge tone="warn">
-                            bez 2FA
-                          </StatusBadge>
-                        )
+                        <StatusBadge tone="neutral">Bez 2FA</StatusBadge>
                       )}
-                      {u.must_change_password && u.is_active && (
-                        <StatusBadge tone="warn">
-                          hasło tymczasowe
-                        </StatusBadge>
-                      )}
-                    </Group>
+                      {u.must_change_password && u.is_active && <StatusBadge tone="warn">Hasło tymczasowe</StatusBadge>}
+                    </Stack>
                   </Table.Td>
                   <Table.Td>{formatDateTime(u.last_login_at)}</Table.Td>
                   <Table.Td>

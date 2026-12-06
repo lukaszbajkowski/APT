@@ -456,15 +456,15 @@ export function UsersPage() {
               {isLocked(u) && (
                 <StatusBadge tone="error">Zablokowane</StatusBadge>
               )}
+              {u.must_change_password && u.is_active && (
+                <StatusBadge tone="warn">Hasło tymczasowe</StatusBadge>
+              )}
               {u.mfa_enabled ? (
                 <StatusBadge tone="ok">2FA włączone</StatusBadge>
               ) : u.mfa_required && u.is_active ? (
                 <StatusBadge tone="warn">Brak 2FA</StatusBadge>
               ) : (
                 <StatusBadge tone="neutral">Bez 2FA</StatusBadge>
-              )}
-              {u.must_change_password && u.is_active && (
-                <StatusBadge tone="warn">Hasło tymczasowe</StatusBadge>
               )}
             </Stack>
           ),

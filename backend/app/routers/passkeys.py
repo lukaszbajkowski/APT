@@ -27,7 +27,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from app import mailer, notify, totp
+from app import crypto, mailer, notify, totp
 from app.audit import audit, client_ip, user_agent
 from app.config import get_settings
 from app.deps import Auth, DbSession, StaffAuth, set_session_cookies, utcnow
@@ -36,6 +36,7 @@ from app.emails import Email
 from app.models import (
     NO_PASSWORD,
     Employee,
+    EmployeeStatus,
     PasswordToken,
     Role,
     User,
@@ -526,38 +527,43 @@ class AccountRow(BaseModel):
     employee_id: int
     number: str
     name: str
-    username: str
-    status: str  # pending | active | disabled
+    username: str | None
+    status: str  # none | pending | active | disabled
     has_passkey: bool
     invite_pending: bool
+    invite_expires_at: str | None = None
     last_login_at: str | None
+    department: str | None = None
+    has_email: bool = False
 
 
 @router.get("/employee-accounts", response_model=list[AccountRow])
 def list_accounts(
     ctx: StaffAuth, db: DbSession, q: str | None = None, status_filter: str | None = None
 ) -> list[AccountRow]:
-    """Lista kont pracowników dla kadr: status, sposób logowania, ostatnie logowanie."""
+    """Lista kont pracowników dla kadr: status, sposób logowania, ostatnie logowanie.
+
+    Bez filtra (albo z „none”) – także zatrudnieni pracownicy bez konta, żeby kadry mogły ich zaprosić.
+    """
     from sqlalchemy import func
 
     now = utcnow()
     keys = {
         uid for (uid,) in db.execute(select(WebauthnCredential.user_id).group_by(WebauthnCredential.user_id))
     }
-    invites = {
-        uid
-        for (uid,) in db.execute(
-            select(PasswordToken.user_id).where(
-                PasswordToken.purpose == INVITE_PURPOSE,
-                PasswordToken.used_at.is_(None),
-                PasswordToken.expires_at > now,
-            )
+    invites: dict[int, object] = {}
+    for uid, exp in db.execute(
+        select(PasswordToken.user_id, PasswordToken.expires_at).where(
+            PasswordToken.purpose == INVITE_PURPOSE,
+            PasswordToken.used_at.is_(None),
+            PasswordToken.expires_at > now,
         )
-    }
+    ):
+        if uid not in invites or exp > invites[uid]:
+            invites[uid] = exp
     stmt = (
-        select(User, Employee)
-        .join(Employee, Employee.id == User.employee_id)
-        .where(User.role == Role.employee)
+        select(Employee, User)
+        .outerjoin(User, (User.employee_id == Employee.id) & (User.role == Role.employee))
         .order_by(Employee.last_name, Employee.first_name)
     )
     if q and q.strip():
@@ -565,24 +571,32 @@ def list_accounts(
         stmt = stmt.where(
             func.lower(Employee.last_name + " " + Employee.first_name).like(like)
             | func.lower(Employee.first_name + " " + Employee.last_name).like(like)
-            | func.lower(User.username).like(like)
+            | func.lower(func.coalesce(User.username, "")).like(like)
         )
     rows: list[AccountRow] = []
-    for u, e in db.execute(stmt):
-        activated = u.id in keys
-        st = "disabled" if not u.is_active else ("active" if activated else "pending")
+    for e, u in db.execute(stmt):
+        if u is None:
+            if e.status != EmployeeStatus.active:
+                continue
+            st = "none"
+        else:
+            st = "disabled" if not u.is_active else ("active" if u.id in keys else "pending")
         if status_filter and st != status_filter:
             continue
+        exp = invites.get(u.id) if u is not None else None
         rows.append(
             AccountRow(
                 employee_id=e.id,
                 number=f"{e.number:06d}",
                 name=f"{e.last_name} {e.first_name}",
-                username=u.username,
+                username=u.username if u is not None else None,
                 status=st,
-                has_passkey=u.id in keys,
-                invite_pending=u.id in invites,
-                last_login_at=u.last_login_at.isoformat() if u.last_login_at else None,
+                has_passkey=u is not None and u.id in keys,
+                invite_pending=exp is not None,
+                invite_expires_at=exp.isoformat() if exp is not None else None,
+                last_login_at=u.last_login_at.isoformat() if u is not None and u.last_login_at else None,
+                department=e.department.name if e.department else None,
+                has_email=e.email_enc is not None,
             )
         )
     return rows
@@ -625,11 +639,8 @@ def _has_access(db: Session, user: User) -> bool:
     return db.scalar(select(WebauthnCredential.id).where(WebauthnCredential.user_id == user.id)) is not None
 
 
-@router.post("/employees/{employee_id}/account/invite", response_model=InviteOut)
-def invite_account(
-    employee_id: int, body: InviteIn, ctx: StaffAuth, request: Request, db: DbSession
-) -> InviteOut:
-    e = _employee_or_404(db, employee_id)
+def _issue_invite(db: Session, e: Employee, email: str | None, ctx, request: Request) -> tuple[str, bool]:
+    """Zakłada konto (jeśli trzeba) i wydaje nowy link zaproszenia; wysyła e-mail, gdy podano adres."""
     user = db.scalar(select(User).where(User.employee_id == e.id))
     if user is None:
         username = employee_username(e)
@@ -669,7 +680,7 @@ def invite_account(
         )
     )
     link = mailer.link("/zaproszenie?token=" + token)
-    sent = bool(body.email) and mailer.send(body.email, invite_email(e, link))
+    sent = bool(email) and bool(mailer.send(email, invite_email(e, link)))
     audit(
         db,
         request,
@@ -679,8 +690,57 @@ def invite_account(
         entity_id=e.id,
         details={"channel": "email" if sent else "link"},
     )
+    return link, sent
+
+
+@router.post("/employees/{employee_id}/account/invite", response_model=InviteOut)
+def invite_account(
+    employee_id: int, body: InviteIn, ctx: StaffAuth, request: Request, db: DbSession
+) -> InviteOut:
+    e = _employee_or_404(db, employee_id)
+    link, sent = _issue_invite(db, e, body.email, ctx, request)
     db.commit()
-    return InviteOut(link=link, sent=bool(sent), account=_account_out(db, e))
+    return InviteOut(link=link, sent=sent, account=_account_out(db, e))
+
+
+class BulkInviteIn(BaseModel):
+    employee_ids: list[int] = Field(min_length=1, max_length=500)
+
+
+class BulkInviteRow(BaseModel):
+    employee_id: int
+    name: str
+    link: str | None = None
+    sent: bool = False
+    email: str | None = None
+    error: str | None = None
+
+
+@router.post("/employee-accounts/invite", response_model=list[BulkInviteRow])
+def invite_many(body: BulkInviteIn, ctx: StaffAuth, request: Request, db: DbSession) -> list[BulkInviteRow]:
+    """Zaproszenia dla kilku osób naraz: e-mail na adres z karty, a bez adresu – link do przekazania."""
+    out: list[BulkInviteRow] = []
+    for eid in dict.fromkeys(body.employee_ids):
+        e = db.get(Employee, eid)
+        if e is None:
+            out.append(BulkInviteRow(employee_id=eid, name="—", error="Nie znaleziono pracownika."))
+            continue
+        name = f"{e.last_name} {e.first_name}"
+        if e.status != EmployeeStatus.active:
+            out.append(BulkInviteRow(employee_id=eid, name=name, error="Pracownik nie jest zatrudniony."))
+            continue
+        email = crypto.decrypt_contact(e.email_enc) if e.email_enc else None
+        try:
+            with db.begin_nested():
+                link, sent = _issue_invite(db, e, email, ctx, request)
+        except HTTPException as ex:
+            out.append(BulkInviteRow(employee_id=eid, name=name, error=str(ex.detail)))
+            continue
+        out.append(
+            BulkInviteRow(employee_id=eid, name=name, link=link, sent=sent, email=email if sent else None)
+        )
+    db.commit()
+    return out
 
 
 def device_email(e: Employee, link: str) -> Email:

@@ -309,7 +309,9 @@ def test_admin_must_reconfirm_before_adding_passkey(admin_client):
 
 
 def test_accounts_list_for_staff(hr, emp):
-    assert hr.get("/api/employee-accounts").json() == []
+    rows = hr.get("/api/employee-accounts").json()
+    assert len(rows) == 1 and rows[0]["status"] == "none" and rows[0]["username"] is None
+    assert hr.get("/api/employee-accounts", params={"status_filter": "pending"}).json() == []
     _invite(hr, emp)
     rows = hr.get("/api/employee-accounts").json()
     assert len(rows) == 1 and rows[0]["status"] == "pending" and rows[0]["invite_pending"] is True
@@ -319,6 +321,31 @@ def test_accounts_list_for_staff(hr, emp):
     assert hr.get("/api/employee-accounts", params={"status_filter": "active"}).json() == []
     hr.post(f"/api/employees/{emp}/account/active", json={"active": False})
     assert hr.get("/api/employee-accounts", params={"status_filter": "disabled"}).json()
+
+
+def test_bulk_invite(hr, emp):
+    with SessionLocal() as db:
+        e2 = Employee(first_name="Olga", last_name="Boiko", birth_date=BORN)
+        db.add(e2)
+        db.commit()
+        e2_id = e2.id
+    mailer.outbox = []
+    r = hr.post("/api/employee-accounts/invite", json={"employee_ids": [emp, e2_id, 999999]})
+    assert r.status_code == 200
+    out = {row["employee_id"]: row for row in r.json()}
+    assert "/zaproszenie?token=" in out[emp]["link"] and out[emp]["sent"] is False
+    assert out[e2_id]["link"] and out[999999]["error"]
+    st = {row["employee_id"]: row["status"] for row in hr.get("/api/employee-accounts").json()}
+    assert st[emp] == "pending" and st[e2_id] == "pending"
+    # ponowne zaproszenie czekającej osoby – nowy link; aktywne konto – błąd w wierszu, reszta przechodzi
+    again = hr.post("/api/employee-accounts/invite", json={"employee_ids": [emp]}).json()
+    assert again[0]["link"] and again[0]["link"] != out[emp]["link"]
+
+
+def test_bulk_invite_forbidden_for_manager(client, make_user, emp):
+    make_user("kier3", Role.manager)
+    login(client, "kier3")
+    assert client.post("/api/employee-accounts/invite", json={"employee_ids": [emp]}).status_code == 403
 
 
 def test_accounts_list_forbidden_for_manager(client, make_user):

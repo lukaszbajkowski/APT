@@ -23,7 +23,7 @@ const PrintCardsModal = lazy(() => loadPrint().then((m) => ({ default: m.PrintCa
 const BatchDocumentsModal = lazy(() => loadDocs().then((m) => ({ default: m.BatchDocumentsModal })));
 const TrainingModal = lazy(() => loadTraining().then((m) => ({ default: m.TrainingModal })));
 import { EmptyState, ErrorState, Loading } from "../components/States";
-import { ActionSheet, Chips, ListRow, PageHead, PickSheet, RowMenu, Segments, SheetHandle, StatusBadge as Status, PageTitle, SwipeRow, WrapRow, type RowAction } from "../components/Mobile";
+import { ActionSheet, Chips, ListRow, PageHead, PickSheet, RowMenu, Segments, SheetHandle, StatusBadge as Status, PageTitle, SwipeRow, type RowAction } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 
 const PAGE_SIZE = 50;
@@ -296,7 +296,7 @@ export function EmployeesPage() {
         {!selMode && (
           <TextInput
             aria-label="Szukaj pracownika"
-            placeholder="Nazwisko lub nr karty"
+            placeholder="Nazwisko, imię lub nr karty"
             leftSection={<IconSearch size={18} aria-hidden />}
             size="md"
             value={q}
@@ -641,29 +641,16 @@ export function EmployeesPage() {
         }
       />
 
-      {/* jeden wiersz: szukanie, filtry, status; po zawinięciu (useWrapFlag) szukanie na całą szerokość, reszta po równo */}
-      <WrapRow className="ui-emp-search-row ui-search-row">
+      {/* wiersz 1: wyszukiwarka i status; wiersz 2: wszystkie filtry na całą szerokość */}
+      <Group align="center" gap={12} wrap="nowrap" className="ui-emp-search-row">
         <TextInput
           aria-label="Szukaj pracownika"
-          placeholder="Nazwisko lub nr karty"
+          placeholder="Nazwisko, imię lub nr karty"
           leftSection={<IconSearch size={16} aria-hidden />}
           value={q}
           onChange={(e) => update({ q: e.currentTarget.value })}
+          style={{ flex: 1, minWidth: 0 }}
         />
-        <div className="ui-filterbar">
-          <MultiPick label="Agencja" options={(agencies.data ?? []).filter((x) => x.is_active || agencyIds.includes(String(x.id))).map((x) => ({ value: String(x.id), label: x.name }))} value={agencyIds} onChange={(v) => update({ agency: v })} />
-          <MultiPick label="Wydział" options={(departments.data ?? []).filter((x) => x.is_active || departmentIds.includes(String(x.id))).map((x) => ({ value: String(x.id), label: x.name }))} value={departmentIds} onChange={(v) => update({ department: v, position: null })} />
-          <MultiPick
-            label="Stanowisko"
-            options={(positions.data ?? [])
-              .filter((x) => (x.is_active || positionIds.includes(String(x.id))) && (!departmentIds.length || x.department_id === null || departmentIds.includes(String(x.department_id))))
-              .map((x) => ({ value: String(x.id), label: x.name }))}
-            value={positionIds}
-            onChange={(v) => update({ position: v })}
-          />
-          <MultiPick label="Braki danych" options={brakiOptions} value={brakiValue} onChange={setBraki} />
-          <SavedFilters params={params} onApply={(p) => setParams(p, { replace: true })} />
-        </div>
         <SegmentedControl
           value={status}
           onChange={(v) => update({ status: v === "active" ? null : v })}
@@ -673,7 +660,21 @@ export function EmployeesPage() {
             { value: "all", label: "Wszyscy" },
           ]}
         />
-      </WrapRow>
+      </Group>
+      <div className="ui-filterbar">
+        <MultiPick label="Agencja" options={(agencies.data ?? []).filter((x) => x.is_active || agencyIds.includes(String(x.id))).map((x) => ({ value: String(x.id), label: x.name }))} value={agencyIds} onChange={(v) => update({ agency: v })} />
+        <MultiPick label="Wydział" options={(departments.data ?? []).filter((x) => x.is_active || departmentIds.includes(String(x.id))).map((x) => ({ value: String(x.id), label: x.name }))} value={departmentIds} onChange={(v) => update({ department: v, position: null })} />
+        <MultiPick
+          label="Stanowisko"
+          options={(positions.data ?? [])
+            .filter((x) => (x.is_active || positionIds.includes(String(x.id))) && (!departmentIds.length || x.department_id === null || departmentIds.includes(String(x.department_id))))
+            .map((x) => ({ value: String(x.id), label: x.name }))}
+          value={positionIds}
+          onChange={(v) => update({ position: v })}
+        />
+        <MultiPick label="Braki danych" options={brakiOptions} value={brakiValue} onChange={setBraki} />
+        <SavedFilters params={params} onApply={(p) => setParams(p, { replace: true })} />
+      </div>
 
       {list.isLoading && <Loading />}
       {list.error && <ErrorState error={list.error} onRetry={() => list.refetch()} />}

@@ -150,7 +150,7 @@ function UpcomingCard() {
       <Group justify="space-between" mb="sm">
         <Group gap="xs">
           <IconCalendarEvent size={20} aria-hidden />
-          <Title order={3} size="h4">Najbliższe 14 dni</Title>
+          <Title order={2} size="h4">Najbliższe 14 dni</Title>
         </Group>
         {!hasRole("agency", "viewer") && <Group gap="xs">
           <ActionButton to="/zadania" icon={<IconChecklist size={16} />}>
@@ -255,7 +255,7 @@ function TodayCard({ d, full }: { d: Dashboard; full: boolean }) {
   return (
     <Card withBorder padding={0}>
       <Group justify="space-between" px="lg" py="md" style={{ borderBottom: "1px solid var(--apt-line)" }}>
-        <Title order={3} size="h4">
+        <Title order={2} size="h4">
           Do zrobienia
         </Title>
         {full && (
@@ -525,7 +525,7 @@ function RecentCard({ d }: { d: Dashboard }) {
   return (
     <Card withBorder padding={0}>
       <Group justify="space-between" px="lg" py="md">
-        <Title order={3} size="h4">
+        <Title order={2} size="h4">
           Ostatnio dodani
         </Title>
         <Text component={Link} to="/pracownicy" size="sm" fw={600} c="var(--mantine-primary-color-text)" className="brand-link ui-hit">

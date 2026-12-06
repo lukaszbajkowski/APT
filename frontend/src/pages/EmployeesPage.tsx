@@ -296,7 +296,7 @@ export function EmployeesPage() {
         {!selMode && (
           <TextInput
             aria-label="Szukaj pracownika"
-            placeholder="Nazwisko, imię lub nr karty"
+            placeholder="Nazwisko lub nr karty"
             leftSection={<IconSearch size={18} aria-hidden />}
             size="md"
             value={q}
@@ -645,7 +645,7 @@ export function EmployeesPage() {
       <WrapRow className="ui-emp-search-row ui-search-row">
         <TextInput
           aria-label="Szukaj pracownika"
-          placeholder="Nazwisko, imię lub nr karty"
+          placeholder="Nazwisko lub nr karty"
           leftSection={<IconSearch size={16} aria-hidden />}
           value={q}
           onChange={(e) => update({ q: e.currentTarget.value })}

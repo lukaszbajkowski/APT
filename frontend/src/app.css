@@ -1851,10 +1851,10 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 /* wiersz szukania (Pracownicy, Użytkownicy): szukanie, filtry i przełącznik w jednej linii; po zawinięciu (data-wrapped,
    useWrapFlag) szukanie na całą szerokość, filtry i przełącznik dzielą kolejne wiersze po równo – jak zawinięty nagłówek */
 .ui-search-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3)}
-.ui-search-row > .mantine-TextInput-root{flex:1 1 240px;min-width:0}
+.ui-search-row > .mantine-TextInput-root{flex:1 1 180px;min-width:0}
 .ui-search-row > .ui-filterbar{display:flex!important;flex:0 0 auto;flex-wrap:wrap;gap:var(--s-3);min-width:0}
 .ui-search-row > .mantine-SegmentedControl-root{flex:none}
-.ui-search-row > .ui-filterbar > *{flex:0 0 160px;min-width:0}
+.ui-search-row > .ui-filterbar > *{flex:0 0 136px;min-width:0}
 .ui-search-row > .ui-filterbar > :only-child{flex-basis:220px}
 .ui-search-row > .ui-filterbar > :is(.ui-saved-btn,:has(.ui-saved-btn)){flex:none}
 .ui-search-row .ui-saved-label{display:none}

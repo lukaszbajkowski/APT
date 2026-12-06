@@ -2617,3 +2617,8 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-tc { overflow: hidden; overscroll-behavior: none; }
 .ui-tc-progress, .ui-tc-top, .ui-tc-actions { touch-action: none; }
 .ui-tc button { touch-action: manipulation; }
+
+/* telefon w poziomie: dolne menu chowa się przy przewijaniu w dół */
+.mantine-AppShell-footer{transition:transform 200ms ease}
+.mantine-AppShell-footer[data-nav-hidden]{transform:translateY(100%)}
+@media (prefers-reduced-motion: reduce){.mantine-AppShell-footer{transition:none}}

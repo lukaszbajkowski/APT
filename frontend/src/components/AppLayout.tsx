@@ -273,6 +273,7 @@ function AppLayoutInner() {
   const { me } = useAuth();
   const navScroll = useNavScroll();
   const mobile = useIsPhone();
+  const navHidden = useHideNavOnScroll(mobile);
   // wysokość dolnego menu (z paskiem iPhone'a) jako --apt-nav-h – formularze i toasty ustawiają się tuż nad nim
   useNavHeightVar(mobile);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -441,7 +442,11 @@ function AppLayoutInner() {
       padding={mobile ? "sm" : "lg"}
     >
       {mobile && (
-        <AppShell.Header>
+        <AppShell.Header
+          onClick={(e) => {
+            if (navHidden && !(e.target as HTMLElement).closest("button,a,input")) window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
           <MobileTopBar />
         </AppShell.Header>
       )}
@@ -509,7 +514,7 @@ function AppLayoutInner() {
       </AppShell.Navbar>
 
       {mobile && (
-        <AppShell.Footer>
+        <AppShell.Footer data-nav-hidden={navHidden || undefined}>
           <nav aria-label={t("Menu główne")} className="tabbar">
             {tabs.slice(0, 2).map((i) => (
               <TabLink key={i.to} item={i} active={isActivePath(i.to, location.pathname)} label={t(i.tab ?? i.label)} />
@@ -870,4 +875,30 @@ function AccountMenu({
       </Menu.Dropdown>
     </Menu>
   );
+}
+
+/** Telefon w poziomie: dolne menu chowa się przy przewijaniu w dół, wraca przy ruchu w górę, na górze i na końcu strony. */
+function useHideNavOnScroll(enabled: boolean) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (!enabled) return setHidden(false);
+    const land = window.matchMedia("(orientation: landscape)");
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const end = y + window.innerHeight >= document.documentElement.scrollHeight - 8;
+      if (!land.matches || y < 48 || end) setHidden(false);
+      else if (y > last + 4) setHidden(true);
+      else if (y < last - 4) setHidden(false);
+      last = y;
+    };
+    const onLand = () => setHidden(false);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    land.addEventListener("change", onLand);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      land.removeEventListener("change", onLand);
+    };
+  }, [enabled]);
+  return hidden;
 }

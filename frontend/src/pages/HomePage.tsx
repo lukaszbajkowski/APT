@@ -237,7 +237,7 @@ function TodayCard({ d, full }: { d: Dashboard; full: boolean }) {
         {full && q.isLoading ? (
           <Loading rows={3} />
         ) : rows.length === 0 ? (
-          <ListRow leading={<span className="ui-row-icon" aria-hidden><IconCircleCheck size={22} /></span>} title="Wszystko zrobione" description="Nic nie czeka na kadry. Najbliższe terminy zobaczysz niżej." />
+          <ListRow leading={<span className="ui-row-icon" aria-hidden><IconCircleCheck size={22} /></span>} title="Wszystko zrobione" description="Nic nie czeka na Ciebie. Najbliższe terminy zobaczysz niżej." />
         ) : (
           rows.map((r) => (
             <ListRow
@@ -271,7 +271,7 @@ function TodayCard({ d, full }: { d: Dashboard; full: boolean }) {
           compact
           icon={<IconCircleCheck size={26} />}
           title="Wszystko zrobione"
-          text="Nic nie czeka na kadry. Najbliższe terminy zobaczysz poniżej."
+          text="Nic nie czeka na Ciebie. Najbliższe terminy zobaczysz poniżej."
         />
       ) : (
         <Stack gap={0}>

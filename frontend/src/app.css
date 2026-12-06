@@ -1864,15 +1864,15 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-search-row > .mantine-TextInput-root{flex:1 1 180px;min-width:0}
 .ui-search-row > .ui-filterbar{display:flex!important;flex:0 0 auto;flex-wrap:wrap;gap:var(--s-3);min-width:0}
 .ui-search-row > .mantine-SegmentedControl-root{flex:none}
-.ui-search-row > .ui-filterbar > *{flex:0 0 136px;min-width:0}
-.ui-search-row > .ui-filterbar > :only-child{flex-basis:220px}
-.ui-search-row > .ui-filterbar > :is(.ui-saved-btn,:has(.ui-saved-btn)){flex:none}
+.ui-search-row > .ui-filterbar > *{flex:0 0 136px;width:136px;min-width:0}
+.ui-search-row > .ui-filterbar > :only-child{flex-basis:220px;width:220px}
+.ui-search-row > .ui-filterbar > :is(.ui-saved-btn,:has(.ui-saved-btn)){flex:none;width:auto}
 .ui-search-row .ui-saved-label{display:none}
 .ui-search-row .ui-saved-btn{padding-inline:0;width:36px}
 .ui-search-row .ui-saved-btn .mantine-Button-section{margin:0}
 .ui-search-row[data-wrapped] > .mantine-TextInput-root{flex-basis:100%}
 .ui-search-row[data-wrapped] > .ui-filterbar{flex:999 1 700px}
-.ui-search-row[data-wrapped] > .ui-filterbar > :not(.ui-saved-btn,:has(.ui-saved-btn)){flex:1 1 120px}
+.ui-search-row[data-wrapped] > .ui-filterbar > :not(.ui-saved-btn,:has(.ui-saved-btn)){flex:1 1 120px;width:auto}
 .ui-search-row[data-wrapped] > .mantine-SegmentedControl-root{display:flex;flex:1 1 auto;min-width:max-content}
 .ui-search-row[data-wrapped] > .mantine-SegmentedControl-root .mantine-SegmentedControl-control{flex:1 1 0}
 /* Lista w grupach (Wzornik): wiersz bez pola wyboru, po prawej statusy i „⋯” */

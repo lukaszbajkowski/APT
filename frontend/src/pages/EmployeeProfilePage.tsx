@@ -267,7 +267,7 @@ export function EmployeeProfilePage() {
       : null,
   );
 
-  if (employee.isLoading) return mobile ? <Loading /> : <DetailSkeleton />;
+  if (employee.isLoading) return mobile ? <Loading /> : <DetailSkeleton account={staff} />;
   if (employee.error || !employee.data)
     return employee.error instanceof ApiError && employee.error.status === 404 ? (
       // spoza zakresu roli albo usunięty: zwykły pusty stan z powrotem, nie czerwony błąd

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DangerAction, DangerZone, InfoRow, ListRow, Section, SheetHandle, StatusBadge, SectionHead, FormDialog } from "./Mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Button, Menu, CopyButton, Group, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Alert, Button, Menu, CopyButton, Group, Skeleton, Stack, Text, TextInput } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { IconAlertCircle, IconDots, IconKey, IconMail, IconMailOff, IconUserOff, IconDevices } from "@tabler/icons-react";
 
@@ -119,6 +119,30 @@ export function EmployeeAccountCard({ employeeId, contactEmail }: { employeeId: 
       confirmLabel: "Wyłącz konto",
       danger: true,
     }).then((ok) => ok && toggle.mutate(false));
+  if (acc.isLoading) {
+    // szkielet w kształcie konta czekającego na aktywację (najczęstszy stan) – bez „Bez konta” w trakcie ładowania
+    return mobile ? (
+      <Stack gap="lg" aria-busy="true" aria-label="Ładowanie">
+        <Section title="Konto w aplikacji">
+          <InfoRow label="Stan"><Skeleton height={20} width={140} radius="sm" /></InfoRow>
+          <InfoRow label="Login"><Skeleton height={14} width={90} /></InfoRow>
+        </Section>
+        <Skeleton height={42} radius="md" />
+      </Stack>
+    ) : (
+      <section className="ui-dsec" aria-busy="true" aria-label="Ładowanie">
+        <SectionHead title="Konto pracownika" />
+        <div className="ui-acct">
+          <Skeleton height={16} width={160} />
+          <Skeleton height={10} width="80%" mt={10} />
+          <Group gap={8} mt="sm" justify="flex-end">
+            <Skeleton height={30} width={190} radius="sm" />
+            <Skeleton height={30} width={30} radius="sm" />
+          </Group>
+        </div>
+      </section>
+    );
+  }
   if (mobile) {
     const resultBox = result && (
       <Alert color="green" variant="light" title={result.sent ? (mode === "device" ? "Link wysłany e-mailem" : "Zaproszenie wysłane e-mailem") : mode === "device" ? "Link „dodaj urządzenie”" : "Link do zaproszenia"}>

@@ -17,7 +17,7 @@ import { IconAlertTriangle, IconDots } from "@tabler/icons-react";
 import { Select } from "../components/AptSelect";
 import { useAuth } from "../auth";
 import { api, errorText, formatDateTime, ROLE_LABELS, type Role } from "../api";
-import { EmptyState, ErrorState, Loading } from "../components/States";
+import { EmptyState, ErrorState } from "../components/States";
 import {
   ActionSheet,
   Chips,
@@ -29,7 +29,11 @@ import {
   SwipePager,
   WrapRow,
 } from "../components/Mobile";
-import { GroupedList, type ListGroup } from "../components/GroupedList";
+import {
+  GroupedList,
+  GroupedListSkeleton,
+  type ListGroup,
+} from "../components/GroupedList";
 import { useConfirm } from "../lib/confirm";
 import { useIsPhone } from "../lib/device";
 
@@ -209,7 +213,7 @@ function UsersTab({ phone }: { phone: boolean }) {
     },
     onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
   });
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <GroupedListSkeleton groups={[5, 2]} phone={phone} />;
   if (q.error)
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const rows = q.data ?? [];
@@ -391,7 +395,8 @@ function PeselTab({ days, phone }: { days: string; phone: boolean }) {
     queryFn: () => api<PeselReport>(`/access-review/pesel?days=${days}`),
   });
   const [open, setOpen] = useState<string[]>([]);
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading)
+    return <GroupedListSkeleton groups={[2, 5]} phone={phone} end={false} />;
   if (q.error)
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const d = q.data;
@@ -439,7 +444,7 @@ function PeselTab({ days, phone }: { days: string; phone: boolean }) {
             count: times(d.recent.length),
             more: rec.more,
             rows: rec.shown.map((e, i) => ({
-              key: i,
+              key: `r${i}`,
               name: e.name ?? `Pracownik nr ${e.number ?? e.employee_id}`,
               meta: [
                 e.number ? `nr ${e.number}` : null,
@@ -458,7 +463,7 @@ function PeselTab({ days, phone }: { days: string; phone: boolean }) {
       count: `${d.report_views.length} ${d.report_views.length === 1 ? "wejście" : "wejść"}`,
       more: vw.more,
       rows: vw.shown.map((v, i) => ({
-        key: i,
+        key: `v${i}`,
         name: v.username ?? "—",
         meta: formatDateTime(v.ts),
       })),

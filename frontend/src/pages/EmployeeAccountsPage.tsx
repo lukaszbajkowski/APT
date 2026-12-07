@@ -36,7 +36,7 @@ import {
   SwipePager,
   WrapRow,
 } from "../components/Mobile";
-import { GroupedList } from "../components/GroupedList";
+import { GroupedList, GroupedListSkeleton } from "../components/GroupedList";
 import { useIsPhone } from "../lib/device";
 
 type Status = "none" | "pending" | "active" | "disabled";
@@ -559,7 +559,7 @@ export function EmployeeAccountsPage() {
         {all.isError && (
           <ErrorState error={all.error} onRetry={() => all.refetch()} />
         )}
-        {all.isLoading && <Loading />}
+        {all.isLoading && <GroupedListSkeleton groups={[3, 5]} phone={true} />}
         {all.data && (
           <SwipePager
             index={TABS.findIndex((t) => t.value === status)}
@@ -693,7 +693,7 @@ export function EmployeeAccountsPage() {
       {all.isError && (
         <ErrorState error={all.error} onRetry={() => all.refetch()} />
       )}
-      {all.isLoading && <Loading />}
+      {all.isLoading && <GroupedListSkeleton groups={[3, 5]} />}
       {all.data && shown.length === 0 && (
         <EmptyState compact title={emptyTitle(status)} text={emptyText} />
       )}

@@ -1,3 +1,4 @@
+import { Skeleton } from "@mantine/core";
 import type { ReactNode } from "react";
 
 export type GroupedRow = {
@@ -82,6 +83,41 @@ export function GroupedList({
   ) : (
     <div className={bare ? "ui-cl-paper ui-cl-bare" : "ui-cl-paper"}>
       {list}
+    </div>
+  );
+}
+
+/** Szkielet „Listy w grupach”: ten sam układ (te same klasy), w miejscu tekstu – paski. */
+export function GroupedListSkeleton({
+  groups = [3, 2],
+  phone,
+  end = true,
+}: {
+  groups?: number[];
+  phone?: boolean;
+  end?: boolean;
+}) {
+  return (
+    <div aria-busy="true" aria-label="Ładowanie" {...({ inert: "" } as object)}>
+      <GroupedList
+        label="Ładowanie"
+        phone={phone}
+        groups={groups.map((n, gi) => ({
+          key: String(gi),
+          label: <Skeleton height={14} width={140} my={4} />,
+          count: <Skeleton height={10} width={60} mt={4} />,
+          rows: Array.from({ length: n }, (_, i) => ({
+            key: `${gi}-${i}`,
+            name: (
+              <Skeleton height={14} width={`${45 - (i % 3) * 8}%`} my={4} />
+            ),
+            meta: <Skeleton height={10} width="30%" mt={4} />,
+            end: end ? (
+              <Skeleton height={20} width={72} radius="sm" />
+            ) : undefined,
+          })),
+        }))}
+      />
     </div>
   );
 }

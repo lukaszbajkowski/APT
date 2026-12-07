@@ -186,7 +186,8 @@ export function RowsSkeleton({ rows = 2 }: { rows?: number }) {
 }
 
 /** Szkielet całej karty pracownika na komputerze – ten sam układ co gotowa strona, bez skoku po wczytaniu. */
-export function DetailSkeleton() {
+/** `account`: z sekcją „Konto pracownika” (kadry i administrator widzą ją w prawej kolumnie). */
+export function DetailSkeleton({ account = false }: { account?: boolean } = {}) {
   const section = (rows: number, key: string) => (
     <section className="ui-dsec" key={key}>
       <Skeleton height={16} width={160} />
@@ -222,7 +223,22 @@ export function DetailSkeleton() {
       </header>
       <div className="ui-detail-cols">
         <div className="ui-detail-main">{[section(2, "a"), section(2, "b"), section(1, "c"), section(1, "d")]}</div>
-        <aside className="ui-detail-side">{[side(4, "e"), side(4, "f"), side(2, "g")]}</aside>
+        <aside className="ui-detail-side">
+          {[side(4, "e"), side(4, "f"), side(2, "g")]}
+          {account && (
+            <section className="ui-dsec">
+              <Skeleton height={16} width={160} />
+              <div className="ui-acct">
+                <Skeleton height={16} width={160} />
+                <Skeleton height={10} width="80%" mt={10} />
+                <Group gap={8} mt="sm" justify="flex-end">
+                  <Skeleton height={30} width={190} radius="sm" />
+                  <Skeleton height={30} width={30} radius="sm" />
+                </Group>
+              </div>
+            </section>
+          )}
+        </aside>
       </div>
     </div>
   );

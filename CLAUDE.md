@@ -74,6 +74,10 @@ bez czekania na komendę `/ui-ux-pro-max`. Jego wyniki to rekomendacje: reguły 
 - **Edytor listy** (lista w grupach z przeciąganiem + panel / arkusz wybranej pozycji – edycja szablonu, Słowniki,
   Checklisty): wymiary i zasady w `docs/wzorzec-edytor-listy.md`. Przy tworzeniu nowego takiego ekranu albo przeróbce
   istniejącego najpierw zapytaj właściciela, czy robimy go jak edycję szablonu; po zgodzie trzymaj się pliku co do piksela.
+- **Szkielet razem z ekranem** (prośba właściciela): każda zaakceptowana zmiana układu ekranu, listy albo sekcji od razu
+  zmienia też jej szkielet ładowania – ten sam kształt co gotowa treść (dla „Listy w grupach” `GroupedListSkeleton`
+  z tymi samymi klasami), bez ogólnego `Loading` i bez stanu „pusto” / „brak” w trakcie ładowania. Sprawdzenie: zrzuty
+  „ładowanie” z `ui-check` – treść po wczytaniu w tym samym miejscu.
 - Żywa dokumentacja: ekran „Wzornik” (`/wzornik`).
 
 ## Samodzielna praca (prośba właściciela)

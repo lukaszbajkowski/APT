@@ -140,13 +140,13 @@ function printQr(rows: Sent[]) {
       const qr = qrcode(0, "M");
       qr.addData(r.link as string);
       qr.make();
-      return `<section><h2>${esc(r.name)}</h2><p>Zeskanuj kod telefonem, który będzie Twoim kluczem, i załóż konto w aplikacji APT iD. Kod jest ważny 7 dni i działa tylko raz.</p>${qr.createSvgTag({ cellSize: 5, margin: 0, scalable: true })}<small>${esc(r.link as string)}</small></section>`;
+      return `<section><h2>${esc(r.name)}</h2><p>Zeskanuj kod telefonem, który będzie Twoim kluczem, i załóż konto w aplikacji APT iD. Kod jest ważny 7 dni i działa tylko raz.</p>${qr.createSvgTag({ cellSize: 5, margin: 4, scalable: true })}<small>${esc(r.link as string)}</small></section>`;
     })
     .join("");
   const w = window.open("", "_blank");
   if (!w) return;
   w.document.write(
-    `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Zaproszenia do konta</title><style>body{font-family:system-ui,sans-serif;margin:0}section{page-break-after:always;padding:48px;max-width:560px}h2{font-size:26px;margin:0 0 12px}p{font-size:15px;line-height:22px}svg{width:240px;height:240px;margin:24px 0;display:block}small{font-size:13px;word-break:break-all;color:#555}</style></head><body>${cards}</body></html>`,
+    `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Zaproszenia do konta</title><style>body{font-family:system-ui,sans-serif;margin:0}section{page-break-after:always;padding:48px;max-width:560px}h2{font-size:26px;margin:0 0 12px}p{font-size:15px;line-height:22px}svg{width:272px;height:272px;margin:8px 0 8px -16px;display:block}small{font-size:13px;word-break:break-all;color:#555}</style></head><body>${cards}</body></html>`,
   );
   w.document.close();
   w.focus();

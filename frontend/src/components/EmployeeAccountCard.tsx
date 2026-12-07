@@ -3,7 +3,7 @@ import { DangerAction, DangerZone, InfoRow, ListRow, Section, SheetHandle, Statu
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Alert, Button, Menu, CopyButton, Group, Stack, Text, TextInput } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
-import { IconAlertCircle, IconDots, IconKey, IconMail, IconUserOff, IconDevices } from "@tabler/icons-react";
+import { IconAlertCircle, IconDots, IconKey, IconMail, IconMailOff, IconUserOff, IconDevices } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime } from "../api";
 import { useConfirm } from "../lib/confirm";
@@ -82,7 +82,28 @@ export function EmployeeAccountCard({ employeeId, contactEmail }: { employeeId: 
     onError: (e) => setError(errorText(e)),
   });
 
+  const cancel = useMutation({
+    mutationFn: () => api<Account>(`/employees/${employeeId}/account/invite/cancel`, { method: "POST" }),
+    onSuccess: (r) => {
+      setError(null);
+      setResult(null);
+      qc.setQueryData(key, r);
+      void qc.invalidateQueries({ queryKey: ["employee-accounts"] });
+    },
+    onError: (e) => setError(errorText(e)),
+  });
+
   const a = acc.data;
+  const canCancel = !!a && a.exists && a.active && !a.has_passkey && a.invite_pending;
+  const askCancel = () =>
+    confirm({
+      title: "Wycofać zaproszenie?",
+      message: a?.last_login_at
+        ? "Wysłany link przestanie działać. Zaprosić można ponownie w każdej chwili."
+        : "Wysłany link przestanie działać, a pracownik wróci do „Bez konta”. Zaprosić można ponownie w każdej chwili.",
+      confirmLabel: "Wycofaj zaproszenie",
+      danger: true,
+    }).then((ok) => ok && cancel.mutate());
   const activated = !!a && a.has_passkey;
   const askReset = () =>
     confirm({
@@ -190,6 +211,7 @@ export function EmployeeAccountCard({ employeeId, contactEmail }: { employeeId: 
         )}
         {a?.exists && a.active && (
           <DangerZone>
+            {canCancel && <DangerAction label="Wycofaj zaproszenie" description="Wysłany link przestanie działać." loading={cancel.isPending} onClick={askCancel} />}
             {activated && <DangerAction label="Zresetuj dostęp" description="Np. po zgubieniu telefonu. Stare klucze przestaną działać – trzeba będzie wysłać nowe zaproszenie." loading={reset.isPending} onClick={askReset} />}
             <DangerAction label="Wyłącz konto" description="Pracownik nie zaloguje się, dopóki go nie włączysz. Dane zostają w kartotece." loading={toggle.isPending} onClick={askDisable} />
           </DangerZone>
@@ -274,6 +296,12 @@ export function EmployeeAccountCard({ employeeId, contactEmail }: { employeeId: 
                     >
                       Zresetuj dostęp
                       <Text size="xs" c="dimmed">Np. po zgubieniu telefonu</Text>
+                    </Menu.Item>
+                  )}
+                  {canCancel && (
+                    <Menu.Item color="red" leftSection={<IconMailOff size={16} />} onClick={askCancel}>
+                      Wycofaj zaproszenie
+                      <Text size="xs" c="dimmed">Wysłany link przestanie działać</Text>
                     </Menu.Item>
                   )}
                   <Menu.Item color="red" leftSection={<IconUserOff size={16} />} onClick={askDisable}>

@@ -489,3 +489,17 @@ def test_device_link_is_not_a_password_reset_link(hr, emp):
         ).status_code
         == 400
     )
+
+
+def test_cancel_invite(hr, emp, client, make_user):
+    token = _invite(hr, emp)
+    r = hr.post(f"/api/employees/{emp}/account/invite/cancel")
+    assert r.status_code == 200, r.text
+    rows = {x["employee_id"]: x for x in hr.get("/api/employee-accounts").json()}
+    assert rows[emp]["status"] == "none"
+    r = hr.get(f"/api/auth/invite/{token}")
+    assert r.status_code in (404, 410)
+    assert hr.post(f"/api/employees/{emp}/account/invite/cancel").status_code == 409
+    make_user("kier4", Role.manager)
+    login(client, "kier4")
+    assert client.post(f"/api/employees/{emp}/account/invite/cancel").status_code == 403

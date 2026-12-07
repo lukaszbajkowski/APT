@@ -1,5 +1,7 @@
+import { notifications } from "@mantine/notifications";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useConfirm } from "../lib/confirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -163,6 +165,25 @@ export function EmployeeAccountsPage() {
   const mobile = useIsPhone();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const cancel = useMutation({
+    mutationFn: (id: number) =>
+      api(`/employees/${id}/account/invite/cancel`, { method: "POST" }),
+    onSuccess: () => {
+      notifications.show({ color: "green", message: "Zaproszenie wycofane." });
+      void qc.invalidateQueries({ queryKey: ["employee-accounts"] });
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
+  });
+  const rowCancel = (r: Row) =>
+    confirm({
+      title: "Wycofać zaproszenie?",
+      message: r.last_login_at
+        ? `Wysłany link przestanie działać. Zaprosić można ponownie w każdej chwili.`
+        : `Wysłany link przestanie działać, a ${r.name} wróci do „Bez konta”. Zaprosić można ponownie w każdej chwili.`,
+      confirmLabel: "Wycofaj zaproszenie",
+      danger: true,
+    }).then((ok) => ok && cancel.mutate(r.employee_id));
 
   const all = useQuery({
     queryKey: ["employee-accounts", q, "all"],
@@ -600,6 +621,20 @@ export function EmployeeAccountsPage() {
                         },
                       ]
                     : []),
+                  ...(sheet.status === "pending"
+                    ? [
+                        {
+                          label: "Wycofaj zaproszenie",
+                          description: "Link przestanie działać",
+                          danger: true,
+                          onClick: () => {
+                            const r = sheet;
+                            setSheet(null);
+                            void rowCancel(r);
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     label: "Otwórz konto w karcie pracownika",
                     onClick: () => card(sheet),
@@ -676,21 +711,34 @@ export function EmployeeAccountsPage() {
               name: r.name,
               meta: meta(r),
               end: badge(r),
-              menu: canInvite(r) ? (
-                <Button
-                  variant="default"
-                  size="compact-sm"
-                  loading={
-                    invite.isPending &&
-                    invite.variables?.length === 1 &&
-                    invite.variables[0] === r.employee_id
-                  }
-                  onClick={() => rowInvite(r)}
-                  aria-label={`${inviteLabel(r)}: ${r.name}`}
-                >
-                  {inviteLabel(r)}
-                </Button>
-              ) : undefined,
+              menu:
+                r.status === "pending" ? (
+                  <Button
+                    variant="default"
+                    size="compact-sm"
+                    loading={
+                      cancel.isPending && cancel.variables === r.employee_id
+                    }
+                    onClick={() => void rowCancel(r)}
+                    aria-label={`Wycofaj zaproszenie: ${r.name}`}
+                  >
+                    Wycofaj
+                  </Button>
+                ) : canInvite(r) ? (
+                  <Button
+                    variant="default"
+                    size="compact-sm"
+                    loading={
+                      invite.isPending &&
+                      invite.variables?.length === 1 &&
+                      invite.variables[0] === r.employee_id
+                    }
+                    onClick={() => rowInvite(r)}
+                    aria-label={`${inviteLabel(r)}: ${r.name}`}
+                  >
+                    {inviteLabel(r)}
+                  </Button>
+                ) : undefined,
             })),
           }))}
         />

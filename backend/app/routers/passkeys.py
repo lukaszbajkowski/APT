@@ -703,6 +703,32 @@ def invite_account(
     return InviteOut(link=link, sent=sent, account=_account_out(db, e))
 
 
+@router.post("/employees/{employee_id}/account/invite/cancel", response_model=AccountOut)
+def cancel_invite(employee_id: int, ctx: StaffAuth, request: Request, db: DbSession) -> AccountOut:
+    """Wycofuje zaproszenie: link przestaje działać; nieużywane konto znika (wraca „Bez konta”)."""
+    e = _employee_or_404(db, employee_id)
+    user = db.scalar(select(User).where(User.employee_id == e.id, User.role == Role.employee))
+    if user is None or _has_access(db, user):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="To konto nie czeka na aktywację.")
+    db.execute(
+        PasswordToken.__table__.update()
+        .where(PasswordToken.user_id == user.id, PasswordToken.used_at.is_(None))
+        .values(used_at=utcnow())
+    )
+    if user.last_login_at is None:
+        db.execute(User.__table__.delete().where(User.id == user.id))
+    audit(
+        db,
+        request,
+        "employee_account_invite_cancelled",
+        user=ctx.user,
+        entity_type="employee",
+        entity_id=e.id,
+    )
+    db.commit()
+    return _account_out(db, e)
+
+
 class BulkInviteIn(BaseModel):
     employee_ids: list[int] = Field(min_length=1, max_length=500)
 

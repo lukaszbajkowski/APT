@@ -125,7 +125,7 @@ const LIMIT = 5;
 function meta(r: UserReview) {
   const seen = r.last_login_at
     ? `ostatnio ${formatDateTime(r.last_login_at)}`
-    : "nigdy się nie logował(-a)";
+    : "nigdy się nie logował(\u2060-\u2060a)";
   const where =
     r.role === "manager"
       ? r.scope.length

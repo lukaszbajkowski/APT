@@ -107,6 +107,9 @@ Nie pisz „gotowe”, dopóki nie przejdziesz tej listy dla każdego zmienioneg
    że zmiana dotyczy tylko jednego układu (np. „to tylko komputer”) – nie zawężaj listy własnym przypuszczeniem,
    sprawdź i napisz wynik dla każdego urządzenia. Interakcje dotykowe
    (przytrzymanie, przeciąganie, arkusze od dołu) sprawdzaj na telefonie i tablecie.
+   **Funkcje serwera – jedno urządzenie** (prośba właściciela): sprawdzanie działania po stronie serwera (wysyłka
+   e-maili, linki, uprawnienia, zapisy) rób raz, na jednym urządzeniu – wynik nie zależy od ekranu. Wszystkie urządzenia
+   tylko wtedy, gdy zmienia się to, co widać albo jak się tego używa.
    **Oba motywy tylko przy kolorach**: jasny i ciemny sprawdzaj, gdy zmiana dotyka tego, co zależy od motywu
    (kolory, tła, obramowania, cienie, kontrast, nowe elementy na ekranie). Zmiany niezależne od kolorystyki
    (ruch, kąty, odstępy, układ, logika) – jeden motyw (`--schemes light`), wszystkie urządzenia.

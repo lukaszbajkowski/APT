@@ -461,7 +461,7 @@ export function EmployeeAccountsPage() {
                     <CopyButton value={r.link}>
                       {({ copied, copy }) => (
                         <Button
-                          variant="subtle"
+                          variant="default"
                           size="compact-sm"
                           onClick={copy}
                           aria-label={`Kopiuj link: ${r.name}`}
@@ -679,7 +679,7 @@ export function EmployeeAccountsPage() {
               end: badge(r),
               menu: canInvite(r) ? (
                 <Button
-                  variant="subtle"
+                  variant="default"
                   size="compact-sm"
                   loading={
                     invite.isPending &&

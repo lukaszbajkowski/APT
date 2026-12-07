@@ -14,6 +14,8 @@ export type ListGroup = {
   label: ReactNode;
   count: ReactNode;
   rows: GroupedRow[];
+  /** Ostatni wiersz grupy: np. „Pokaż wszystkie (n)”. */
+  more?: ReactNode;
 };
 
 /**
@@ -44,7 +46,7 @@ export function GroupedList({
             key={r.key}
             role="listitem"
             className="ui-cl-row"
-            data-glast={i === g.rows.length - 1 || undefined}
+            data-glast={(!g.more && i === g.rows.length - 1) || undefined}
           >
             <div className="ui-cl-line">
               <button type="button" className="ui-cl-pick" onClick={r.onClick}>
@@ -58,6 +60,18 @@ export function GroupedList({
             </div>
           </div>
         )),
+        ...(g.more
+          ? [
+              <div
+                key={`m:${g.key}`}
+                role="listitem"
+                className="ui-cl-row"
+                data-glast
+              >
+                <div className="ui-cl-more">{g.more}</div>
+              </div>,
+            ]
+          : []),
       ])}
     </div>
   );

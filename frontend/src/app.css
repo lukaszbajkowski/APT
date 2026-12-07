@@ -1880,6 +1880,8 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 .ui-cl-line > .ui-cl-pick{grid-template-columns:minmax(0,1fr) auto}
 .ui-cl-line > :last-child:not(.ui-cl-pick){margin-right:var(--s-2)}
 .ui-cl-line > .mantine-Button-root:last-child{margin-right:var(--s-4)}
+/* „Pokaż wszystkie (n)” na końcu grupy listy w grupach */
+.ui-cl-more{padding:var(--s-1) var(--s-2) var(--s-2)}
 .ui-cl-cb{width:18px;height:18px;flex:none;border:1.5px solid var(--mantine-color-default-border);border-radius:var(--mantine-radius-xs);background:var(--apt-surface)}
 /* zaznaczone (lista do zaznaczania, Wzornik): wypełnione orzechem, ✓ w kolorze tekstu na orzechu */
 .ui-cl-cb{display:grid;place-items:center}

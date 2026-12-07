@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.audit import audit
 from app.deps import AdminAuth, DbSession, utcnow
-from app.models import Agency, AuditLog, Department, Role, User, WebauthnCredential
+from app.models import Agency, AuditLog, Department, Employee, Role, User, WebauthnCredential
 
 router = APIRouter(prefix="/api/access-review", tags=["access-review"])
 
@@ -57,6 +57,8 @@ def users(ctx: AdminAuth, db: DbSession) -> list[UserReview]:
                 flags.append(f"brak logowania od {days} dni")
             if u.role in (Role.admin, Role.hr) and not u.mfa_enabled and not keys.get(u.id):
                 flags.append("brak logowania dwuetapowego")
+            if u.role == Role.manager and not u.scopes:
+                flags.append("brak wydziałów")
             if u.role == Role.admin:
                 flags.append("pełne uprawnienia")
             if not u.email:
@@ -87,6 +89,7 @@ def users(ctx: AdminAuth, db: DbSession) -> list[UserReview]:
 
 class PeselUser(BaseModel):
     username: str
+    full_name: str | None = None
     views: int
     employees: int
     last_at: str
@@ -97,6 +100,7 @@ class PeselEvent(BaseModel):
     username: str | None
     employee_id: str | None
     number: str | None
+    name: str | None = None
 
 
 class ReportView(BaseModel):
@@ -141,12 +145,34 @@ def pesel_access(
         .order_by(AuditLog.ts.desc(), AuditLog.id.desc())
         .limit(50)
     )
+    recent = list(recent)
+    ids = {int(r.entity_id) for r in recent if r.entity_id and r.entity_id.isdigit()}
+    names = (
+        {
+            e.id: f"{e.last_name} {e.first_name}"
+            for e in db.scalars(select(Employee).where(Employee.id.in_(ids)))
+        }
+        if ids
+        else {}
+    )
+    full = dict(
+        db.execute(
+            select(User.username, User.full_name).where(User.username.in_([r[0] for r in agg if r[0]]))
+        ).all()
+    )
     return PeselReport(
         days=days,
         total=sum(r[1] for r in agg),
         report_views=[ReportView(ts=v.ts.isoformat(), username=v.username) for v in views],
         users=[
-            PeselUser(username=r[0] or "?", views=r[1], employees=r[2], last_at=r[3].isoformat()) for r in agg
+            PeselUser(
+                username=r[0] or "?",
+                full_name=full.get(r[0]),
+                views=r[1],
+                employees=r[2],
+                last_at=r[3].isoformat(),
+            )
+            for r in agg
         ],
         recent=[
             PeselEvent(
@@ -154,6 +180,7 @@ def pesel_access(
                 username=r.username,
                 employee_id=r.entity_id,
                 number=(r.details or {}).get("number"),
+                name=names.get(int(r.entity_id)) if r.entity_id and r.entity_id.isdigit() else None,
             )
             for r in recent
         ],

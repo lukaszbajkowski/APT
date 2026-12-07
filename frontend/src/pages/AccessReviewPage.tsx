@@ -1,19 +1,38 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Group, SegmentedControl, Stack, Table, Text, Title, Paper } from "@mantine/core";
-import { Select } from "../components/AptSelect";
-
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Group,
+  Menu,
+  SegmentedControl,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { IconAlertTriangle, IconDots } from "@tabler/icons-react";
 
+import { Select } from "../components/AptSelect";
 import { useAuth } from "../auth";
 import { api, errorText, formatDateTime, ROLE_LABELS, type Role } from "../api";
-import { ErrorState, Loading } from "../components/States";
-import { IconAlertTriangle } from "@tabler/icons-react";
-import { badgeTone, ActionSheet, Chips, CompactEmpty, ListRow, PageHead, PickSheet, Section, Segments, StatusBadge, SwipePager, cap, PageTitle } from "../components/Mobile";
+import { EmptyState, ErrorState, Loading } from "../components/States";
+import {
+  ActionSheet,
+  Chips,
+  PageHead,
+  PageTitle,
+  PickSheet,
+  Segments,
+  StatusBadge,
+  SwipePager,
+  WrapRow,
+} from "../components/Mobile";
+import { GroupedList, type ListGroup } from "../components/GroupedList";
 import { useConfirm } from "../lib/confirm";
 import { useIsPhone } from "../lib/device";
 
-const useMobile = () => useIsPhone();
 const PERIODS = [
   { value: "7", label: "Ostatnie 7 dni" },
   { value: "30", label: "Ostatnie 30 dni" },
@@ -39,310 +58,507 @@ interface PeselReport {
   days: number;
   total: number;
   report_views: { ts: string; username: string | null }[];
-  users: { username: string; views: number; employees: number; last_at: string }[];
-  recent: { ts: string; username: string | null; employee_id: string | null; number: string | null }[];
+  users: {
+    username: string;
+    full_name: string | null;
+    views: number;
+    employees: number;
+    last_at: string;
+  }[];
+  recent: {
+    ts: string;
+    username: string | null;
+    employee_id: string | null;
+    number: string | null;
+    name: string | null;
+  }[];
 }
 
-function UsersTab() {
+const accounts = (n: number) =>
+  `${n} ${n === 1 ? "konto" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "konta" : "kont"}`;
+const people = (n: number) =>
+  `${n} ${n === 1 ? "osoba" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "osoby" : "osób"}`;
+const times = (n: number) =>
+  `${n} ${n === 1 ? "odsłonięcie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "odsłonięcia" : "odsłonięć"}`;
+
+const unused = (r: UserReview) =>
+  r.flags.some(
+    (f) => f.startsWith("nigdy") || f.startsWith("brak logowania od"),
+  );
+const noMfa = (r: UserReview) =>
+  r.flags.includes("brak logowania dwuetapowego");
+const noScope = (r: UserReview) => r.flags.includes("brak wydziałów");
+
+type Key = "unused" | "mfa" | "scope" | "ok" | "off";
+const GROUPS: { key: Key; label: string; hint: string }[] = [
+  {
+    key: "unused",
+    label: "Nieużywane",
+    hint: "nie logowały się albo dawno nie",
+  },
+  {
+    key: "mfa",
+    label: "Bez logowania dwuetapowego",
+    hint: "dostęp do danych osobowych",
+  },
+  {
+    key: "scope",
+    label: "Kierownik bez wydziałów",
+    hint: "loguje się, ale nic nie widzi",
+  },
+  { key: "ok", label: "W porządku", hint: "" },
+  { key: "off", label: "Wyłączone", hint: "" },
+];
+const groupOf = (r: UserReview): Key =>
+  !r.is_active
+    ? "off"
+    : unused(r)
+      ? "unused"
+      : noMfa(r)
+        ? "mfa"
+        : noScope(r)
+          ? "scope"
+          : "ok";
+const FOLDED: Key[] = ["ok", "off"];
+const LIMIT = 5;
+
+function meta(r: UserReview) {
+  const seen = r.last_login_at
+    ? `ostatnio ${formatDateTime(r.last_login_at)}`
+    : "nigdy się nie logował(-a)";
+  const where =
+    r.role === "manager"
+      ? r.scope.length
+        ? r.scope.join(", ")
+        : "bez wydziałów"
+      : r.role === "agency"
+        ? r.scope.join(", ")
+        : r.role === "admin"
+          ? "pełne uprawnienia"
+          : null;
+  return [ROLE_LABELS[r.role] ?? r.role, r.username, where, seen]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function badges(r: UserReview, g: Key): ReactNode {
+  const out: ReactNode[] = [];
+  if (g === "off") return <StatusBadge tone="neutral">Wyłączone</StatusBadge>;
+  if (g !== "unused" && unused(r))
+    out.push(
+      <StatusBadge key="u" tone="warn">
+        Nieużywane
+      </StatusBadge>,
+    );
+  if (noMfa(r))
+    out.push(
+      <StatusBadge key="m" tone="warn">
+        Brak 2FA
+      </StatusBadge>,
+    );
+  else if (r.mfa || r.passkeys)
+    out.push(
+      <StatusBadge key="m" tone="ok">
+        2FA włączone
+      </StatusBadge>,
+    );
+  if (noScope(r))
+    out.push(
+      <StatusBadge key="s" tone="warn">
+        Bez wydziałów
+      </StatusBadge>,
+    );
+  return out.length ? (
+    <Stack gap={4} align="flex-start">
+      {out}
+    </Stack>
+  ) : undefined;
+}
+
+function UsersTab({ phone }: { phone: boolean }) {
   const qc = useQueryClient();
   const { me } = useAuth();
-  const q = useQuery({ queryKey: ["access-users"], queryFn: () => api<UserReview[]>("/access-review/users") });
-  const disable = useMutation({
-    mutationFn: (id: number) => api(`/users/${id}`, { method: "PATCH", body: { is_active: false } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["access-users"] });
-      notifications.show({ color: "green", message: "Konto wyłączone." });
-    },
-  });
-  const mobile = useMobile();
+  const navigate = useNavigate();
   const confirm = useConfirm();
+  const q = useQuery({
+    queryKey: ["access-users"],
+    queryFn: () => api<UserReview[]>("/access-review/users"),
+  });
+  const [open, setOpen] = useState<Key[]>([]);
   const [sel, setSel] = useState<UserReview | null>(null);
+  const setActive = useMutation({
+    mutationFn: async ({ ids, active }: { ids: number[]; active: boolean }) => {
+      for (const id of ids)
+        await api(`/users/${id}`, {
+          method: "PATCH",
+          body: { is_active: active },
+        });
+      return { n: ids.length, active };
+    },
+    onSuccess: ({ n, active }) => {
+      void qc.invalidateQueries({ queryKey: ["access-users"] });
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      notifications.show({
+        color: "green",
+        message: active
+          ? "Konto włączone."
+          : n === 1
+            ? "Konto wyłączone."
+            : `Wyłączono ${accounts(n)}.`,
+      });
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
+  });
   if (q.isLoading) return <Loading />;
-  if (q.error) return <Alert color="red">{errorText(q.error)}</Alert>;
+  if (q.error)
+    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const rows = q.data ?? [];
-  const attention = rows.filter((r) => r.flags.some((f) => f !== "pełne uprawnienia")).length;
-  const canDisable = (r: UserReview) => r.is_active && r.id !== me?.user.id && r.flags.some((f) => f.startsWith("brak logowania od") || f.startsWith("nigdy"));
-  if (mobile)
-    return (
-      <Section title={`Konta funkcyjne · ${rows.length}${attention ? ` · wymaga uwagi: ${attention}` : ""}`}>
-        {rows.length === 0 && <CompactEmpty title="Brak kont" />}
-        {rows.map((r) => {
-          const warn = r.flags.filter((f) => f !== "pełne uprawnienia");
-          return (
-            <ListRow
-              key={r.id}
-              muted={!r.is_active}
-              title={r.full_name}
-              description={
-                <>
-                  {[ROLE_LABELS[r.role] ?? r.role, r.scope.length ? r.scope.join(", ") : null, r.last_login_at ? `ostatnio ${formatDateTime(r.last_login_at)}` : "nigdy się nie logował", `2FA: ${r.mfa ? "tak" : "nie"}`].filter(Boolean).join(" · ")}
-                  {warn.length > 0 && (
-                    <span className="ui-warn-line">
-                      <IconAlertTriangle size={12} stroke={2.6} aria-hidden /> {cap(warn.join(", "))}
-                    </span>
-                  )}
-                </>
-              }
-              trailing={!r.is_active ? <StatusBadge tone="neutral">Wyłączone</StatusBadge> : warn.length ? <StatusBadge tone="warn">Uwaga</StatusBadge> : <StatusBadge tone="ok">OK</StatusBadge>}
-              onClick={canDisable(r) ? () => setSel(r) : undefined}
-            />
-          );
-        })}
-        <ActionSheet
-          opened={!!sel}
-          onClose={() => setSel(null)}
-          title={sel?.full_name ?? ""}
-          subtitle={sel ? cap(sel.flags.join(", ")) : undefined}
-          actions={
-            sel
-              ? [
-                  {
-                    label: "Wyłącz konto",
-                    description: "Użytkownik nie zaloguje się, dopóki go nie włączysz",
-                    danger: true,
-                    onClick: () => {
-                      const r = sel;
-                      confirm({ title: "Wyłączyć konto?", message: `${r.full_name} (${r.username}) nie zaloguje się do aplikacji.`, confirmLabel: "Wyłącz", danger: true }).then((ok) => ok && disable.mutate(r.id));
-                    },
-                  },
-                ]
-              : []
-          }
-        />
-      </Section>
+  const isMe = (r: UserReview) => r.id === me?.user.id;
+  const stale = rows.filter((r) => r.is_active && unused(r) && !isMe(r));
+
+  const disableOne = (r: UserReview) =>
+    confirm({
+      title: "Wyłączyć konto?",
+      message: `${r.full_name} (${r.username}) nie zaloguje się, dopóki nie włączysz konta ponownie.`,
+      confirmLabel: "Wyłącz konto",
+      danger: true,
+    }).then((ok) => ok && setActive.mutate({ ids: [r.id], active: false }));
+  const disableStale = () =>
+    confirm({
+      title: `Wyłączyć ${accounts(stale.length)}?`,
+      message: `${stale.map((r) => r.full_name).join(", ")}. Te osoby nie zalogują się, dopóki nie włączysz kont ponownie (w „Użytkownikach” albo tutaj, w grupie „Wyłączone”).`,
+      confirmLabel: `Wyłącz (${stale.length})`,
+      danger: true,
+    }).then(
+      (ok) =>
+        ok && setActive.mutate({ ids: stale.map((r) => r.id), active: false }),
     );
+
+  const actions = (r: UserReview) => [
+    {
+      label: "Edytuj w Użytkownikach",
+      description: "Rola, wydziały, hasło, logowanie dwuetapowe",
+      onClick: () =>
+        navigate(r.is_active ? "/uzytkownicy" : "/uzytkownicy/wylaczeni"),
+    },
+    ...(isMe(r)
+      ? []
+      : r.is_active
+        ? [
+            {
+              label: "Wyłącz konto",
+              description: "Nie zaloguje się, dopóki go nie włączysz",
+              danger: true,
+              onClick: () => disableOne(r),
+            },
+          ]
+        : [
+            {
+              label: "Włącz konto",
+              description: "Znów będzie mógł się zalogować",
+              onClick: () => setActive.mutate({ ids: [r.id], active: true }),
+            },
+          ]),
+  ];
+
+  const groups: ListGroup[] = GROUPS.map((g) => ({
+    g,
+    list: rows.filter((r) => groupOf(r) === g.key),
+  }))
+    .filter(({ list }) => list.length)
+    .map(({ g, list }) => {
+      const folded = !open.includes(g.key);
+      const shown =
+        FOLDED.includes(g.key) && folded
+          ? []
+          : g.key === "unused" && folded && list.length > LIMIT
+            ? list.slice(0, LIMIT)
+            : list;
+      const hidden = list.length - shown.length;
+      return {
+        key: g.key,
+        label: g.label,
+        count: [accounts(list.length), g.hint].filter(Boolean).join(" – "),
+        more: hidden ? (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            onClick={() => setOpen((o) => [...o, g.key])}
+          >
+            {shown.length
+              ? `Pokaż wszystkie (${list.length})`
+              : `Pokaż (${list.length})`}
+          </Button>
+        ) : undefined,
+        rows: shown.map((r) => ({
+          key: r.id,
+          label: phone ? `Akcje: ${r.full_name}` : undefined,
+          onClick: phone
+            ? () => setSel(r)
+            : () =>
+                navigate(
+                  r.is_active ? "/uzytkownicy" : "/uzytkownicy/wylaczeni",
+                ),
+          name: r.full_name,
+          meta: meta(r),
+          end: badges(r, g.key),
+          menu: phone ? undefined : (
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  aria-label={`Akcje: ${r.full_name}`}
+                >
+                  <IconDots size={16} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {actions(r).map((a) => (
+                  <Menu.Item
+                    key={a.label}
+                    color={"danger" in a && a.danger ? "red" : undefined}
+                    onClick={a.onClick}
+                  >
+                    {a.label}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          ),
+        })),
+      };
+    });
+
   return (
-    <Stack>
-      <Text size="sm" c="dimmed">
-        {rows.length} kont funkcyjnych, {attention} wymaga uwagi (konta pracowników są w „Kontach pracowników”).
-      </Text>
-      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
-      <Table.ScrollContainer minWidth={560}>
-        <Table highlightOnHover verticalSpacing={8} className="ui-emp-table">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Użytkownik</Table.Th>
-              <Table.Th>Rola</Table.Th>
-              <Table.Th>Zakres</Table.Th>
-              <Table.Th>Ostatnie logowanie</Table.Th>
-              <Table.Th>Zabezpieczenia</Table.Th>
-              <Table.Th>Uwagi</Table.Th>
-              <Table.Th>
-                <span className="ui-sr-only">Akcje</span>
-              </Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((r) => (
-              <Table.Tr key={r.id} style={{ opacity: r.is_active ? 1 : 0.55 }}>
-                <Table.Td>
-                  <Text size="sm" fw={500}>
-                    {r.full_name}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {r.username}
-                    {!r.is_active ? " · wyłączone" : ""}
-                  </Text>
-                </Table.Td>
-                <Table.Td>{ROLE_LABELS[r.role] ?? r.role}</Table.Td>
-                <Table.Td>
-                  <Text size="xs">{r.scope.length ? r.scope.join(", ") : r.role === "manager" ? "brak (nic nie widzi)" : "—"}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{r.last_login_at ? formatDateTime(r.last_login_at) : "—"}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Group gap={4}>
-                    <StatusBadge tone={badgeTone(r.mfa ? "teal" : "gray")}>
-                      2FA {r.mfa ? "tak" : "nie"}
-                    </StatusBadge>
-                    {r.passkeys > 0 && (
-                      <StatusBadge tone="ok">
-                        klucze: {r.passkeys}
-                      </StatusBadge>
-                    )}
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  <Group gap={4}>
-                    {r.flags.map((f) => (
-                      <StatusBadge key={f} tone={badgeTone(f === "pełne uprawnienia" ? "blue" : "orange")}>
-                        {f}
-                      </StatusBadge>
-                    ))}
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  {r.is_active && r.id !== me?.user.id && r.flags.some((f) => f.startsWith("brak logowania od") || f.startsWith("nigdy")) && (
-                    <Button size="compact-xs" color="red" variant="light" loading={disable.isPending} onClick={() => disable.mutate(r.id)}>
-                      Wyłącz konto
-                    </Button>
-                  )}
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-      </Paper>
+    <Stack gap={16}>
+      {stale.length > 0 && (
+        <Alert
+          color="orange"
+          icon={<IconAlertTriangle size={18} />}
+          title={`${accounts(stale.length)} nikt nie używa`}
+        >
+          <Stack gap={8} align="flex-start">
+            <Text size="sm">
+              Nie logowały się albo dawno nie. Wyłącz je, jeśli nie są już
+              potrzebne – można je włączyć ponownie.
+            </Text>
+            <Button
+              variant="default"
+              size="xs"
+              fullWidth={phone}
+              loading={setActive.isPending}
+              onClick={disableStale}
+            >
+              Wyłącz nieużywane ({stale.length})
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {rows.length === 0 ? (
+        <EmptyState
+          compact
+          title="Brak kont"
+          text="Konta dodasz w „Użytkownikach”."
+        />
+      ) : (
+        <GroupedList phone={phone} label="Konta systemu" groups={groups} />
+      )}
+      <ActionSheet
+        opened={!!sel}
+        onClose={() => setSel(null)}
+        title={sel?.full_name ?? ""}
+        subtitle={sel ? meta(sel) : undefined}
+        actions={
+          sel
+            ? actions(sel).map((a) => ({
+                ...a,
+                onClick: () => {
+                  setSel(null);
+                  a.onClick();
+                },
+              }))
+            : []
+        }
+      />
     </Stack>
   );
 }
 
-function PeselTab() {
-  const [days, setDays] = useState("30");
-  const q = useQuery({ queryKey: ["access-pesel", days], queryFn: () => api<PeselReport>(`/access-review/pesel?days=${days}`) });
-  const mobile = useMobile();
-  const [pick, setPick] = useState(false);
-  if (mobile)
-    return (
-      <Stack gap={24}>
-        <Chips items={[{ label: PERIODS.find((p) => p.value === days)?.label ?? days, active: true, menu: true, onClick: () => setPick(true) }]} />
-        {q.isLoading && <Loading />}
-        {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-        {q.data && (
-          <>
-            <Section title={`Kto odsłaniał PESEL · ${q.data.total}`}>
-              {q.data.users.length === 0 ? (
-                <CompactEmpty title="Nikt nie odsłaniał PESEL" text="Każde odsłonięcie trafia do dziennika zdarzeń." />
-              ) : (
-                q.data.users.map((u) => <ListRow key={u.username} title={u.username} description={`Odsłonięć: ${u.views} · pracowników: ${u.employees} · ostatnio ${formatDateTime(u.last_at)}`} />)
-              )}
-            </Section>
-            {q.data.recent.length > 0 && (
-              <Section title="Ostatnie odsłonięcia">
-                {q.data.recent.map((e, i) => (
-                  <ListRow key={i} title={`Pracownik nr ${e.number ?? e.employee_id}`} description={`${formatDateTime(e.ts)} · ${e.username ?? "—"}`} />
-                ))}
-              </Section>
-            )}
-            <Section title="Kto oglądał ten raport">
-              {q.data.report_views.length === 0 ? (
-                <CompactEmpty title="Nikt" />
-              ) : (
-                q.data.report_views.map((v, i) => <ListRow key={i} title={v.username ?? "—"} description={formatDateTime(v.ts)} />)
-              )}
-            </Section>
-          </>
-        )}
-        <PickSheet opened={pick} onClose={() => setPick(false)} title="Okres" options={PERIODS} value={[days]} onChange={(v) => v[0] && setDays(v[0])} />
-      </Stack>
-    );
+function PeselTab({ days, phone }: { days: string; phone: boolean }) {
+  const q = useQuery({
+    queryKey: ["access-pesel", days],
+    queryFn: () => api<PeselReport>(`/access-review/pesel?days=${days}`),
+  });
+  const [open, setOpen] = useState<string[]>([]);
+  if (q.isLoading) return <Loading />;
+  if (q.error)
+    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const d = q.data;
+  if (!d) return null;
+  const fold = <T,>(key: string, list: T[]) => {
+    const all = open.includes(key) || list.length <= LIMIT;
+    return {
+      shown: all ? list : list.slice(0, LIMIT),
+      more: all ? undefined : (
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          onClick={() => setOpen((o) => [...o, key])}
+        >
+          Pokaż wszystkie ({list.length})
+        </Button>
+      ),
+    };
+  };
+  const rec = fold("recent", d.recent);
+  const vw = fold("views", d.report_views);
+  const groups: ListGroup[] = [
+    {
+      key: "users",
+      label: "Kto odsłaniał PESEL",
+      count: d.users.length ? people(d.users.length) : "nikt w tym okresie",
+      rows: d.users.map((u) => ({
+        key: u.username,
+        name: u.full_name ?? u.username,
+        meta: [
+          u.full_name ? u.username : null,
+          times(u.views),
+          `pracowników: ${u.employees}`,
+          `ostatnio ${formatDateTime(u.last_at)}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    },
+    ...(d.recent.length
+      ? [
+          {
+            key: "recent",
+            label: "Ostatnie odsłonięcia",
+            count: times(d.recent.length),
+            more: rec.more,
+            rows: rec.shown.map((e, i) => ({
+              key: i,
+              name: e.name ?? `Pracownik nr ${e.number ?? e.employee_id}`,
+              meta: [
+                e.number ? `nr ${e.number}` : null,
+                e.username,
+                formatDateTime(e.ts),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            })),
+          },
+        ]
+      : []),
+    {
+      key: "views",
+      label: "Kto oglądał ten raport",
+      count: `${d.report_views.length} ${d.report_views.length === 1 ? "wejście" : "wejść"}`,
+      more: vw.more,
+      rows: vw.shown.map((v, i) => ({
+        key: i,
+        name: v.username ?? "—",
+        meta: formatDateTime(v.ts),
+      })),
+    },
+  ];
   return (
-    <Stack>
-      <Group>
-        <Select
-          label="Okres"
-          w={200}
-          allowDeselect={false}
-          value={days}
-          onChange={(v) => v && setDays(v)}
-          data={[
-            { value: "7", label: "Ostatnie 7 dni" },
-            { value: "30", label: "Ostatnie 30 dni" },
-            { value: "90", label: "Ostatnie 90 dni" },
-            { value: "365", label: "Ostatni rok" },
-          ]}
-        />
-      </Group>
-      {q.isLoading && <Loading />}
-      {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-      {q.data && (
-        <>
-          <Text size="sm" c="dimmed">
-            Odsłonięć pełnego PESEL w tym okresie: <b>{q.data.total}</b>. Każde odsłonięcie jest zapisane w dzienniku zdarzeń.
-          </Text>
-          {q.data.users.length > 0 && (
-            <Table verticalSpacing="xs">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Użytkownik</Table.Th>
-                  <Table.Th>Odsłonięć</Table.Th>
-                  <Table.Th>Różnych pracowników</Table.Th>
-                  <Table.Th>Ostatnio</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {q.data.users.map((u) => (
-                  <Table.Tr key={u.username}>
-                    <Table.Td>{u.username}</Table.Td>
-                    <Table.Td>{u.views}</Table.Td>
-                    <Table.Td>{u.employees}</Table.Td>
-                    <Table.Td>{formatDateTime(u.last_at)}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          )}
-          {q.data.recent.length > 0 && (
-            <>
-              <Title order={5}>Ostatnie odsłonięcia</Title>
-              <Table verticalSpacing={4}>
-                <Table.Tbody>
-                  {q.data.recent.map((e, i) => (
-                    <Table.Tr key={i}>
-                      <Table.Td>{formatDateTime(e.ts)}</Table.Td>
-                      <Table.Td>{e.username}</Table.Td>
-                      <Table.Td>pracownik nr {e.number ?? e.employee_id}</Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </>
-          )}
-          <Title order={5}>Kto oglądał ten raport</Title>
-          <Text size="xs" c="dimmed">
-            Samo zajrzenie do tego raportu też jest zapisywane w dzienniku zdarzeń.
-          </Text>
-          <Table verticalSpacing={4}>
-            <Table.Tbody>
-              {q.data.report_views.map((v, i) => (
-                <Table.Tr key={i}>
-                  <Table.Td>{formatDateTime(v.ts)}</Table.Td>
-                  <Table.Td>{v.username}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-          {q.data.total === 0 && <Text size="sm">Nikt nie odsłaniał PESEL w tym okresie.</Text>}
-        </>
-      )}
+    <Stack gap={16}>
+      <Text size="xs" c="dimmed">
+        Każde odsłonięcie pełnego PESEL i każde wejście w ten raport trafia do
+        dziennika zdarzeń.
+      </Text>
+      <GroupedList phone={phone} label="Dostęp do PESEL" groups={groups} />
     </Stack>
   );
 }
 
 export function AccessReviewPage() {
   const [tab, setTab] = useState("users");
-  const mobile = useMobile();
+  const [days, setDays] = useState("30");
+  const [pick, setPick] = useState(false);
+  const phone = useIsPhone();
+  const users = useQuery({
+    queryKey: ["access-users"],
+    queryFn: () => api<UserReview[]>("/access-review/users"),
+  });
+  const attn = users.data?.filter(
+    (r) => r.is_active && groupOf(r) !== "ok",
+  ).length;
+  const meta = users.data
+    ? `${accounts(users.data.length)} · Wymaga uwagi ${attn}`
+    : undefined;
   const tabs = [
     { value: "users", label: "Uprawnienia kont" },
     { value: "pesel", label: "Dostęp do PESEL" },
   ];
-  if (mobile)
+  const period = PERIODS.find((p) => p.value === days)?.label ?? days;
+  if (phone)
     return (
       <Stack gap={16}>
-        <PageHead title="Przegląd dostępu" subtitle="Konta pracowników są w „Kontach pracowników”" />
+        <PageHead
+          title="Przegląd dostępu"
+          subtitle={meta ?? "Konta systemu i dostęp do PESEL"}
+        />
         <Segments value={tab} onChange={setTab} items={tabs} />
-        <SwipePager index={tabs.findIndex((x) => x.value === tab)} onIndex={(i) => setTab(tabs[i].value)}>
-          {[<UsersTab key="u" />, <PeselTab key="p" />]}
+        {tab === "pesel" && (
+          <Chips
+            items={[
+              {
+                label: period,
+                active: true,
+                menu: true,
+                onClick: () => setPick(true),
+              },
+            ]}
+          />
+        )}
+        <SwipePager
+          index={tabs.findIndex((x) => x.value === tab)}
+          onIndex={(i) => setTab(tabs[i].value)}
+        >
+          {[<UsersTab key="u" phone />, <PeselTab key="p" days={days} phone />]}
         </SwipePager>
+        <PickSheet
+          opened={pick}
+          onClose={() => setPick(false)}
+          title="Okres"
+          options={PERIODS}
+          value={[days]}
+          onChange={(v) => v[0] && setDays(v[0])}
+        />
       </Stack>
     );
   return (
     <Stack>
-      <PageTitle
-        title="Przegląd dostępu"
-      />
-      <SegmentedControl
-        w="fit-content"
-        value={tab}
-        onChange={setTab}
-        data={[
-          { value: "users", label: "Uprawnienia kont" },
-          { value: "pesel", label: "Dostęp do PESEL" },
-        ]}
-      />
-      {tab === "users" ? <UsersTab /> : <PeselTab />}
+      <PageTitle title="Przegląd dostępu" meta={meta} />
+      <WrapRow className="ui-search-row">
+        <SegmentedControl
+          value={tab}
+          onChange={setTab}
+          aria-label="Widok"
+          data={tabs}
+        />
+        {tab === "pesel" && (
+          <Group gap={8} ml="auto">
+            <Select
+              aria-label="Okres"
+              w={200}
+              allowDeselect={false}
+              value={days}
+              onChange={(v) => v && setDays(v)}
+              data={PERIODS}
+            />
+          </Group>
+        )}
+      </WrapRow>
+      {tab === "users" ? (
+        <UsersTab phone={false} />
+      ) : (
+        <PeselTab days={days} phone={false} />
+      )}
     </Stack>
   );
 }

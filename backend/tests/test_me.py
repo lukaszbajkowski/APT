@@ -214,6 +214,7 @@ def test_access_review(admin_client, make_user):
     rows = admin_client.get("/api/access-review/users").json()
     names = {r["username"]: r for r in rows}
     assert "nigdy się nie logował(-a)" in names["kier_x"]["flags"]
+    assert "brak wydziałów" in names["kier_x"]["flags"]
     assert any(r["role"] == "admin" and "pełne uprawnienia" in r["flags"] for r in rows)
     rep = admin_client.get("/api/access-review/pesel?days=7").json()
     assert rep["report_views"][0]["username"]  # oglądanie raportu jest w raporcie

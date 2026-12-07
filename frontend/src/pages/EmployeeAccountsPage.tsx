@@ -627,7 +627,6 @@ export function EmployeeAccountsPage() {
       <PageTitle
         title="Konta pracowników"
         meta={meta2}
-        description="Zaproszenie, reset dostępu i wyłączenie konta – także z karty pracownika."
         actions={
           <Button leftSection={<IconPlus size={16} />} onClick={openPick}>
             Zaproś pracowników

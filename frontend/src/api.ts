@@ -553,6 +553,7 @@ export const ACTION_LABELS: Record<string, string> = {
   hr_thread_status: "Zmiana statusu wiadomości",
   hr_thread_name: "Zmiana nazwy rozmowy grupowej",
   contact_removed: "Usunięcie danych kontaktowych",
+  contact_set: "Wpisanie danych kontaktowych przez kadry",
   photo_deleted: "Usunięcie zdjęcia",
   agency_created: "Dodanie APT",
   agency_updated: "Zmiana APT",

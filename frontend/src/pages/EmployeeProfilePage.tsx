@@ -88,7 +88,7 @@ function ContactLine({ employeeId, kind, value, verified }: { employeeId: number
         {kind === "phone" ? formatPhone(value) : value}
       </Text>
       {/* niepotwierdzony kontakt wpisują tylko kadry i admin – pracownik zapisuje swój dopiero po kodzie */}
-      {verified ? <StatusBadge tone="ok">potwierdzony</StatusBadge> : <StatusBadge tone="wait">wpisany przez kadry</StatusBadge>}
+      {verified ? <StatusBadge tone="ok">Potwierdzony</StatusBadge> : <StatusBadge tone="wait">Wpisany przez kadry</StatusBadge>}
       <Button
         size="compact-xs"
         variant="subtle"

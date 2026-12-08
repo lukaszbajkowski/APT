@@ -5,7 +5,7 @@ import { ActionIcon, Alert, Group, Stack, Tabs, Text, TextInput, Title } from "@
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconMessage, IconPhone } from "@tabler/icons-react";
 
-import { api, errorText, formatDate, formatPhone, withAcct } from "../api";
+import { api, errorText, formatDate, formatPhone, phoneCountry, phoneNeedsCountry, withAcct } from "../api";
 import { PhoneFlag } from "../components/PhoneFlag";
 import { MyDataCards, MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
 import { CompactEmpty, DangerAction, DangerZone, FormScreen, InfoRow, ListRow, Section, StatusBadge, SwipePager, PageTitle } from "../components/Mobile";
@@ -111,7 +111,8 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "email"; d: MyEmp
               type={mail ? "email" : "tel"}
               inputMode={mail ? "email" : "tel"}
               autoComplete={mail ? "email" : "tel"}
-              leftSection={mail ? undefined : <PhoneFlag value={value} />}
+              leftSection={!mail && phoneCountry(value) ? <PhoneFlag value={value} /> : undefined}
+              description={!mail && phoneNeedsCountry(value) ? t("Dopisz kierunkowy kraju, np. +49 151 12345678 – z samym zerem nie wiadomo, z jakiego kraju jest numer.") : undefined}
               value={value}
               onChange={(e) => setValue(e.currentTarget.value)}
               autoFocus

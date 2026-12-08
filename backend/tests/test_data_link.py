@@ -220,3 +220,15 @@ def test_staff_sets_contact_unverified(hr, emp, client, make_user):  # noqa: F81
     make_user("kier5", Role.manager)
     login(client, "kier5")
     assert client.put(f"/api/employees/{emp}/contact/email", json={"value": "a@b.pl"}).status_code == 403
+
+
+def test_phone_with_national_zero_needs_country_code():
+    import pytest
+
+    from app.sms import SmsError, normalize_phone
+
+    with pytest.raises(SmsError):
+        normalize_phone("0151 12345678")
+    assert normalize_phone("+49 151 12345678") == "4915112345678"
+    assert normalize_phone("0049 151 12345678") == "4915112345678"
+    assert normalize_phone("600 100 200") == "48600100200"

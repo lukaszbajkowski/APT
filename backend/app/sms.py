@@ -29,6 +29,9 @@ def normalize_phone(raw: str) -> str:
         digits = digits[1:]
     elif digits.startswith("00"):
         digits = digits[2:]
+    elif digits.startswith("0"):
+        # zapis krajowy („0151 …”, „07911 …”) – z samego numeru nie wiadomo, który to kraj
+        raise SmsError("Wpisz numer z kierunkowym kraju, np. +49 151 12345678.")
     elif len(digits) == 9:
         digits = "48" + digits
     if not re.fullmatch(r"\d{10,15}", digits):

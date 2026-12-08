@@ -5,7 +5,7 @@ import { Alert, Avatar, Button, Card, Group, Stack, Table, Text, TextInput, Titl
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconPhone } from "@tabler/icons-react";
 
-import { api, errorText, formatDate, formatPhone, withAcct, type Employee } from "../api";
+import { api, errorText, formatDate, formatPhone, phoneCountry, phoneNeedsCountry, withAcct, type Employee } from "../api";
 import { PhoneFlag } from "./PhoneFlag";
 import { useT } from "../lib/i18n";
 import { PhotoEditor } from "./PhotoEditor";
@@ -155,7 +155,8 @@ export function ContactEditor({
           <TextInput
             label={current ? t("Nowa wartość") : isMail ? t("Adres e-mail") : t("Numer telefonu")}
             type={isMail ? "email" : "tel"}
-            leftSection={isMail ? undefined : <PhoneFlag value={value} />}
+            leftSection={!isMail && phoneCountry(value) ? <PhoneFlag value={value} /> : undefined}
+            description={!isMail && phoneNeedsCountry(value) ? t("Dopisz kierunkowy kraju, np. +49 151 12345678 – z samym zerem nie wiadomo, z jakiego kraju jest numer.") : undefined}
             value={value}
             onChange={(e) => setValue(e.currentTarget.value)}
           />

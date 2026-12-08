@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Stack, TextInput } from "@mantine/core";
 import { PhoneFlag } from "./PhoneFlag";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, errorText } from "../api";
+import { api, errorText, phoneCountry, phoneNeedsCountry } from "../api";
 import { FormDialog } from "./Mobile";
 
 /** Kadry wpisują telefon i e-mail pracownika (zapis bez kodu – kontakt niepotwierdzony). Puste pole usuwa kontakt. */
@@ -58,7 +58,7 @@ export function ContactEditDialog({
     >
       <Stack gap={12}>
         {save.isError && <Alert color="red">{errorText(save.error)}</Alert>}
-        <TextInput label="Telefon" type="tel" autoComplete="off" leftSection={<PhoneFlag value={p} />} value={p} onChange={(e) => setP(e.currentTarget.value)} />
+        <TextInput label="Telefon" type="tel" autoComplete="off" leftSection={phoneCountry(p) ? <PhoneFlag value={p} /> : undefined} description={phoneNeedsCountry(p) ? "Dopisz kierunkowy kraju, np. +49 151 12345678 – z samym zerem nie wiadomo, z jakiego kraju jest numer." : undefined} value={p} onChange={(e) => setP(e.currentTarget.value)} />
         <TextInput label="E-mail" type="email" autoComplete="off" value={m} onChange={(e) => setM(e.currentTarget.value)} />
       </Stack>
     </FormDialog>

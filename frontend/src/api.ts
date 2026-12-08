@@ -691,9 +691,14 @@ export function formatPhone(value: string | null | undefined): string {
   return n ? n.formatInternational() : value;
 }
 
+/** Numer w zapisie krajowym („0151 …”) – bez kierunkowego nie wiadomo, z jakiego kraju jest (serwer go nie przyjmie). */
+export function phoneNeedsCountry(value: string | null | undefined): boolean {
+  return /^\s*0(?!0)/.test(value ?? "");
+}
+
 /** Kraj numeru (kod ISO, np. „PL”) – także w trakcie wpisywania; null, gdy nie da się rozpoznać. */
 export function phoneCountry(value: string | null | undefined): string | null {
-  if (!value || !/\d/.test(value)) return null;
+  if (!value || !/\d/.test(value) || phoneNeedsCountry(value)) return null;
   const e164 = phoneE164(value);
   // +44 zawsze Wielka Brytania (także Guernsey, Jersey, Wyspa Man); samo „+1” – od razu USA.
   if (e164.startsWith("+44")) return "GB";

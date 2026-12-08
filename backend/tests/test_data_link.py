@@ -203,3 +203,20 @@ def test_link_shortens_after_first_save_and_finish_closes_it(hr, emp):  # noqa: 
     assert pub.post(f"/api/data-link/{token}/finish", headers=h).status_code == 204
     assert pub.get(f"/api/data-link/{token}/data", headers=h).status_code == 410
     assert hr.get(f"/api/employees/{emp}/data-link").json()["active"] is False
+
+
+def test_staff_sets_contact_unverified(hr, emp, client, make_user):  # noqa: F811
+    from app.models import Role
+    from tests.conftest import login
+
+    r = hr.put(f"/api/employees/{emp}/contact/email", json={"value": "Nowy@Example.com"})
+    assert r.status_code == 204
+    assert hr.put(f"/api/employees/{emp}/contact/phone", json={"value": "600 100 200"}).status_code == 204
+    e = hr.get(f"/api/employees/{emp}").json()
+    assert e["contact_email"] == "nowy@example.com"
+    assert e["contact_email_verified"] is False
+    assert e["contact_phone"]
+    assert hr.put(f"/api/employees/{emp}/contact/email", json={"value": "zly-adres"}).status_code == 400
+    make_user("kier5", Role.manager)
+    login(client, "kier5")
+    assert client.put(f"/api/employees/{emp}/contact/email", json={"value": "a@b.pl"}).status_code == 403

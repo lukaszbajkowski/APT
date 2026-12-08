@@ -419,3 +419,17 @@ def staff_remove_contact(
 ) -> None:
     """Kadry / administrator usuwają zapisany telefon albo e-mail pracownika."""
     me_mod.remove_contact(db, request, _employee(db, employee_id), kind, ctx.user, ctx.user.username)
+
+
+class StaffContactIn(BaseModel):
+    value: str = Field(min_length=3, max_length=254)
+
+
+@staff_router.put("/{employee_id}/contact/{kind}", status_code=status.HTTP_204_NO_CONTENT)
+def staff_set_contact(
+    employee_id: int, kind: me_mod.Kind, body: StaffContactIn, ctx: StaffAuth, request: Request, db: DbSession
+) -> None:
+    """Kadry / administrator wpisują telefon albo e-mail pracownika (niepotwierdzony – bez kodu)."""
+    me_mod.set_contact_unverified(
+        db, request, _employee(db, employee_id), kind, body.value, ctx.user, ctx.user.username
+    )

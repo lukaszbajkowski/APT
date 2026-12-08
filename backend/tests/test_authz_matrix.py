@@ -86,6 +86,7 @@ def _paths(w):
         ("POST", f"/api/employees/{o}/account/reset"),
         ("POST", f"/api/employees/{o}/data-link"),
         ("DELETE", f"/api/employees/{o}/contact/email"),
+        ("PUT", f"/api/employees/{o}/contact/email"),
         ("PUT", f"/api/employees/{o}/photo"),
         ("DELETE", f"/api/employees/{o}/photo"),
         ("POST", f"/api/employees/{o}/documents"),

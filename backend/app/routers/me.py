@@ -352,6 +352,38 @@ def contact_confirm(
     return my_employee(ctx, db)
 
 
+def set_contact_unverified(
+    db: Session, request: Request, e: Employee, kind: Kind, raw_value: str, user: User, who: str
+) -> None:
+    """Kadry wpisują kontakt same (bez kodu): zapisany jako niepotwierdzony."""
+    value = _normalize(kind, raw_value)
+    col = Employee.phone_hash if kind == "phone" else Employee.email_hash
+    h = crypto.contact_hash(kind, value)
+    if db.scalar(select(Employee.id).where(col == h, Employee.id != e.id)) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Ten adres e-mail ma już inny pracownik."
+            if kind == "email"
+            else "Ten numer telefonu ma już inny pracownik.",
+        )
+    enc = crypto.encrypt_contact(value)
+    if kind == "phone":
+        e.phone_enc, e.phone_verified_at, e.phone_hash = enc, None, h
+    else:
+        e.email_enc, e.email_verified_at, e.email_hash = enc, None, h
+    audit(
+        db,
+        request,
+        "contact_set",
+        user=user,
+        username=who,
+        entity_type="employee",
+        entity_id=e.id,
+        details={"kind": kind},
+    )
+    db.commit()
+
+
 def remove_contact(
     db: Session, request: Request, e: Employee, kind: Kind, user: User | None, who: str
 ) -> None:

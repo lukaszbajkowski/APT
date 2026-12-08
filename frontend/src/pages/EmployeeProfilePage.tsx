@@ -59,6 +59,7 @@ import { ChecklistsCard, RehireModal, TimelineCard, type ChecklistItem } from ".
 import { MentorProgramsCard } from "../components/MentorPrograms";
 import { DataLinkCard } from "../components/DataLinkCard";
 import { EmployeeAccountCard } from "../components/EmployeeAccountCard";
+import { ContactEditDialog } from "../components/ContactEditDialog";
 import { DetailSkeleton, EmptyState, Loading, PhoneDetailSkeleton } from "../components/States";
 import { DateField } from "../components/DateField";
 import { useConfirm } from "../lib/confirm";
@@ -166,6 +167,7 @@ export function EmployeeProfilePage() {
   const canEdit = hasRole("admin", "hr", "manager");
   const isAgency = hasRole("agency");
   const [editPart, setEditPart] = useState<"dane" | "zatrudnienie" | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
   const canPhoto = staff || isAgency;
 
   const employee = useQuery({ queryKey: ["employee", id], queryFn: () => api<Employee>(`/employees/${id}`) });
@@ -372,6 +374,15 @@ export function EmployeeProfilePage() {
   const modals = (
     <>
       {/* edycja danych osobowych / zatrudnienia w okienku na karcie (komputer) */}
+      {staff && (
+        <ContactEditDialog
+          employeeId={e.id}
+          opened={contactOpen}
+          onClose={() => setContactOpen(false)}
+          phone={e.contact_phone ?? null}
+          email={e.contact_email ?? null}
+        />
+      )}
       <Modal opened={!!editPart} onClose={() => setEditPart(null)} size="lg" title={editPart === "dane" ? "Dane osobowe" : "Zatrudnienie"}>
         {editPart && <EmployeeFormPage embed={{ id: String(e.id), part: editPart, onClose: () => setEditPart(null) }} />}
       </Modal>
@@ -523,13 +534,23 @@ export function EmployeeProfilePage() {
                 )}
                 <InfoRow label="Obywatelstwo">{e.country?.name ?? "—"}</InfoRow>
                 <InfoRow label="Płeć">{sex}</InfoRow>
-                {(e.contact_phone || e.contact_email) && (
+                {!staff && (e.contact_phone || e.contact_email) && (
                   <InfoRow label="Kontakt" stacked>
                     <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} />
                     <ContactLine employeeId={e.id} kind="email" value={e.contact_email} />
                   </InfoRow>
                 )}
               </Section>
+              {staff && (
+                <Section title="Kontakt" action={{ label: "Edytuj", onClick: () => setContactOpen(true) }}>
+                  <InfoRow label="Telefon">
+                    {e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} /> : <Text span c="dimmed">nie podano</Text>}
+                  </InfoRow>
+                  <InfoRow label="E-mail">
+                    {e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} /> : <Text span c="dimmed">nie podano</Text>}
+                  </InfoRow>
+                </Section>
+              )}
               {e.notes && (
                 <Section title="Uwagi">
                   <div className="ui-row">
@@ -747,7 +768,14 @@ export function EmployeeProfilePage() {
             </dl>
           </section>
           <section className="ui-dsec">
-            <Title order={2} className="ui-dsec-title">Kontakt</Title>
+            <div className="ui-dsec-head">
+              <Title order={2} className="ui-dsec-title">Kontakt</Title>
+              {staff && (
+                <Anchor component="button" type="button" onClick={() => setContactOpen(true)} fw={600} size="sm" aria-label="Edytuj kontakt">
+                  Edytuj
+                </Anchor>
+              )}
+            </div>
             <dl className="ui-dl">
               <dt>Telefon</dt>
               <dd>{e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} /> : <Text span c="dimmed">nie podano</Text>}</dd>

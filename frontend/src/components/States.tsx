@@ -1,6 +1,26 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Alert, Box, Button, Group, Progress, Skeleton, Stack, Text, ThemeIcon } from "@mantine/core";
-import { IconAlertTriangle, IconInbox, IconSearch, IconWifiOff } from "@tabler/icons-react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  Group,
+  Progress,
+  Skeleton,
+  Stack,
+  Text,
+  ThemeIcon,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconInbox,
+  IconSearch,
+  IconWifiOff,
+} from "@tabler/icons-react";
 
 import { ApiError, slowStore } from "../api";
 
@@ -36,7 +56,13 @@ export function EmptyState({
       </Stack>
     );
   return (
-    <Stack align="center" gap="xs" p={compact ? "md" : "xl"} ta="center" role="status">
+    <Stack
+      align="center"
+      gap="xs"
+      p={compact ? "md" : "xl"}
+      ta="center"
+      role="status"
+    >
       <ThemeIcon size={compact ? 40 : 56} radius="xl" variant="light">
         {icon ?? (search ? <IconSearch size={26} /> : <IconInbox size={26} />)}
       </ThemeIcon>
@@ -78,16 +104,25 @@ export function Loading({ rows = 4 }: { rows?: number }) {
 }
 
 /** Błąd: co się stało, czyja to wina i co zrobić. */
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorState({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+}) {
   const e = error instanceof ApiError ? error : null;
   let title = "Nie udało się wczytać danych";
-  let text = "To nie wygląda na Twój błąd. Spróbuj ponownie; jeśli się powtarza, zgłoś to administratorowi.";
+  let text =
+    "To nie wygląda na Twój błąd. Spróbuj ponownie; jeśli się powtarza, zgłoś to administratorowi.";
   if (e?.status === 0) {
     title = "Brak połączenia z serwerem";
-    text = "Problem jest po stronie sieci. Nic nie zostało zmienione. Sprawdź internet i spróbuj ponownie.";
+    text =
+      "Problem jest po stronie sieci. Nic nie zostało zmienione. Sprawdź internet i spróbuj ponownie.";
   } else if (e?.status === 403) {
     title = "Brak uprawnień";
-    text = "Twoje konto nie ma dostępu do tych danych. Jeśli powinno, poproś administratora o nadanie uprawnień.";
+    text =
+      "Twoje konto nie ma dostępu do tych danych. Jeśli powinno, poproś administratora o nadanie uprawnień.";
   } else if (e && e.status >= 400 && e.status < 500) {
     title = "Nie udało się wczytać danych";
     text = e.message;
@@ -107,7 +142,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 }
 
 export function useOnline(): boolean {
-  const [on, setOn] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+  const [on, setOn] = useState(
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
   useEffect(() => {
     const up = () => setOn(true);
     const down = () => setOn(false);
@@ -150,8 +187,17 @@ export function NetworkBanner() {
   if (!online && chat > 0) return null;
   if (!online) {
     return (
-      <Alert color="yellow" variant="light" icon={<IconWifiOff size={18} />} py={8} mb="xs" role="status" aria-live="polite">
-        Jesteś offline. Pokazujemy dane z ostatniej wizyty. Zmiany i wysyłka zadziałają po odzyskaniu połączenia.
+      <Alert
+        color="yellow"
+        variant="light"
+        icon={<IconWifiOff size={18} />}
+        py={8}
+        mb="xs"
+        role="status"
+        aria-live="polite"
+      >
+        Jesteś offline. Pokazujemy dane z ostatniej wizyty. Zmiany i wysyłka
+        zadziałają po odzyskaniu połączenia.
       </Alert>
     );
   }
@@ -159,7 +205,8 @@ export function NetworkBanner() {
     return (
       <Box mb="xs" role="status" aria-live="polite">
         <Text size="xs" c="dimmed" mb={4}>
-          Wolne połączenie – wczytywanie trwa dłużej niż zwykle. Nie odświeżaj strony.
+          Wolne połączenie – wczytywanie trwa dłużej niż zwykle. Nie odświeżaj
+          strony.
         </Text>
         <Progress value={100} animated size="xs" />
       </Box>
@@ -187,7 +234,9 @@ export function RowsSkeleton({ rows = 2 }: { rows?: number }) {
 
 /** Szkielet całej karty pracownika na komputerze – ten sam układ co gotowa strona, bez skoku po wczytaniu. */
 /** `account`: z sekcją „Konto pracownika” (kadry i administrator widzą ją w prawej kolumnie). */
-export function DetailSkeleton({ account = false }: { account?: boolean } = {}) {
+export function DetailSkeleton({
+  account = false,
+}: { account?: boolean } = {}) {
   const section = (rows: number, key: string) => (
     <section className="ui-dsec" key={key}>
       <Skeleton height={16} width={160} />
@@ -206,7 +255,11 @@ export function DetailSkeleton({ account = false }: { account?: boolean } = {}) 
     </section>
   );
   return (
-    <div className="ui-detail" aria-busy="true" aria-label="Ładowanie karty pracownika">
+    <div
+      className="ui-detail"
+      aria-busy="true"
+      aria-label="Ładowanie karty pracownika"
+    >
       <Skeleton height={10} width={180} />
       <header className="ui-detail-head">
         <Skeleton height={72} width={72} radius="md" />
@@ -222,7 +275,9 @@ export function DetailSkeleton({ account = false }: { account?: boolean } = {}) 
         </Group>
       </header>
       <div className="ui-detail-cols">
-        <div className="ui-detail-main">{[section(2, "a"), section(2, "b"), section(1, "c"), section(1, "d")]}</div>
+        <div className="ui-detail-main">
+          {[section(2, "a"), section(2, "b"), section(1, "c"), section(1, "d")]}
+        </div>
         <aside className="ui-detail-side">
           {[side(4, "e"), side(4, "f"), side(2, "g")]}
           {account && (
@@ -241,5 +296,57 @@ export function DetailSkeleton({ account = false }: { account?: boolean } = {}) 
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Szkielet karty pracownika na telefonie: zdjęcie i nazwisko, przyciski, zakładki, sekcja „Zatrudnienie”. */
+export function PhoneDetailSkeleton({ actions = true }: { actions?: boolean }) {
+  return (
+    <Stack gap="md" aria-busy="true" aria-label="Ładowanie karty pracownika">
+      <Group gap="md" wrap="nowrap" align="center">
+        <Skeleton height={85} width={64} radius="md" style={{ flex: "none" }} />
+        <Stack gap={8} style={{ flex: 1 }}>
+          <Skeleton height={22} width="70%" />
+          <Skeleton height={12} width="45%" />
+        </Stack>
+      </Group>
+      {actions && (
+        <Group gap="sm" wrap="nowrap">
+          <Skeleton height={42} radius="md" style={{ flex: 1 }} />
+          <Skeleton height={42} radius="md" style={{ flex: 1 }} />
+          <Skeleton
+            height={42}
+            width={42}
+            radius="md"
+            style={{ flex: "none" }}
+          />
+        </Group>
+      )}
+      <Group
+        gap="lg"
+        wrap="nowrap"
+        py={10}
+        style={{
+          borderBottom: "2px solid var(--apt-line)",
+        }}
+      >
+        {[48, 96, 72, 80].map((w, i) => (
+          <Skeleton key={i} height={14} width={w} />
+        ))}
+      </Group>
+      <section className="ui-section">
+        <div className="ui-section-head">
+          <Skeleton height={18} width={140} />
+        </div>
+        <div className="ui-group">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="ui-info">
+              <Skeleton height={12} width={90} />
+              <Skeleton height={12} width={110} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </Stack>
   );
 }

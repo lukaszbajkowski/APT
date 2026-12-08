@@ -59,7 +59,7 @@ import { ChecklistsCard, RehireModal, TimelineCard, type ChecklistItem } from ".
 import { MentorProgramsCard } from "../components/MentorPrograms";
 import { DataLinkCard } from "../components/DataLinkCard";
 import { EmployeeAccountCard } from "../components/EmployeeAccountCard";
-import { DetailSkeleton, EmptyState, Loading } from "../components/States";
+import { DetailSkeleton, EmptyState, Loading, PhoneDetailSkeleton } from "../components/States";
 import { DateField } from "../components/DateField";
 import { useConfirm } from "../lib/confirm";
 import { ActionSheet, CompactEmpty, InfoRow, ListRow, Section, StatusBadge, useMobileHeader, SwipePager, type SheetAction } from "../components/Mobile";
@@ -267,7 +267,7 @@ export function EmployeeProfilePage() {
       : null,
   );
 
-  if (employee.isLoading) return mobile ? <Loading /> : <DetailSkeleton account={staff} />;
+  if (employee.isLoading) return mobile ? <PhoneDetailSkeleton actions={canEdit} /> : <DetailSkeleton account={staff} />;
   if (employee.error || !employee.data)
     return employee.error instanceof ApiError && employee.error.status === 404 ? (
       // spoza zakresu roli albo usunięty: zwykły pusty stan z powrotem, nie czerwony błąd

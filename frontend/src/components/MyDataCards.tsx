@@ -5,7 +5,8 @@ import { Alert, Avatar, Button, Card, Group, Stack, Table, Text, TextInput, Titl
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconPhone } from "@tabler/icons-react";
 
-import { api, errorText, formatDate, withAcct, type Employee } from "../api";
+import { api, errorText, formatDate, formatPhone, withAcct, type Employee } from "../api";
+import { PhoneFlag } from "./PhoneFlag";
 import { useT } from "../lib/i18n";
 import { PhotoEditor } from "./PhotoEditor";
 import { useConfirm } from "../lib/confirm";
@@ -108,7 +109,15 @@ export function ContactEditor({
         <Group gap="xs">
           {isMail ? <IconMail size={18} /> : <IconPhone size={18} />}
           <Text size="sm" fw={500}>
-            {isMail ? t("E-mail") : t("Telefon")}: {current ?? t("nie podano")}
+            {isMail ? t("E-mail") : t("Telefon")}:{" "}
+            {current && !isMail ? (
+              <span className="ui-phone-num">
+                <PhoneFlag value={current} />
+                {formatPhone(current)}
+              </span>
+            ) : (
+              (current ?? t("nie podano"))
+            )}
           </Text>
           {current && <StatusBadge tone={badgeTone(verified ? "green" : "gray")}>{verified ? t("potwierdzony") : t("niepotwierdzony")}</StatusBadge>}
         </Group>
@@ -141,6 +150,7 @@ export function ContactEditor({
           <TextInput
             label={current ? t("Nowa wartość") : isMail ? t("Adres e-mail") : t("Numer telefonu")}
             type={isMail ? "email" : "tel"}
+            leftSection={isMail ? undefined : <PhoneFlag value={value} />}
             value={value}
             onChange={(e) => setValue(e.currentTarget.value)}
           />
@@ -166,7 +176,7 @@ export function MyDataCards() {
       <Card withBorder padding="lg">
         <Group align="flex-start" wrap="nowrap">
           <Stack align="center" gap="xs">
-            <Avatar size={96} radius="md" variant="light" src={d.has_photo ? withAcct(`/api/me/photo?v=${d.photo_version}`) : null}>
+            <Avatar size={96} radius="md" variant="light" alt={t("Twoje zdjęcie")} src={d.has_photo ? withAcct(`/api/me/photo?v=${d.photo_version}`) : null}>
               {d.first_name[0]}
               {d.last_name[0]}
             </Avatar>

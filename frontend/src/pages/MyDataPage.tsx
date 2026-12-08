@@ -5,7 +5,8 @@ import { ActionIcon, Alert, Group, Stack, Tabs, Text, TextInput, Title } from "@
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconMessage, IconPhone } from "@tabler/icons-react";
 
-import { api, errorText, formatDate, withAcct } from "../api";
+import { api, errorText, formatDate, formatPhone, withAcct } from "../api";
+import { PhoneFlag } from "../components/PhoneFlag";
 import { MyDataCards, MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
 import { CompactEmpty, DangerAction, DangerZone, FormScreen, InfoRow, ListRow, Section, StatusBadge, SwipePager, PageTitle } from "../components/Mobile";
 import { Loading } from "../components/States";
@@ -90,13 +91,23 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "email"; d: MyEmp
         ) : (
           <>
             {current && (
-              <InfoRow label={t("Obecnie")}>{current}</InfoRow>
+              <InfoRow label={t("Obecnie")}>
+                {mail ? (
+                  current
+                ) : (
+                  <span className="ui-phone-num">
+                    <PhoneFlag value={current} />
+                    {formatPhone(current)}
+                  </span>
+                )}
+              </InfoRow>
             )}
             <TextInput
               label={current ? (mail ? t("Nowy adres e-mail") : t("Nowy numer telefonu")) : title}
               type={mail ? "email" : "tel"}
               inputMode={mail ? "email" : "tel"}
               autoComplete={mail ? "email" : "tel"}
+              leftSection={mail ? undefined : <PhoneFlag value={value} />}
               value={value}
               onChange={(e) => setValue(e.currentTarget.value)}
               autoFocus
@@ -250,7 +261,16 @@ export function MyDataPage() {
           <div style={{ paddingTop: 16 }} id="moje-panel-kontakt" role="tabpanel" aria-labelledby="moje-tab-kontakt">
             <Stack gap="lg">
               <Section title={t("Telefon i e-mail")}>
-                <ListRow leading={icon(IconPhone)} title={t("Telefon")} description={d.phone ?? t("Nie podano")} trailing={contactBadge(d.phone, d.phone_verified)} onClick={() => setEditing("phone")} />
+                <ListRow leading={icon(IconPhone)} title={t("Telefon")} description={
+                    d.phone ? (
+                      <span className="ui-phone-num">
+                        <PhoneFlag value={d.phone} />
+                        {formatPhone(d.phone)}
+                      </span>
+                    ) : (
+                      t("Nie podano")
+                    )
+                  } trailing={contactBadge(d.phone, d.phone_verified)} onClick={() => setEditing("phone")} />
                 <ListRow leading={icon(IconMail)} title={t("E-mail")} description={d.email ?? t("Nie podano")} trailing={contactBadge(d.email, d.email_verified)} onClick={() => setEditing("email")} />
               </Section>
               <Text size="sm" c="dimmed" px={4}>

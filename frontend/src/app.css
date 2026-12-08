@@ -2644,6 +2644,11 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-cl-list .ui-cl-glabel[data-act] > span{flex:1;min-width:0;display:flex;flex-direction:column}
 
 /* Flaga kraju przy numerze telefonu (PhoneFlag) – obwódka, żeby biała część flagi nie ginęła na tle. */
+.ui-phone-num {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
 .ui-flag {
   flex: none;
   width: 20px;

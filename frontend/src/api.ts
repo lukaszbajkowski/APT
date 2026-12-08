@@ -671,6 +671,28 @@ export const FIELD_LABELS: Record<string, string> = {
   notes: "uwagi",
 };
 
+// Kierunkowe krajów (ITU E.164) o 1 i 2 cyfrach; pozostałe kraje mają 3 cyfry.
+const CC_SHORT = new Set(["1", "7", "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49", "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86", "90", "91", "92", "93", "94", "95", "98"]);
+
+/** Numer z kartoteki (cyfry z kierunkowym, dowolny kraj) → „+48 600 100 200”, „+380 67 123 4567”, „+1 202 555 0143”. */
+export function formatPhone(value: string | null | undefined): string {
+  if (!value) return "";
+  const d = value.replace(/\D/g, "");
+  if (d.length < 8) return value;
+  const ccLen = CC_SHORT.has(d.slice(0, 1)) ? 1 : CC_SHORT.has(d.slice(0, 2)) ? 2 : 3;
+  const rest = d.slice(ccLen);
+  // Grupy po 3 cyfry od początku; ostatnia ma 2–4 cyfry, nigdy jedną.
+  const groups: string[] = [];
+  let i = 0;
+  while (rest.length - i > 4) {
+    const take = rest.length - i === 5 ? 2 : 3;
+    groups.push(rest.slice(i, i + take));
+    i += take;
+  }
+  groups.push(rest.slice(i));
+  return `+${d.slice(0, ccLen)} ${groups.join(" ")}`;
+}
+
 export function formatDate(value: string | null): string {
   if (!value) return "—";
   const [y, m, d] = value.split("-");

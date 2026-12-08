@@ -43,6 +43,7 @@ import {
   type Employee,
   type GeneratedDoc,
   ApiError,
+  formatPhone,
 } from "../api";
 import { useAuth } from "../auth";
 import { MedicalExamsCard } from "../components/MedicalExams";
@@ -82,7 +83,7 @@ function ContactLine({ employeeId, kind, value }: { employeeId: number; kind: "p
   return (
     <Group gap={8} wrap="nowrap">
       <Text span size="sm">
-        {value}
+        {kind === "phone" ? formatPhone(value) : value}
       </Text>
       <Button
         size="compact-xs"
@@ -379,7 +380,7 @@ export function EmployeeProfilePage() {
           employeeId={e.id}
           opened={contactOpen}
           onClose={() => setContactOpen(false)}
-          phone={e.contact_phone ?? null}
+          phone={e.contact_phone ? formatPhone(e.contact_phone) : null}
           email={e.contact_email ?? null}
         />
       )}

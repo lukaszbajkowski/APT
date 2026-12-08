@@ -693,9 +693,13 @@ export function formatPhone(value: string | null | undefined): string {
 
 /** Kraj numeru (kod ISO, np. „PL”) – także w trakcie wpisywania; null, gdy nie da się rozpoznać. */
 export function phoneCountry(value: string | null | undefined): string | null {
-  if (!value || value.replace(/\D/g, "").length < 2) return null;
+  if (!value || !/\d/.test(value)) return null;
+  const e164 = phoneE164(value);
+  // +44 zawsze Wielka Brytania (także Guernsey, Jersey, Wyspa Man); samo „+1” – od razu USA.
+  if (e164.startsWith("+44")) return "GB";
+  if (e164 === "+1") return "US";
   const t = new AsYouType();
-  t.input(phoneE164(value));
+  t.input(e164);
   const country = t.getCountry();
   if (country) return country;
   // Kierunkowy wspólny dla kilku krajów, a numer jeszcze niepełny – flaga głównego kraju.

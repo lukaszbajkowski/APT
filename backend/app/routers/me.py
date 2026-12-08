@@ -31,7 +31,7 @@ CODE_MINUTES = 15
 MAX_ATTEMPTS = 5
 MAX_SENDS_PER_HOUR = 5
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
-# phone – telefon w Polsce (+48), abroad – telefon zagraniczny (najwyżej po jednym), email
+# phone – telefon polski (+48), abroad – telefon zagraniczny (najwyżej po jednym), email
 Kind = Literal["phone", "abroad", "email"]
 
 
@@ -183,7 +183,7 @@ def _normalize(kind: Kind, raw: str) -> str:
         )
     if kind == "abroad" and contacts.is_polish(phone):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, detail="To numer polski – wpisz go jako telefon w Polsce."
+            status.HTTP_400_BAD_REQUEST, detail="To numer polski – wpisz go jako telefon polski."
         )
     return phone
 

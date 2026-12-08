@@ -82,7 +82,7 @@ FIELDS: tuple[FieldSpec, ...] = (
     # kontakt: w kolumnie „Telefon” mogą być dwa numery po przecinku – polski i zagraniczny rozdzielamy sami
     FieldSpec(
         "phone",
-        "Telefon w Polsce",
+        "Telefon polski",
         (
             "telefonwpolsce",
             "telefonpolski",

@@ -59,7 +59,7 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "abroad" | "email
     },
     onError: (e) => setError(errorText(e)),
   });
-  const title = mail ? t("Adres e-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon w Polsce");
+  const title = mail ? t("Adres e-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon polski");
   return (
     <FormScreen
       title={title}
@@ -267,7 +267,7 @@ export function MyDataPage() {
           <div style={{ paddingTop: 16 }} id="moje-panel-kontakt" role="tabpanel" aria-labelledby="moje-tab-kontakt">
             <Stack gap="lg">
               <Section title={t("Telefon i e-mail")}>
-                <ListRow leading={icon(IconPhone)} title={t("Telefon w Polsce")} description={
+                <ListRow leading={icon(IconPhone)} title={t("Telefon polski")} description={
                     d.phone ? (
                       <span className="ui-phone-num">
                         <PhoneFlag value={d.phone} />

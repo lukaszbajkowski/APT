@@ -112,7 +112,7 @@ export function ContactEditor({
         <Group gap="xs">
           {isMail ? <IconMail size={18} /> : <IconPhone size={18} />}
           <Text size="sm" fw={500}>
-            {isMail ? t("E-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon w Polsce")}:{" "}
+            {isMail ? t("E-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon polski")}:{" "}
             {current && !isMail ? (
               <span className="ui-phone-num">
                 <PhoneFlag value={current} />

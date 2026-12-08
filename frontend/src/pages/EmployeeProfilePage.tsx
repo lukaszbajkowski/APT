@@ -537,7 +537,7 @@ export function EmployeeProfilePage() {
               </Section>
               {staff && (
                 <Section title="Kontakt" action={{ label: "Edytuj", onClick: () => setContactOpen(true) }}>
-                  <InfoRow label="W Polsce">
+                  <InfoRow label="Polski">
                     {e.contact_phone ? <ContactLine kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} short sms={!!e.contact_phone_abroad} /> : <Text span c="dimmed">Nie podano</Text>}
                   </InfoRow>
                   <InfoRow label="Zagraniczny">
@@ -774,7 +774,7 @@ export function EmployeeProfilePage() {
               )}
             </div>
             <dl className="ui-dl">
-              <dt>Telefon w Polsce</dt>
+              <dt>Telefon polski</dt>
               <dd>{e.contact_phone ? <ContactLine kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} sms={!!e.contact_phone_abroad} /> : <Text span c="dimmed">Nie podano</Text>}</dd>
               <dt>Telefon zagraniczny</dt>
               <dd>{e.contact_phone_abroad ? <ContactLine kind="phone" value={e.contact_phone_abroad} verified={e.contact_phone_abroad_verified} /> : <Text span c="dimmed">Nie podano</Text>}</dd>

@@ -420,95 +420,133 @@ export function EmployeeAccountsPage() {
   const okN = result?.filter((r) => r.sent).length ?? 0;
   const linkRows = result?.filter((r) => r.link && !r.sent) ?? [];
   const errN = result?.filter((r) => r.error).length ?? 0;
+  const single = result?.length === 1 ? result[0] : null;
+  const qrButton = (
+    <Button
+      variant="default"
+      size="compact-sm"
+      leftSection={<IconPrinter size={16} />}
+      onClick={() => printQr(linkRows)}
+    >
+      {linkRows.length === 1
+        ? "Drukuj kod QR"
+        : `Drukuj kody QR (${linkRows.length})`}
+    </Button>
+  );
+  const copyLink = (r: Sent) =>
+    r.link ? (
+      <CopyButton value={r.link}>
+        {({ copied, copy }) => (
+          <Button
+            variant="default"
+            size="compact-sm"
+            onClick={copy}
+            aria-label={`Kopiuj link: ${r.name}`}
+          >
+            {copied ? "Skopiowano" : "Kopiuj link"}
+          </Button>
+        )}
+      </CopyButton>
+    ) : undefined;
   const resultDialog = (
     <FormDialog
       opened={!!result}
       onClose={() => setResult(null)}
-      title="Zaproszenia gotowe"
-      subtitle={[
-        okN ? `${okN} wysłane e-mailem` : null,
-        linkRows.length ? `${linkRows.length} do przekazania` : null,
-        errN ? `${errN} z błędem` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-      size="lg"
+      title={
+        single
+          ? single.sent
+            ? "Zaproszenie wysłane"
+            : single.error
+              ? "Nie wysłano zaproszenia"
+              : "Zaproszenie gotowe"
+          : okN
+            ? "Zaproszenia wysłane"
+            : "Zaproszenia gotowe"
+      }
+      subtitle={
+        single
+          ? undefined
+          : [
+              okN ? `E-mailem ${okN}` : null,
+              linkRows.length ? `Do przekazania ${linkRows.length}` : null,
+              errN ? `Nie wysłane ${errN}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+      }
+      size={single ? "md" : "lg"}
       cancel={false}
       dirty={false}
       primary={{ label: "Gotowe", onClick: () => setResult(null) }}
     >
-      <Stack gap={16}>
-        {linkRows.length > 0 && (
-          <Text size="sm">
-            Osoby bez e-maila: wydrukuj kartkę z kodem QR albo przekaż link.
-            Link jest ważny 7 dni i działa tylko raz.
+      {single ? (
+        single.sent ? (
+          <Text>
+            {single.name} dostanie e-mail na {single.email}. Link jest ważny 7
+            dni i działa tylko raz.
           </Text>
-        )}
+        ) : single.error ? (
+          <Text>
+            {single.name}: {single.error}
+          </Text>
+        ) : (
+          <Stack gap={12}>
+            <Text>
+              {single.name} nie ma e-maila – przekaż link albo wydrukuj kartkę z
+              kodem QR. Link jest ważny 7 dni i działa tylko raz.
+            </Text>
+            <Group gap={8}>
+              {copyLink(single)}
+              {qrButton}
+            </Group>
+          </Stack>
+        )
+      ) : (
         <GroupedList
           phone={mobile}
           bare={!mobile}
           label="Wynik zaproszeń"
           groups={[
-            { key: "link", label: "Do przekazania", rows: linkRows },
             {
-              key: "sent",
-              label: "Wysłane e-mailem",
-              rows: result?.filter((r) => r.sent) ?? [],
+              key: "link",
+              label: "Do przekazania",
+              hint: "link ważny 7 dni",
+              rows: linkRows,
+              action: qrButton,
             },
             {
               key: "err",
               label: "Nie wysłane",
+              hint: "",
               rows: result?.filter((r) => r.error) ?? [],
+            },
+            {
+              key: "sent",
+              label: "Wysłane e-mailem",
+              hint: "",
+              rows: result?.filter((r) => r.sent) ?? [],
             },
           ]
             .filter((g) => g.rows.length)
             .map((g) => ({
               key: g.key,
               label: g.label,
-              count: `${g.rows.length} ${people(g.rows.length)}`,
+              count: [`${g.rows.length} ${people(g.rows.length)}`, g.hint]
+                .filter(Boolean)
+                .join(" · "),
+              action: g.action,
               rows: g.rows.map((r) => ({
                 key: r.employee_id,
                 name: r.name,
-                meta:
-                  r.error ??
-                  (r.sent ? `Wysłane na ${r.email}` : "Brak e-maila"),
+                meta: r.error ?? (r.sent ? r.email : undefined),
                 end: r.error ? (
                   <StatusBadge tone="error">Błąd</StatusBadge>
-                ) : r.sent ? (
-                  <StatusBadge tone="ok">Wysłane</StatusBadge>
                 ) : undefined,
-                menu:
-                  r.link && !r.sent ? (
-                    <CopyButton value={r.link}>
-                      {({ copied, copy }) => (
-                        <Button
-                          variant="default"
-                          size="compact-sm"
-                          onClick={copy}
-                          aria-label={`Kopiuj link: ${r.name}`}
-                        >
-                          {copied ? "Skopiowano" : "Kopiuj link"}
-                        </Button>
-                      )}
-                    </CopyButton>
-                  ) : undefined,
+                menu: r.link && !r.sent ? copyLink(r) : undefined,
               })),
             }))}
         />
-        {linkRows.length > 0 && (
-          <Group>
-            <Button
-              variant="default"
-              leftSection={<IconPrinter size={16} />}
-              onClick={() => printQr(linkRows)}
-            >
-              {linkRows.length === 1
-                ? "Drukuj kod QR"
-                : `Drukuj kody QR (${linkRows.length})`}
-            </Button>
-          </Group>
-        )}
-      </Stack>
+      )}
     </FormDialog>
   );
 

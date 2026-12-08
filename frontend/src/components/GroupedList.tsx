@@ -17,6 +17,8 @@ export type ListGroup = {
   rows: GroupedRow[];
   /** Ostatni wiersz grupy: np. „Pokaż wszystkie (n)”. */
   more?: ReactNode;
+  /** Przycisk przy nagłówku grupy (np. „Drukuj kody QR”). */
+  action?: ReactNode;
 };
 
 /**
@@ -38,10 +40,20 @@ export function GroupedList({
   const list = (
     <div className="ui-cl-list" role="list" aria-label={label}>
       {groups.flatMap((g) => [
-        <div key={`g:${g.key}`} className="ui-cl-glabel">
-          {g.label}
-          <small>{g.count}</small>
-        </div>,
+        g.action ? (
+          <div key={`g:${g.key}`} className="ui-cl-glabel" data-act>
+            <span>
+              {g.label}
+              <small>{g.count}</small>
+            </span>
+            {g.action}
+          </div>
+        ) : (
+          <div key={`g:${g.key}`} className="ui-cl-glabel">
+            {g.label}
+            <small>{g.count}</small>
+          </div>
+        ),
         ...g.rows.map((r, i) => (
           <div
             key={r.key}

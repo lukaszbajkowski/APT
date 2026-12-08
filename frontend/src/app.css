@@ -2658,3 +2658,14 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   box-shadow: 0 0 0 1px var(--apt-line);
   vertical-align: middle;
 }
+
+/* Telefon z flagą pod nazwiskiem na liście pracowników (tylko kadry i admin). */
+.ui-emp-phone {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--s-1);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 18px;
+  color: var(--mantine-color-dimmed);
+  font-weight: 400;
+}

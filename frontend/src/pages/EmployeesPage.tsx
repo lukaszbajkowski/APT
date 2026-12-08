@@ -3,16 +3,17 @@ import { rangeToggle, SelectionBar } from "../components/SelectionBar";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SavedFilters, describeQuery, useSavedFilters } from "../components/SavedFilters";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ActionIcon, Anchor, Button, Checkbox, Modal, Paper, Group, Pagination, SegmentedControl, Stack, Table, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Anchor, Button, Checkbox, Modal, Paper, Group, Pagination, SegmentedControl, Skeleton, Stack, Table, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "../components/AptDrawer";
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { IconCertificate, IconFileSpreadsheet, IconFileText, IconPencil, IconPlus, IconPrinter, IconSearch, IconCheck, IconAlertTriangle, IconChevronRight, IconDots, IconDotsVertical, IconAdjustmentsHorizontal, IconBookmark, IconChecks, IconStar, IconStarOff, IconTrash, IconMessage } from "@tabler/icons-react";
 
-import { api, apiDownload, errorText, formatDate, type Employee, type Page } from "../api";
+import { api, apiDownload, errorText, formatDate, formatPhone, type Employee, type Page } from "../api";
 import { notifications } from "@mantine/notifications";
 import { useAuth } from "../auth";
 import { useAgencies, useDepartments, usePositions } from "../dictionaries";
 import { EmployeePhoto } from "../components/EmployeePhoto";
+import { PhoneFlag } from "../components/PhoneFlag";
 import { MultiPick } from "../components/MultiPick";
 // okna akcji zbiorczych wczytują się dopiero przy pierwszym użyciu (lista ładuje się szybciej);
 // zaczynają się pobierać już przy zaznaczeniu pierwszej osoby – kliknięcie w akcję nie czeka
@@ -22,7 +23,7 @@ const loadTraining = () => import("../components/TrainingsCard");
 const PrintCardsModal = lazy(() => loadPrint().then((m) => ({ default: m.PrintCardsModal })));
 const BatchDocumentsModal = lazy(() => loadDocs().then((m) => ({ default: m.BatchDocumentsModal })));
 const TrainingModal = lazy(() => loadTraining().then((m) => ({ default: m.TrainingModal })));
-import { EmptyState, ErrorState, Loading } from "../components/States";
+import { EmptyState, ErrorState } from "../components/States";
 import { ActionSheet, Chips, ListRow, PageHead, PickSheet, RowMenu, Segments, SheetHandle, StatusBadge as Status, PageTitle, SwipeRow, type RowAction } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 
@@ -312,7 +313,7 @@ export function EmployeesPage() {
             { label: name(agencies.data, agency) ?? "Agencja", active: !!agency, menu: true, onClick: () => setPick("agency") },
           ]}
         />
-        {list.isLoading && <Loading />}
+        {list.isLoading && <EmployeeRowsSkeleton staff={staff} />}
         {list.error && <ErrorState error={list.error} onRetry={() => list.refetch()} />}
         {list.data && list.data.items.length === 0 && (
           <EmptyState
@@ -339,13 +340,19 @@ export function EmployeesPage() {
                           {on && <IconCheck size={16} stroke={3} aria-hidden />}
                         </span>
                       )}
-                      <EmployeePhoto employee={e} width={40} />
+                      <EmployeePhoto employee={e} width={staff ? 48 : 40} />
                     </span>
                   }
                   title={`${e.last_name} ${e.first_name}`}
                   description={
                     <>
                       {[e.department?.name, e.position?.name, e.agency?.name].filter(Boolean).join(" · ") || "—"}
+                      {staff && e.contact_phone && (
+                        <span className="ui-emp-phone ui-phone-num">
+                          <PhoneFlag value={e.contact_phone} />
+                          {formatPhone(e.contact_phone)}
+                        </span>
+                      )}
                       {w && (
                         <span className="ui-warn-line">
                           <IconAlertTriangle size={12} stroke={2.6} aria-hidden /> Brak {w}
@@ -676,7 +683,7 @@ export function EmployeesPage() {
         <SavedFilters params={params} onApply={(p) => setParams(p, { replace: true })} />
       </div>
 
-      {list.isLoading && <Loading />}
+      {list.isLoading && <EmployeeTableSkeleton staff={staff} />}
       {list.error && <ErrorState error={list.error} onRetry={() => list.refetch()} />}
 
       {list.data && list.data.items.length === 0 && (
@@ -793,8 +800,9 @@ export function EmployeesPage() {
                   )}
                   <Table.Td>
                     <Group gap={12} wrap="nowrap">
-                      <span style={{ width: 28, flex: "none" }}>
-                        <EmployeePhoto employee={e} width={28} />
+                      {/* kadry i admin: większe zdjęcie, pod nazwiskiem telefon z flagą (kierownik i agencja – bez zmian) */}
+                      <span style={{ width: staff ? 36 : 28, flex: "none" }}>
+                        <EmployeePhoto employee={e} width={staff ? 36 : 28} />
                       </span>
                       <div style={{ minWidth: 0 }}>
                         <Link
@@ -805,6 +813,12 @@ export function EmployeesPage() {
                           {e.last_name} {e.first_name}
                         </Link>
                         <span className="col-nr-in ui-mono">{e.number_display}</span>
+                        {staff && e.contact_phone && (
+                          <span className="ui-emp-phone ui-phone-num">
+                            <PhoneFlag value={e.contact_phone} />
+                            {formatPhone(e.contact_phone)}
+                          </span>
+                        )}
                       </div>
                     </Group>
                   </Table.Td>
@@ -943,4 +957,64 @@ function AttentionCell({ reasons, compact }: { reasons: string[]; compact: boole
 
 function EmpStatus({ active }: { active: boolean }) {
   return <Status tone={active ? "ok" : "neutral"}>{active ? "aktywny" : "archiwum"}</Status>;
+}
+
+/** Szkielet listy na telefonie – te same wiersze w ramce co gotowa lista (zdjęcie 48 dla kadr / 40, nazwisko, przydział, telefon, numer). */
+function EmployeeRowsSkeleton({ staff }: { staff: boolean }) {
+  const w = staff ? 48 : 40;
+  return (
+    <div className="ui-group" aria-busy="true" aria-label="Ładowanie listy pracowników">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={`r${i}`} className="ui-row" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <Skeleton width={w} height={Math.round((w * 4) / 3)} radius={6} style={{ flex: "none" }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Skeleton height={16} width={`${70 - (i % 3) * 12}%`} mb={8} />
+            <Skeleton height={12} width="55%" />
+            {staff && <Skeleton height={12} width="40%" mt={8} />}
+          </div>
+          <Skeleton height={12} width={48} style={{ flex: "none" }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Szkielet tabeli na komputerze – ramka, wiersz nagłówka i wiersze o wysokości gotowych (zdjęcie 36 dla kadr, 28 dla pozostałych). */
+function EmployeeTableSkeleton({ staff }: { staff: boolean }) {
+  const w = staff ? 36 : 28;
+  return (
+    <Paper withBorder radius="md" style={{ overflow: "hidden" }} aria-busy="true" aria-label="Ładowanie listy pracowników">
+      <Table verticalSpacing={8} className="ui-emp-table">
+        <Table.Thead>
+          <Table.Tr>
+            {[30, 6, 10, 10, 14, 10, 16].map((p, i) => (
+              <Table.Th key={`h${i}`}>
+                <Skeleton height={12} width={`${p * 3}%`} />
+              </Table.Th>
+            ))}
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {Array.from({ length: 8 }, (_, i) => (
+            <Table.Tr key={`r${i}`}>
+              <Table.Td>
+                <Group gap={12} wrap="nowrap">
+                  <Skeleton width={w} height={Math.round((w * 4) / 3)} radius={6} style={{ flex: "none" }} />
+                  <div style={{ flex: 1 }}>
+                    <Skeleton height={14} width={`${75 - (i % 3) * 12}%`} />
+                    {staff && <Skeleton height={10} width="45%" mt={6} />}
+                  </div>
+                </Group>
+              </Table.Td>
+              {[48, 60, 60, 80, 70, 90].map((px, j) => (
+                <Table.Td key={`c${j}`}>
+                  <Skeleton height={12} width={px} />
+                </Table.Td>
+              ))}
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Paper>
+  );
 }

@@ -243,13 +243,17 @@ export function DetailSkeleton({
       <RowsSkeleton rows={rows} />
     </section>
   );
-  const side = (rows: number, key: string) => (
+  // twoLine: wiersz z opisem pod wartością (sekcja „Kontakt”: wartość, a pod nią skąd pochodzi)
+  const side = (rows: number, key: string, twoLine = false) => (
     <section className="ui-dsec" key={key}>
       <Skeleton height={16} width={140} />
       {Array.from({ length: rows }, (_, i) => (
-        <Group key={i} gap="md" wrap="nowrap">
+        <Group key={i} gap="md" wrap="nowrap" align="flex-start">
           <Skeleton height={10} width={90} />
-          <Skeleton height={10} width={`${50 - (i % 2) * 15}%`} />
+          <Box style={{ flex: 1 }}>
+            <Skeleton height={10} width={`${50 - (i % 2) * 15}%`} />
+            {twoLine && <Skeleton height={8} width="60%" mt={8} />}
+          </Box>
         </Group>
       ))}
     </section>
@@ -279,7 +283,7 @@ export function DetailSkeleton({
           {[section(2, "a"), section(2, "b"), section(1, "c"), section(1, "d")]}
         </div>
         <aside className="ui-detail-side">
-          {[side(4, "e"), side(4, "f"), side(2, "g")]}
+          {[side(4, "e"), side(4, "f"), side(2, "g", true)]}
           {account && (
             <section className="ui-dsec">
               <Skeleton height={16} width={160} />

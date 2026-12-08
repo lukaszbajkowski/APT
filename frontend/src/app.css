@@ -2669,3 +2669,23 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   color: var(--mantine-color-dimmed);
   font-weight: 400;
 }
+
+/* Kontakt na karcie pracownika: wartość, pod nią skąd pochodzi (szałwia – potwierdzony przez pracownika). */
+.ui-contact {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ui-info:not(.ui-info-stacked) .ui-contact {
+  align-items: flex-end;
+  text-align: right;
+}
+.ui-contact-meta {
+  font-weight: 400;
+  font-size: var(--mantine-font-size-xs);
+  line-height: 18px;
+  color: var(--mantine-color-dimmed);
+}
+.ui-contact-meta[data-ok] {
+  color: var(--mantine-color-teal-text);
+}

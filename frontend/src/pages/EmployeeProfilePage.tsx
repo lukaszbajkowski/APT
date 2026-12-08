@@ -70,35 +70,20 @@ import { useIsPhone } from "../lib/device";
 
 const PESEL_VISIBLE_SECONDS = 30;
 
-function ContactLine({ employeeId, kind, value, verified }: { employeeId: number; kind: "phone" | "email"; value?: string | null; verified?: boolean }) {
-  const qc = useQueryClient();
-  const confirm = useConfirm();
-  const remove = useMutation({
-    mutationFn: () => api(`/employees/${employeeId}/contact/${kind}`, { method: "DELETE" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["employee", String(employeeId)] });
-      qc.invalidateQueries({ queryKey: ["data-link-status", employeeId] });
-    },
-  });
+/** Wartość kontaktu z flagą, pod nią skąd pochodzi. Usuwanie – w oknie „Edytuj” (wyczyszczenie pola). */
+function ContactLine({ kind, value, verified, short }: { kind: "phone" | "email"; value?: string | null; verified?: boolean; short?: boolean }) {
   if (!value) return null;
   return (
-    <Group gap={8} wrap="wrap">
-      {kind === "phone" && <PhoneFlag value={value} />}
-      <Text span size="sm">
+    <span className="ui-contact">
+      <span className="ui-phone-num">
+        {kind === "phone" && <PhoneFlag value={value} />}
         {kind === "phone" ? formatPhone(value) : value}
-      </Text>
+      </span>
       {/* niepotwierdzony kontakt wpisują tylko kadry i admin – pracownik zapisuje swój dopiero po kodzie */}
-      {verified ? <StatusBadge tone="ok">Potwierdzony</StatusBadge> : <StatusBadge tone="wait">Wpisany przez kadry</StatusBadge>}
-      <Button
-        size="compact-xs"
-        variant="subtle"
-        color="red"
-        loading={remove.isPending}
-        onClick={() => confirm({ title: "Usunąć dane kontaktowe?", message: `Usunąć ${kind === "phone" ? "telefon" : "e-mail"} z kartoteki? Pracownik może go później podać ponownie.`, confirmLabel: "Usuń", danger: true }).then((ok) => ok && remove.mutate())}
-      >
-        Usuń
-      </Button>
-    </Group>
+      <span className="ui-contact-meta" data-ok={verified || undefined}>
+        {verified ? (short ? "Potwierdzony" : "Potwierdzony przez pracownika") : short ? "Wpisany przez kadry" : "Wpisany przez kadry · Niepotwierdzony"}
+      </span>
+    </span>
   );
 }
 
@@ -541,18 +526,18 @@ export function EmployeeProfilePage() {
                 <InfoRow label="Płeć">{sex}</InfoRow>
                 {!staff && (e.contact_phone || e.contact_email) && (
                   <InfoRow label="Kontakt" stacked>
-                    <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} />
-                    <ContactLine employeeId={e.id} kind="email" value={e.contact_email} verified={e.contact_email_verified} />
+                    <ContactLine kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} />
+                    <ContactLine kind="email" value={e.contact_email} verified={e.contact_email_verified} />
                   </InfoRow>
                 )}
               </Section>
               {staff && (
                 <Section title="Kontakt" action={{ label: "Edytuj", onClick: () => setContactOpen(true) }}>
                   <InfoRow label="Telefon">
-                    {e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} /> : <Text span c="dimmed">nie podano</Text>}
+                    {e.contact_phone ? <ContactLine kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} short /> : <Text span c="dimmed">Nie podano</Text>}
                   </InfoRow>
                   <InfoRow label="E-mail">
-                    {e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} verified={e.contact_email_verified} /> : <Text span c="dimmed">nie podano</Text>}
+                    {e.contact_email ? <ContactLine kind="email" value={e.contact_email} verified={e.contact_email_verified} short /> : <Text span c="dimmed">Nie podano</Text>}
                   </InfoRow>
                 </Section>
               )}
@@ -749,7 +734,7 @@ export function EmployeeProfilePage() {
               <dt>Płeć</dt>
               <dd>{sex}</dd>
               <dt>Obywatelstwo</dt>
-              <dd>{e.country?.name ?? <Text span c="dimmed">nie podano</Text>}</dd>
+              <dd>{e.country?.name ?? <Text span c="dimmed">Nie podano</Text>}</dd>
             </dl>
           </section>
           <section className="ui-dsec">
@@ -783,9 +768,9 @@ export function EmployeeProfilePage() {
             </div>
             <dl className="ui-dl">
               <dt>Telefon</dt>
-              <dd>{e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} /> : <Text span c="dimmed">nie podano</Text>}</dd>
+              <dd>{e.contact_phone ? <ContactLine kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} /> : <Text span c="dimmed">Nie podano</Text>}</dd>
               <dt>E-mail</dt>
-              <dd>{e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} verified={e.contact_email_verified} /> : <Text span c="dimmed">nie podano</Text>}</dd>
+              <dd>{e.contact_email ? <ContactLine kind="email" value={e.contact_email} verified={e.contact_email_verified} /> : <Text span c="dimmed">Nie podano</Text>}</dd>
             </dl>
             {/* kontakt podaje sam pracownik (konto albo link z potwierdzeniem daty urodzenia) – kadry mogą go tylko usunąć */}
             {staff && <DataLinkCard key={`dl${e.contact_email ?? ""}`} employeeId={e.id} contactEmail={e.contact_email} contactPhone={e.contact_phone} />}

@@ -52,7 +52,7 @@ export function ContactEditDialog({
       opened={opened}
       onClose={onClose}
       title="Kontakt"
-      subtitle="Wpisany tutaj kontakt jest niepotwierdzony – pracownik może go potwierdzić kodem."
+      subtitle="Wpisany tutaj kontakt jest niepotwierdzony – pracownik może go potwierdzić kodem. Aby usunąć wpis, wyczyść pole."
       dirty={p !== (phone ?? "") || m !== (email ?? "")}
       primary={{ label: "Zapisz", loading: save.isPending, onClick: () => save.mutate() }}
     >

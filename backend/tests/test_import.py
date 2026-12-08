@@ -311,3 +311,32 @@ def test_broken_numbers_file(hr):
     r = post(hr, "analyze", b"to nie jest arkusz", name="lista.numbers")
     assert r.status_code == 400
     assert "Numbers" in r.json()["detail"]
+
+
+def test_import_contacts_two_phones_in_one_cell(hr):
+    data = xlsx(
+        [
+            ["Imię", "Nazwisko", "Telefon", "E-mail"],
+            ["Jan", "Kontaktowy", "600 100 200, +380 67 123 4567", "JAN@example.com"],
+            ["Ewa", "Druga", "600 100 201; 600 100 202", "zly-adres"],
+            ["Ola", "Trzecia", "600 100 200", ""],
+        ]
+    )
+    mapping = {"first_name": 0, "last_name": 1, "phone": 2, "email": 3}
+    r = post(hr, "preview", data, mapping=mapping)
+    assert r.status_code == 200, r.text
+    warns = " ".join(w for row in r.json()["rows"] for w in row.get("warnings", []))
+    assert "Drugi numer polski" in warns
+    assert "nieprawidłowy" in warns
+    assert "jak w wierszu" in warns
+    r = post(hr, "commit", data, mapping=mapping, skip_errors=True)
+    assert r.json()["imported"] == 3
+    with SessionLocal() as db:
+        from app import contacts
+
+        emps = {e.last_name: e for e in db.scalars(select(Employee))}
+        jan = emps["Kontaktowy"]
+        assert contacts.get_phone(jan, False) == ("48600100200", False)
+        assert contacts.get_phone(jan, True)[0] == "380671234567"
+        assert contacts.sms_phone(jan) == "48600100200"
+        assert contacts.get_phone(emps["Trzecia"], False)[0] is None

@@ -232,3 +232,24 @@ def test_phone_with_national_zero_needs_country_code():
     assert normalize_phone("+49 151 12345678") == "4915112345678"
     assert normalize_phone("0049 151 12345678") == "4915112345678"
     assert normalize_phone("600 100 200") == "48600100200"
+
+
+def test_second_phone_abroad_and_create_with_contact(hr, emp):  # noqa: F811
+    r = hr.put(f"/api/employees/{emp}/contact/abroad", json={"value": "+49 151 12345678"})
+    assert r.status_code == 204
+    # polski numer w polu zagranicznym (i odwrotnie) – odrzucony
+    assert hr.put(f"/api/employees/{emp}/contact/abroad", json={"value": "600 100 300"}).status_code == 400
+    assert hr.put(f"/api/employees/{emp}/contact/phone", json={"value": "+49 151 7654321"}).status_code == 400
+    e = hr.get(f"/api/employees/{emp}").json()
+    assert e["contact_phone"] is None
+    assert e["contact_phone_abroad"] == "4915112345678"
+    r = hr.post(
+        "/api/employees",
+        json={"first_name": "Nowy", "last_name": "Kontakt", "phone": "600 100 400", "email": "N@example.com"},
+    )
+    assert r.status_code == 201, r.text
+    n = r.json()
+    assert n["contact_phone"] == "48600100400" and n["contact_email"] == "n@example.com"
+    assert n["contact_phone_verified"] is False
+    r = hr.post("/api/employees", json={"first_name": "Zly", "last_name": "Kontakt", "phone": "0151 1234567"})
+    assert r.status_code == 400

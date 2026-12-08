@@ -347,10 +347,10 @@ export function EmployeesPage() {
                   description={
                     <>
                       {[e.department?.name, e.position?.name, e.agency?.name].filter(Boolean).join(" · ") || "—"}
-                      {staff && e.contact_phone && (
+                      {staff && (e.contact_phone ?? e.contact_phone_abroad) && (
                         <span className="ui-emp-phone ui-phone-num">
-                          <PhoneFlag value={e.contact_phone} />
-                          {formatPhone(e.contact_phone)}
+                          <PhoneFlag value={e.contact_phone ?? e.contact_phone_abroad} />
+                          {formatPhone(e.contact_phone ?? e.contact_phone_abroad)}
                         </span>
                       )}
                       {w && (
@@ -813,10 +813,10 @@ export function EmployeesPage() {
                           {e.last_name} {e.first_name}
                         </Link>
                         <span className="col-nr-in ui-mono">{e.number_display}</span>
-                        {staff && e.contact_phone && (
+                        {staff && (e.contact_phone ?? e.contact_phone_abroad) && (
                           <span className="ui-emp-phone ui-phone-num">
-                            <PhoneFlag value={e.contact_phone} />
-                            {formatPhone(e.contact_phone)}
+                            <PhoneFlag value={e.contact_phone ?? e.contact_phone_abroad} />
+                            {formatPhone(e.contact_phone ?? e.contact_phone_abroad)}
                           </span>
                         )}
                       </div>

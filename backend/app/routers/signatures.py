@@ -20,7 +20,19 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import device, mailer, notify, pdfium_safe, qualified, signing, sms, storage, templating, trustlist
+from app import (
+    contacts,
+    device,
+    mailer,
+    notify,
+    pdfium_safe,
+    qualified,
+    signing,
+    sms,
+    storage,
+    templating,
+    trustlist,
+)
 from app import timestamp as tsa
 from app.audit import audit, client_ip, user_agent
 from app.config import get_settings
@@ -397,8 +409,9 @@ def _contact_of(e: Employee) -> dict[str, str]:
     try:
         if e.email_enc and e.email_verified_at is not None:
             out["email"] = crypto.decrypt_contact(e.email_enc)
-        if e.phone_enc and e.phone_verified_at is not None:
-            out["sms"] = crypto.decrypt_contact(e.phone_enc)
+        phone = contacts.sms_phone(e, verified_only=True)  # polski, a gdy go brak – zagraniczny
+        if phone:
+            out["sms"] = phone
     except ValueError:
         pass
     return out

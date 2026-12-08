@@ -7,6 +7,7 @@ Przebieg bez stanu po stronie serwera – przeglądarka trzyma plik i wysyła go
 """
 
 import json
+import re
 from datetime import date
 from typing import Annotated, Any
 
@@ -16,7 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import crypto, lifecycle
+from app import contacts, crypto, lifecycle, sms
 from app.audit import audit
 from app.config import get_settings
 from app.deps import DbSession, StaffAuth
@@ -40,6 +41,7 @@ from app.importer import (
 )
 from app.models import Agency, Country, Department, Employee, EmployeeStatus, Position, Sex
 from app.pesel import parse
+from app.routers import me as me_mod
 from app.routers.employees import format_number
 
 router = APIRouter(prefix="/api/import", tags=["import"])
@@ -222,6 +224,52 @@ class Dictionaries:
         return out
 
 
+_SPLIT = re.compile(r"[,;/\n]+")
+
+
+def _contact(db: Session, r: RowResult, get: Any, seen: dict[str, int]) -> None:
+    """Telefon (najwyżej jeden polski i jeden zagraniczny) i e-mail z wiersza.
+
+    Zły albo zajęty kontakt to tylko uwaga – osoba importuje się bez niego. Wynik w ``r.values["_contact"]``
+    jako (rodzaj, wartość, skrót) – zapis jako wpisany przez kadry, niepotwierdzony."""
+    found: list[tuple[str, str, str]] = []
+    phones = [p.strip() for key in ("phone", "phone_abroad") for p in _SPLIT.split(cell_text(get(key)) or "")]
+    for raw in filter(None, phones):
+        try:
+            value = sms.normalize_phone(raw)
+        except sms.SmsError as exc:
+            r.warnings.append(f"Telefon „{raw}”: {exc} – pominięty")
+            continue
+        kind = "phone" if contacts.is_polish(value) else "abroad"
+        if any(k == kind for k, _, _ in found):
+            r.warnings.append(
+                f"Drugi numer {'polski' if kind == 'phone' else 'zagraniczny'} „{raw}” – pominięty "
+                "(najwyżej jeden polski i jeden zagraniczny)"
+            )
+            continue
+        found.append((kind, value, crypto.contact_hash("phone", value)))
+    raw_mail = cell_text(get("email"))
+    if raw_mail:
+        if me_mod._EMAIL.match(raw_mail) and len(raw_mail) <= 254:
+            value = raw_mail.lower()
+            found.append(("email", value, crypto.contact_hash("email", value)))
+        else:
+            r.warnings.append(f"E-mail „{raw_mail}” jest nieprawidłowy – pominięty")
+    kept = []
+    for kind, value, h in found:
+        label = "E-mail" if kind == "email" else "Telefon"
+        taken = contacts.email_taken(db, None, h) if kind == "email" else contacts.phone_taken(db, None, h)
+        if taken:
+            r.warnings.append(f"{label} ma już inny pracownik – pominięty")
+        elif h in seen:
+            r.warnings.append(f"{label} jak w wierszu {seen[h]} – pominięty")
+        else:
+            seen[h] = r.row
+            kept.append((kind, value, h))
+    if kept:
+        r.values["_contact"] = kept
+
+
 def _validate(db: Session, table: Table, mapping: dict[str, int], dicts: Dictionaries) -> list[RowResult]:
     existing_hashes = set(db.scalars(select(Employee.pesel_hash).where(Employee.pesel_hash.is_not(None))))
     existing_people = {
@@ -234,6 +282,7 @@ def _validate(db: Session, table: Table, mapping: dict[str, int], dicts: Diction
     }
     seen_hashes: dict[str, int] = {}
     seen_people: dict[tuple, int] = {}
+    seen_contacts: dict[str, int] = {}
     results: list[RowResult] = []
 
     for row_no, row in zip(table.row_numbers, table.rows, strict=True):
@@ -300,6 +349,7 @@ def _validate(db: Session, table: Table, mapping: dict[str, int], dicts: Diction
             v["position"] = dicts.position(cell_text(get("position")), v.get("department"), r)
         if cell_text(get("notes")):
             v["notes"] = str(get("notes")).strip()[:2000]
+        _contact(db, r, get, seen_contacts)
 
         # Duplikaty
         if not r.errors:
@@ -485,6 +535,8 @@ async def commit(
             e.pesel_enc = crypto.encrypt(v["pesel"])
             e.pesel_hash = v["_hash"]
             e.pesel_last2 = v["pesel"][-2:]
+        for kind, value, h in v.get("_contact", []):
+            me_mod.apply_unverified(e, kind, crypto.encrypt_contact(value), h)
         db.add(e)
         db.flush()
         numbers.append(e.number)

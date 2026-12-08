@@ -283,7 +283,7 @@ export function DetailSkeleton({
           {[section(2, "a"), section(2, "b"), section(1, "c"), section(1, "d")]}
         </div>
         <aside className="ui-detail-side">
-          {[side(4, "e"), side(4, "f"), side(2, "g", true)]}
+          {[side(4, "e"), side(4, "f"), side(3, "g", true)]}
           {account && (
             <section className="ui-dsec">
               <Skeleton height={16} width={160} />

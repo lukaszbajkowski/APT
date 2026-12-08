@@ -5,8 +5,9 @@ import { Alert, Avatar, Button, Card, Group, Stack, Table, Text, TextInput, Titl
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconPhone } from "@tabler/icons-react";
 
-import { api, errorText, formatDate, formatPhone, phoneCountry, phoneNeedsCountry, withAcct, type Employee } from "../api";
+import { api, errorText, formatDate, formatPhone, phoneCountry, withAcct, type Employee } from "../api";
 import { PhoneFlag } from "./PhoneFlag";
+import { phoneHint } from "./PhoneField";
 import { useT } from "../lib/i18n";
 import { PhotoEditor } from "./PhotoEditor";
 import { useConfirm } from "../lib/confirm";
@@ -30,6 +31,8 @@ export interface MyEmployee {
   photo_version: string | null;
   phone: string | null;
   phone_verified: boolean;
+  phone_abroad: string | null;
+  phone_abroad_verified: boolean;
   email: string | null;
   email_verified: boolean;
   has_passkey: boolean;
@@ -61,7 +64,7 @@ export function ContactEditor({
   base = "/me/contact",
   queryKey = ["my-employee"],
 }: {
-  kind: "phone" | "email";
+  kind: "phone" | "abroad" | "email";
   current: string | null;
   verified: boolean;
   base?: string;
@@ -109,7 +112,7 @@ export function ContactEditor({
         <Group gap="xs">
           {isMail ? <IconMail size={18} /> : <IconPhone size={18} />}
           <Text size="sm" fw={500}>
-            {isMail ? t("E-mail") : t("Telefon")}:{" "}
+            {isMail ? t("E-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon w Polsce")}:{" "}
             {current && !isMail ? (
               <span className="ui-phone-num">
                 <PhoneFlag value={current} />
@@ -119,7 +122,7 @@ export function ContactEditor({
               (current ?? t("nie podano"))
             )}
           </Text>
-          {current && <StatusBadge tone={badgeTone(verified ? "green" : "gray")}>{verified ? t("Potwierdzony") : t("Wpisany przez kadry")}</StatusBadge>}
+          {current && <StatusBadge tone={badgeTone(verified ? "green" : "gray")}>{verified ? t("Potwierdzony") : t("Niepotwierdzony")}</StatusBadge>}
         </Group>
         {current && (
           <Button size="xs" variant="subtle" color="red" loading={remove.isPending} onClick={() => ask({ title: "Usunąć dane?", message: "Usunąć ten wpis z Twoich danych?", confirmLabel: "Usuń", danger: true }).then((ok) => ok && remove.mutate())}>
@@ -156,7 +159,7 @@ export function ContactEditor({
             label={current ? t("Nowa wartość") : isMail ? t("Adres e-mail") : t("Numer telefonu")}
             type={isMail ? "email" : "tel"}
             leftSection={!isMail && phoneCountry(value) ? <PhoneFlag value={value} /> : undefined}
-            description={!isMail && phoneNeedsCountry(value) ? t("Dopisz kierunkowy kraju, np. +49 151 12345678 – z samym zerem nie wiadomo, z jakiego kraju jest numer.") : undefined}
+            description={!isMail && phoneHint(value, kind === "abroad") ? t(phoneHint(value, kind === "abroad")!) : undefined}
             value={value}
             onChange={(e) => setValue(e.currentTarget.value)}
           />
@@ -217,6 +220,7 @@ export function MyDataCards() {
         </Text>
         <Stack>
           <ContactEditor kind="phone" current={d.phone} verified={d.phone_verified} />
+          <ContactEditor kind="abroad" current={d.phone_abroad} verified={d.phone_abroad_verified} />
           <ContactEditor kind="email" current={d.email} verified={d.email_verified} />
         </Stack>
       </Card>

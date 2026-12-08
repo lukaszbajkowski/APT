@@ -397,13 +397,13 @@ export function DocumentsCard({ employee }: { employee: Employee }) {
     for (const f of template?.fields ?? []) {
       const k = f.key.toLowerCase();
       if (/^(e_?mail|mail)(_.*)?$/.test(k) && employee.contact_email) pre[f.key] = employee.contact_email;
-      else if (/^(telefon|tel|phone|komorka)(_.*)?$/.test(k) && employee.contact_phone) pre[f.key] = employee.contact_phone;
+      else if (/^(telefon|tel|phone|komorka)(_.*)?$/.test(k) && (employee.contact_phone ?? employee.contact_phone_abroad)) pre[f.key] = (employee.contact_phone ?? employee.contact_phone_abroad)!;
     }
     setValues(pre);
     setPesel("");
     setError(null);
     setDone(null);
-  }, [template, open, employee.contact_email, employee.contact_phone]);
+  }, [template, open, employee.contact_email, employee.contact_phone, employee.contact_phone_abroad]);
 
   const generate = useMutation({
     mutationFn: () =>

@@ -5,8 +5,9 @@ import { ActionIcon, Alert, Group, Stack, Tabs, Text, TextInput, Title } from "@
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconMessage, IconPhone } from "@tabler/icons-react";
 
-import { api, errorText, formatDate, formatPhone, phoneCountry, phoneNeedsCountry, withAcct } from "../api";
+import { api, errorText, formatDate, formatPhone, phoneCountry, withAcct } from "../api";
 import { PhoneFlag } from "../components/PhoneFlag";
+import { phoneHint } from "../components/PhoneField";
 import { MyDataCards, MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
 import { CompactEmpty, DangerAction, DangerZone, FormScreen, InfoRow, ListRow, Section, StatusBadge, SwipePager, PageTitle } from "../components/Mobile";
 import { Loading } from "../components/States";
@@ -20,12 +21,12 @@ interface History {
 }
 
 /** Zmiana telefonu lub e-maila na telefonie: pełny ekran, krok 1 – nowa wartość, krok 2 – kod. */
-function ContactScreen({ kind, d, onClose }: { kind: "phone" | "email"; d: MyEmployee; onClose: () => void }) {
+function ContactScreen({ kind, d, onClose }: { kind: "phone" | "abroad" | "email"; d: MyEmployee; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const ask = useConfirm();
   const mail = kind === "email";
-  const current = mail ? d.email : d.phone;
+  const current = mail ? d.email : kind === "abroad" ? d.phone_abroad : d.phone;
   const [value, setValue] = useState("");
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -58,7 +59,7 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "email"; d: MyEmp
     },
     onError: (e) => setError(errorText(e)),
   });
-  const title = mail ? t("Adres e-mail") : t("Numer telefonu");
+  const title = mail ? t("Adres e-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon w Polsce");
   return (
     <FormScreen
       title={title}
@@ -112,7 +113,7 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "email"; d: MyEmp
               inputMode={mail ? "email" : "tel"}
               autoComplete={mail ? "email" : "tel"}
               leftSection={!mail && phoneCountry(value) ? <PhoneFlag value={value} /> : undefined}
-              description={!mail && phoneNeedsCountry(value) ? t("Dopisz kierunkowy kraju, np. +49 151 12345678 – z samym zerem nie wiadomo, z jakiego kraju jest numer.") : undefined}
+              description={!mail && phoneHint(value, kind === "abroad") ? t(phoneHint(value, kind === "abroad")!) : undefined}
               value={value}
               onChange={(e) => setValue(e.currentTarget.value)}
               autoFocus
@@ -148,7 +149,7 @@ export function MyDataPage() {
   const [params, setParams] = useSearchParams();
   const mine = useQuery({ queryKey: ["my-employee"], queryFn: () => api<MyEmployee>("/me/employee"), refetchInterval: 30_000, refetchOnWindowFocus: true });
   const history = useQuery({ queryKey: ["my-history"], queryFn: () => api<History>("/me/history"), refetchInterval: 60_000 });
-  const [editing, setEditing] = useState<"phone" | "email" | null>(null);
+  const [editing, setEditing] = useState<"phone" | "abroad" | "email" | null>(null);
   const tabs = [
     { v: "dane", l: t("Dane") },
     { v: "kontakt", l: t("Kontakt") },
@@ -177,7 +178,7 @@ export function MyDataPage() {
   if (mine.isLoading || !d) return <Loading rows={4} />;
   const idx = tabs.findIndex((x) => x.v === tab);
   const contactBadge = (value: string | null, verified: boolean) =>
-    !value ? <StatusBadge tone="warn">{t("Brak")}</StatusBadge> : verified ? <StatusBadge tone="ok">{t("Potwierdzony")}</StatusBadge> : <StatusBadge tone="wait">{t("Wpisany przez kadry")}</StatusBadge>;
+    !value ? <StatusBadge tone="warn">{t("Brak")}</StatusBadge> : verified ? <StatusBadge tone="ok">{t("Potwierdzony")}</StatusBadge> : <StatusBadge tone="wait">{t("Niepotwierdzony")}</StatusBadge>;
   const icon = (I: typeof IconPhone) => (
     <span className="ui-row-icon" aria-hidden>
       <I size={22} />
@@ -232,7 +233,7 @@ export function MyDataPage() {
             <Tabs.Tab
               key={x.v}
               value={x.v}
-              rightSection={x.v === "kontakt" && !(d.phone_verified || d.email_verified) ? <span className="tab-count" data-warn aria-label={t("Wymaga uwagi")}>!</span> : undefined}
+              rightSection={x.v === "kontakt" && !(d.phone_verified || d.phone_abroad_verified || d.email_verified) ? <span className="tab-count" data-warn aria-label={t("Wymaga uwagi")}>!</span> : undefined}
             >
               {x.l}
             </Tabs.Tab>
@@ -266,7 +267,7 @@ export function MyDataPage() {
           <div style={{ paddingTop: 16 }} id="moje-panel-kontakt" role="tabpanel" aria-labelledby="moje-tab-kontakt">
             <Stack gap="lg">
               <Section title={t("Telefon i e-mail")}>
-                <ListRow leading={icon(IconPhone)} title={t("Telefon")} description={
+                <ListRow leading={icon(IconPhone)} title={t("Telefon w Polsce")} description={
                     d.phone ? (
                       <span className="ui-phone-num">
                         <PhoneFlag value={d.phone} />
@@ -276,6 +277,16 @@ export function MyDataPage() {
                       t("Nie podano")
                     )
                   } trailing={contactBadge(d.phone, d.phone_verified)} onClick={() => setEditing("phone")} />
+                <ListRow leading={icon(IconPhone)} title={t("Telefon zagraniczny")} description={
+                    d.phone_abroad ? (
+                      <span className="ui-phone-num">
+                        <PhoneFlag value={d.phone_abroad} />
+                        {formatPhone(d.phone_abroad)}
+                      </span>
+                    ) : (
+                      t("Nie podano")
+                    )
+                  } trailing={contactBadge(d.phone_abroad, d.phone_abroad_verified)} onClick={() => setEditing("abroad")} />
                 <ListRow leading={icon(IconMail)} title={t("E-mail")} description={d.email ?? t("Nie podano")} trailing={contactBadge(d.email, d.email_verified)} onClick={() => setEditing("email")} />
               </Section>
               <Text size="sm" c="dimmed" px={4}>

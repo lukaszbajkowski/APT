@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import crypto, mailer, photos, sms, storage
+from app import contacts, crypto, mailer, photos, sms, storage
 from app.audit import audit
 from app.config import get_settings
 from app.deps import DbSession, StaffAuth, utcnow
@@ -313,6 +313,8 @@ class MyData(BaseModel):
     photo_version: str | None
     phone: str | None  # zamaskowany
     phone_verified: bool
+    phone_abroad: str | None  # zamaskowany
+    phone_abroad_verified: bool
     email: str | None  # zamaskowany
     email_verified: bool
 
@@ -324,13 +326,19 @@ def _data(e: Employee) -> MyData:
         except ValueError:
             return None
 
+    def masked_phone(abroad: bool) -> str | None:
+        value = contacts.get_phone(e, abroad)[0]
+        return me_mod._masked("phone", value) if value else None
+
     return MyData(
         first_name=e.first_name,
         last_name=e.last_name,
         has_photo=e.photo is not None,
         photo_version=str(e.photo.id) if e.photo else None,
-        phone=masked("phone", e.phone_enc),
-        phone_verified=e.phone_verified_at is not None,
+        phone=masked_phone(False),
+        phone_verified=contacts.get_phone(e, False)[1],
+        phone_abroad=masked_phone(True),
+        phone_abroad_verified=contacts.get_phone(e, True)[1],
         email=masked("email", e.email_enc),
         email_verified=e.email_verified_at is not None,
     )

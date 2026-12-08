@@ -86,6 +86,8 @@ export interface Employee {
   contact_email?: string | null;
   contact_phone_verified?: boolean;
   contact_email_verified?: boolean;
+  contact_phone_abroad?: string | null;
+  contact_phone_abroad_verified?: boolean;
   number: number;
   number_display: string;
   first_name: string;
@@ -601,6 +603,7 @@ export const ACTION_LABELS: Record<string, string> = {
   passkey_removed: "Usunięcie klucza dostępu",
   passkey_reauth_failed: "Nieudane potwierdzenie przed dodaniem klucza",
   employee_account_invited: "Zaproszenie do konta pracownika",
+  employee_account_invite_cancelled: "Anulowanie zaproszenia do konta pracownika",
   employee_device_link: "Link „dodaj urządzenie” dla pracownika",
   employee_device_added: "Pracownik dodał klucz na nowym urządzeniu",
   employee_account_activated: "Aktywacja konta pracownika",

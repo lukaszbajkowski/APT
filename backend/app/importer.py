@@ -79,6 +79,28 @@ FIELDS: tuple[FieldSpec, ...] = (
         ),
     ),
     FieldSpec("notes", "Uwagi", ("uwagi", "notatki", "komentarz", "notes")),
+    # kontakt: w kolumnie „Telefon” mogą być dwa numery po przecinku – polski i zagraniczny rozdzielamy sami
+    FieldSpec(
+        "phone",
+        "Telefon w Polsce",
+        (
+            "telefonwpolsce",
+            "telefonpolski",
+            "telefon",
+            "tel",
+            "nrtel",
+            "nrtelefonu",
+            "komorka",
+            "phone",
+            "mobile",
+        ),
+    ),
+    FieldSpec(
+        "phone_abroad",
+        "Telefon zagraniczny",
+        ("telefonzagraniczny", "telzagraniczny", "telefonzagranica", "numerzagraniczny", "phoneabroad"),
+    ),
+    FieldSpec("email", "E-mail", ("email", "mail", "adresemail", "emailpracownika")),
 )
 FIELD_KEYS = {f.key for f in FIELDS}
 
@@ -384,12 +406,17 @@ def template_xlsx() -> bytes:
             "Operator",
             "01.03.2026",
             "",
+            "600 100 200",
+            "+380 67 123 4567",
+            "jan.kowalski@example.com",
         ]
     )
     for cell in ws[1]:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="1F3A73")
-    for col, width in zip("ABCDEFGHIJK", (18, 14, 14, 15, 7, 15, 24, 18, 18, 17, 30), strict=True):
+    for col, width in zip(
+        "ABCDEFGHIJKLMN", (18, 14, 14, 15, 7, 15, 24, 18, 18, 17, 30, 18, 20, 28), strict=True
+    ):
         ws.column_dimensions[col].width = width
     # PESEL jako tekst, żeby Excel nie zjadał zer na początku.
     for row in ws.iter_rows(min_row=2, max_row=2000, min_col=3, max_col=3):
@@ -404,6 +431,9 @@ def template_xlsx() -> bytes:
         "Płeć: K albo M.",
         "Obywatelstwo, APT, Wydział, Stanowisko: nazwy jak w słownikach aplikacji "
         "(brakujące można dodać automatycznie przy imporcie).",
+        "Telefon: najwyżej jeden polski i jeden zagraniczny (z kierunkowym, np. +380 67 123 4567). "
+        "Oba numery można też wpisać w jednej kolumnie, po przecinku – rozdzielimy je same.",
+        "Telefon i e-mail zapiszą się jako wpisane przez kadry – pracownik potwierdzi je kodem.",
     ):
         info.append([line])
     info.column_dimensions["A"].width = 110

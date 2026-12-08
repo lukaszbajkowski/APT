@@ -20,7 +20,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import crypto, storage, templating
+from app import contacts, crypto, storage, templating
 from app.audit import audit
 from app.config import get_settings
 from app.deps import AdminAuth, AuthContext, DbSession, require_roles
@@ -591,8 +591,9 @@ def _contact(e: Any, user: User) -> dict[str, str]:
     try:
         if e.email_enc:
             out["email"] = crypto.decrypt_contact(e.email_enc)
-        if e.phone_enc:
-            out["phone"] = crypto.decrypt_contact(e.phone_enc)
+        phone = contacts.sms_phone(e)  # polski, a gdy go brak – zagraniczny
+        if phone:
+            out["phone"] = phone
     except ValueError:
         pass
     return out

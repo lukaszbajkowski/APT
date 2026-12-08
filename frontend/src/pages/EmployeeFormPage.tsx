@@ -17,6 +17,7 @@ import { UnstyledButton } from "@mantine/core";
 import { PageTitle, SectionHead, useMobileHeader, useNavHeightVar } from "../components/Mobile";
 import type { ReactNode } from "react";
 import { useIsPhone } from "../lib/device";
+import { PhoneField } from "../components/PhoneField";
 
 /* Grupa pól: na komputerze sekcja na tle (nagłówek + pola, bez ramki – fundamenty), na telefonie i w okienku
    etykieta sekcji bez ramki (formularz na pełnym ekranie). */
@@ -162,6 +163,9 @@ export function EmployeeFormPage({ embed }: { embed?: EmbedForm } = {}) {
 
   const [form, setForm] = useState<FormState>(EMPTY);
   const [original, setOriginal] = useState<FormState | null>(null);
+  // kontakt przy dodawaniu – wpisany przez kadry, niepotwierdzony (później w sekcji „Kontakt” karty)
+  const [contact, setContact] = useState({ phone: "", phone_abroad: "", email: "" });
+  const setC = (k: keyof typeof contact, v: string) => setContact((c) => ({ ...c, [k]: v }));
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
   const [peselDuplicate, setPeselDuplicate] = useState<DuplicateRef | null>(null);
@@ -217,6 +221,7 @@ export function EmployeeFormPage({ embed }: { embed?: EmbedForm } = {}) {
       if (form.pesel.trim()) body.pesel = form.pesel.trim();
       else if (form.clear_pesel) body.pesel = "";
       if (confirmDuplicate) body.confirm_duplicate = true;
+      if (!editing) for (const [k, v] of Object.entries(contact)) if (v.trim()) body[k] = v.trim();
       if (assignmentChanged && effectiveDate) body.effective_date = effectiveDate;
       return editing
         ? api<Employee>(`/employees/${id}`, { method: "PATCH", body })
@@ -582,6 +587,16 @@ export function EmployeeFormPage({ embed }: { embed?: EmbedForm } = {}) {
             )}
           </SimpleGrid>
         </Block>
+        )}
+
+        {!editing && staff && (
+          <Block mobile={!!mobile || !!embed} title="Kontakt">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={16} verticalSpacing={16}>
+              <PhoneField abroad={false} value={contact.phone} onChange={(e) => setC("phone", e.currentTarget.value)} />
+              <PhoneField abroad value={contact.phone_abroad} onChange={(e) => setC("phone_abroad", e.currentTarget.value)} />
+              <TextInput label="E-mail" type="email" autoComplete="off" placeholder="Np. jan.kowalski@example.com" value={contact.email} onChange={(e) => setC("email", e.currentTarget.value)} />
+            </SimpleGrid>
+          </Block>
         )}
 
         {showEmployment && (

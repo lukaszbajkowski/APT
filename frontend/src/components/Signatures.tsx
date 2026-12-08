@@ -184,7 +184,7 @@ function AccountRequest({ doc, employee, r, st, onDone }: { doc: GeneratedDoc; e
 function RoleRequest({ doc, employee, r, st, onDone, force = false }: { doc: GeneratedDoc; employee: Employee; r: RoleState; st: SignaturesState; onDone: () => void; force?: boolean }) {
   const [channel, setChannel] = useState<string>(st.email_enabled ? "email" : "link");
   const fromRecord = (ch: string) =>
-    r.role === "pracownika" ? ((ch === "email" ? employee.contact_email : ch === "sms" ? employee.contact_phone : "") ?? "") : "";
+    r.role === "pracownika" ? ((ch === "email" ? employee.contact_email : ch === "sms" ? (employee.contact_phone ?? employee.contact_phone_abroad) : "") ?? "") : "";
   const [to, setTo] = useState(() => fromRecord(st.email_enabled ? "email" : "link"));
   const [deviceCheck, setDeviceCheck] = useState(r.role === "pracownika");
   const [result, setResult] = useState<RequestResult | null>(null);

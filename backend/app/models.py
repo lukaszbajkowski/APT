@@ -293,6 +293,10 @@ class Employee(TimestampMixin, Base):
     phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     phone_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # drugi telefon: najwyżej jeden polski (+48) i jeden zagraniczny – który jest który, wynika z numeru
+    phone2_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    phone2_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    phone2_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     email_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
@@ -828,7 +832,7 @@ class ContactVerification(Base):
     employee_id: Mapped[int] = mapped_column(
         ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String(5), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
     value_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

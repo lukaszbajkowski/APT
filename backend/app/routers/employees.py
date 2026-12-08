@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import Select, String, and_, cast, delete, false, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import crypto, lifecycle, photos, retention, storage
+from app import contacts, crypto, lifecycle, photos, retention, storage
 from app.audit import audit
 from app.config import get_settings
 from app.deps import Auth, AuthContext, DbSession, StaffAuth, require_roles
@@ -81,6 +81,8 @@ class EmployeeOut(BaseModel):
     contact_phone: str | None = None
     contact_email: str | None = None
     contact_phone_verified: bool = False
+    contact_phone_abroad: str | None = None
+    contact_phone_abroad_verified: bool = False
     contact_email_verified: bool = False
 
 
@@ -103,9 +105,13 @@ class EmployeeIn(BaseModel):
     position_id: int | None = None
     hire_date: date | None = None
     notes: str | None = Field(default=None, max_length=2000)
+    # kontakt wpisany przy dodawaniu – zapisany jako „Wpisany przez kadry · Niepotwierdzony”
+    phone: str | None = Field(default=None, max_length=40)
+    phone_abroad: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=254)
     confirm_duplicate: bool = False
 
-    @field_validator("first_name", "last_name", "pesel", mode="before")
+    @field_validator("first_name", "last_name", "pesel", "phone", "phone_abroad", "email", mode="before")
     @classmethod
     def _clean(cls, v: Any) -> Any:
         return _clean_str(v)
@@ -194,13 +200,16 @@ def age_on(born: date | None, today: date) -> int | None:
 def _contact_for(e: Employee, user: User) -> dict[str, Any]:
     if user.role not in (Role.admin, Role.hr):
         return {}
+    pl, pl_ok = contacts.get_phone(e, False)
+    abroad, abroad_ok = contacts.get_phone(e, True)
     out: dict[str, Any] = {
-        "contact_phone_verified": e.phone_verified_at is not None,
+        "contact_phone": pl,
+        "contact_phone_verified": pl_ok,
+        "contact_phone_abroad": abroad,
+        "contact_phone_abroad_verified": abroad_ok,
         "contact_email_verified": e.email_verified_at is not None,
     }
     try:
-        if e.phone_enc:
-            out["contact_phone"] = crypto.decrypt_contact(e.phone_enc)
         if e.email_enc:
             out["contact_email"] = crypto.decrypt_contact(e.email_enc)
     except ValueError:
@@ -688,13 +697,25 @@ def get_employee(employee_id: int, ctx: Auth, db: DbSession) -> EmployeeOut:
 
 @router.post("", response_model=EmployeeOut, status_code=status.HTTP_201_CREATED)
 def create_employee(body: EmployeeIn, ctx: StaffAuth, request: Request, db: DbSession) -> EmployeeOut:
-    values = body.model_dump(exclude={"confirm_duplicate"}, exclude_unset=False)
+    values = body.model_dump(
+        exclude={"confirm_duplicate", "phone", "phone_abroad", "email"}, exclude_unset=False
+    )
     if not values.get("pesel"):
         values.pop("pesel", None)
     e = Employee(first_name=body.first_name, last_name=body.last_name, status=EmployeeStatus.active)
     data = _validate(db, e, values, creating=True)
     pesel_hash = _check_duplicates(db, e, data, body.confirm_duplicate)
+    from app.routers import me as me_mod
+
+    # kontakt sprawdzony przed zapisem – zły numer lub zajęty e-mail nie zostawia pół-dodanej osoby
+    kontakt = [
+        (kind, *me_mod.prepare_unverified(db, None, kind, raw))
+        for kind, raw in (("phone", body.phone), ("abroad", body.phone_abroad), ("email", body.email))
+        if raw
+    ]
     _assign(e, data, pesel_hash)
+    for kind, enc, h in kontakt:
+        me_mod.apply_unverified(e, kind, enc, h)
     db.add(e)
     db.flush()
     db.refresh(e)

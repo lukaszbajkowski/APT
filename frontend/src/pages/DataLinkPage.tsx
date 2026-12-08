@@ -19,6 +19,8 @@ interface Data {
   photo_version: string | null;
   phone: string | null;
   phone_verified: boolean;
+  phone_abroad: string | null;
+  phone_abroad_verified: boolean;
   email: string | null;
   email_verified: boolean;
 }
@@ -76,7 +78,7 @@ export function DataLinkPage() {
   useEffect(() => {
     const x = data.data;
     if (!x) return;
-    const sig = JSON.stringify([x.has_photo, x.photo_version, x.phone, x.email, x.phone_verified, x.email_verified]);
+    const sig = JSON.stringify([x.has_photo, x.photo_version, x.phone, x.phone_abroad, x.email, x.phone_verified, x.email_verified]);
     if (baseline.current === null) baseline.current = sig;
     else if (baseline.current !== sig) {
       baseline.current = sig;
@@ -171,6 +173,7 @@ export function DataLinkPage() {
                 </div>
               </Group>
               <ContactEditor kind="phone" current={d.phone} verified={d.phone_verified} base={`${base}/contact`} queryKey={dataKey} />
+              <ContactEditor kind="abroad" current={d.phone_abroad} verified={d.phone_abroad_verified} base={`${base}/contact`} queryKey={dataKey} />
               <ContactEditor kind="email" current={d.email} verified={d.email_verified} base={`${base}/contact`} queryKey={dataKey} />
               <Alert color="green" icon={<IconCheck size={18} />}>
                 {T("Zdjęcie zapisuje się od razu, telefon i e-mail po wpisaniu kodu. Pozostałe dane zmieniają kadry. Link jest jednorazowy – po pierwszym zapisie masz jeszcze 10 minut.")}

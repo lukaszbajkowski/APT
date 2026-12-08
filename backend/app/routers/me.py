@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import crypto, mailer, photos, sms, storage
+from app import contacts, crypto, mailer, photos, sms, storage
 from app.audit import audit
 from app.deps import Auth, DbSession, utcnow
 from app.emails import Email
@@ -31,7 +31,13 @@ CODE_MINUTES = 15
 MAX_ATTEMPTS = 5
 MAX_SENDS_PER_HOUR = 5
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
-Kind = Literal["phone", "email"]
+# phone – telefon w Polsce (+48), abroad – telefon zagraniczny (najwyżej po jednym), email
+Kind = Literal["phone", "abroad", "email"]
+
+
+def _hash_kind(kind: str) -> str:
+    """Oba telefony liczą skrót tak samo – ten sam numer nie może być u dwóch osób w żadnym polu."""
+    return "email" if kind == "email" else "phone"
 
 
 def _me_employee(ctx: Auth, db: DbSession) -> Employee:
@@ -61,6 +67,8 @@ class MyEmployeeOut(BaseModel):
     photo_version: str | None
     phone: str | None
     phone_verified: bool
+    phone_abroad: str | None
+    phone_abroad_verified: bool
     email: str | None
     email_verified: bool
     has_passkey: bool
@@ -94,8 +102,10 @@ def my_employee(ctx: Auth, db: DbSession) -> MyEmployeeOut:
         status=e.status.value,
         has_photo=e.photo is not None,
         photo_version=str(e.photo.id) if e.photo else None,
-        phone=dec(e.phone_enc),
-        phone_verified=e.phone_verified_at is not None,
+        phone=contacts.get_phone(e, False)[0],
+        phone_verified=contacts.get_phone(e, False)[1],
+        phone_abroad=contacts.get_phone(e, True)[0],
+        phone_abroad_verified=contacts.get_phone(e, True)[1],
         email=dec(e.email_enc),
         email_verified=e.email_verified_at is not None,
         has_passkey=db.scalar(
@@ -163,9 +173,19 @@ def _normalize(kind: Kind, raw: str) -> str:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nieprawidłowy adres e-mail.")
         return value.lower()
     try:
-        return sms.normalize_phone(value)
+        phone = sms.normalize_phone(value)
     except sms.SmsError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if kind == "phone" and not contacts.is_polish(phone):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="To numer zagraniczny – wpisz go jako telefon zagraniczny.",
+        )
+    if kind == "abroad" and contacts.is_polish(phone):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, detail="To numer polski – wpisz go jako telefon w Polsce."
+        )
+    return phone
 
 
 def _masked(kind: Kind, value: str) -> str:
@@ -190,9 +210,12 @@ class ContactStartOut(BaseModel):
 
 def _ensure_free(db: Session, e: Employee, kind: Kind, value: str) -> None:
     """Jeden telefon / e-mail może należeć tylko do jednego pracownika."""
-    col = Employee.phone_hash if kind == "phone" else Employee.email_hash
-    taken = db.scalar(select(Employee.id).where(col == crypto.contact_hash(kind, value), Employee.id != e.id))
-    if taken is not None:
+    h = crypto.contact_hash(_hash_kind(kind), value)
+    if kind == "email":
+        taken = contacts.email_taken(db, e.id, h)
+    else:
+        taken = contacts.phone_taken(db, e.id, h)
+    if taken:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail=(
@@ -223,7 +246,7 @@ def start_contact(
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, detail="Za dużo kodów. Spróbuj ponownie za godzinę."
         )
-    if kind == "phone" and not sms.enabled():
+    if kind != "email" and not sms.enabled():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, detail="Wysyłka SMS nie jest skonfigurowana."
         )
@@ -251,7 +274,7 @@ def start_contact(
         )
     )
     try:
-        if kind == "phone":
+        if kind != "email":
             sms.send(
                 value, f"APT: kod potwierdzający {code}. Ważny {CODE_MINUTES} min. Nie podawaj go nikomu."
             )
@@ -320,11 +343,11 @@ def confirm_contact(
     value = crypto.decrypt_contact(v.value_enc)
     _ensure_free(db, e, kind, value)
     v.used_at = now
-    h = crypto.contact_hash(kind, value)
-    if kind == "phone":
-        e.phone_enc, e.phone_verified_at, e.phone_hash = v.value_enc, now, h
-    else:
+    h = crypto.contact_hash(_hash_kind(kind), value)
+    if kind == "email":
         e.email_enc, e.email_verified_at, e.email_hash = v.value_enc, now, h
+    else:
+        contacts.put_phone(e, kind == "abroad", v.value_enc, now, h)
     audit(
         db,
         request,
@@ -352,25 +375,36 @@ def contact_confirm(
     return my_employee(ctx, db)
 
 
-def set_contact_unverified(
-    db: Session, request: Request, e: Employee, kind: Kind, raw_value: str, user: User, who: str
-) -> None:
-    """Kadry wpisują kontakt same (bez kodu): zapisany jako niepotwierdzony."""
+def prepare_unverified(db: Session, e_id: int | None, kind: Kind, raw_value: str) -> tuple[bytes, str]:
+    """Sprawdza kontakt wpisany przez kadry (format, kraj, czy nie ma go inny pracownik).
+
+    Zwraca (zaszyfrowana wartość, skrót) do :func:`apply_unverified`; błąd – ``HTTPException`` 400 / 409."""
     value = _normalize(kind, raw_value)
-    col = Employee.phone_hash if kind == "phone" else Employee.email_hash
-    h = crypto.contact_hash(kind, value)
-    if db.scalar(select(Employee.id).where(col == h, Employee.id != e.id)) is not None:
+    h = crypto.contact_hash(_hash_kind(kind), value)
+    taken = contacts.email_taken(db, e_id, h) if kind == "email" else contacts.phone_taken(db, e_id, h)
+    if taken:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail="Ten adres e-mail ma już inny pracownik."
             if kind == "email"
             else "Ten numer telefonu ma już inny pracownik.",
         )
-    enc = crypto.encrypt_contact(value)
-    if kind == "phone":
-        e.phone_enc, e.phone_verified_at, e.phone_hash = enc, None, h
-    else:
+    return crypto.encrypt_contact(value), h
+
+
+def apply_unverified(e: Employee, kind: Kind, enc: bytes, h: str) -> None:
+    if kind == "email":
         e.email_enc, e.email_verified_at, e.email_hash = enc, None, h
+    else:
+        contacts.put_phone(e, kind == "abroad", enc, None, h)
+
+
+def set_contact_unverified(
+    db: Session, request: Request, e: Employee, kind: Kind, raw_value: str, user: User, who: str
+) -> None:
+    """Kadry wpisują kontakt same (bez kodu): zapisany jako niepotwierdzony."""
+    enc, h = prepare_unverified(db, e.id, kind, raw_value)
+    apply_unverified(e, kind, enc, h)
     audit(
         db,
         request,
@@ -387,10 +421,10 @@ def set_contact_unverified(
 def remove_contact(
     db: Session, request: Request, e: Employee, kind: Kind, user: User | None, who: str
 ) -> None:
-    if kind == "phone":
-        e.phone_enc = e.phone_verified_at = e.phone_hash = None
-    else:
+    if kind == "email":
         e.email_enc = e.email_verified_at = e.email_hash = None
+    else:
+        contacts.clear_phone(e, kind == "abroad")
     audit(
         db,
         request,

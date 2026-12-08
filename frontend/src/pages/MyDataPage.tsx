@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Group, Stack, Tabs, Text, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Group, Stack, Tabs, Text, TextInput, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconMessage, IconPhone } from "@tabler/icons-react";
 
 import { api, errorText, formatDate, formatPhone, phoneCountry, withAcct } from "../api";
 import { PhoneFlag } from "../components/PhoneFlag";
 import { phoneHint } from "../components/PhoneField";
-import { MyDataCards, MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
-import { CompactEmpty, DangerAction, DangerZone, FormScreen, InfoRow, ListRow, Section, StatusBadge, SwipePager, PageTitle } from "../components/Mobile";
+import { MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
+import { CompactEmpty, DangerAction, DangerZone, FormDialog, FormScreen, InfoRow, ListRow, Section, StatusBadge, SwipePager, PageTitle } from "../components/Mobile";
 import { Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { useT } from "../lib/i18n";
@@ -21,7 +21,7 @@ interface History {
 }
 
 /** Zmiana telefonu lub e-maila na telefonie: pełny ekran, krok 1 – nowa wartość, krok 2 – kod. */
-function ContactScreen({ kind, d, onClose }: { kind: "phone" | "abroad" | "email"; d: MyEmployee; onClose: () => void }) {
+function ContactScreen({ kind, d, onClose, dialog }: { kind: "phone" | "abroad" | "email"; d: MyEmployee; onClose: () => void; dialog?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const ask = useConfirm();
@@ -60,8 +60,10 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "abroad" | "email
     onError: (e) => setError(errorText(e)),
   });
   const title = mail ? t("Adres e-mail") : kind === "abroad" ? t("Telefon zagraniczny") : t("Telefon polski");
+  const Shell = dialog ? FormDialog : FormScreen;
   return (
-    <FormScreen
+    <Shell
+      opened
       title={title}
       subtitle={sentTo ? t("Krok 2 z 2 · Kod") : t("Krok 1 z 2 · Nowy {what}", { what: mail ? t("adres") : t("numer") })}
       onClose={onClose}
@@ -138,7 +140,7 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "abroad" | "email
           </>
         )}
       </Stack>
-    </FormScreen>
+    </Shell>
   );
 }
 
@@ -173,12 +175,11 @@ export function MyDataPage() {
       return n;
     });
 
-  if (!mobile) return <Stack maw={760}><PageTitle title={t("Moje dane")} /><MyDataCards /></Stack>;
   const d = mine.data;
-  if (mine.isLoading || !d) return <Loading rows={4} />;
+  if (mine.isLoading || !d) return mobile ? <Loading rows={4} /> : <Stack><PageTitle title={t("Moje dane")} /><Loading rows={4} /></Stack>;
   const idx = tabs.findIndex((x) => x.v === tab);
   const contactBadge = (value: string | null, verified: boolean) =>
-    !value ? <StatusBadge tone="warn">{t("Brak")}</StatusBadge> : verified ? <StatusBadge tone="ok">{t("Potwierdzony")}</StatusBadge> : <StatusBadge tone="wait">{t("Niepotwierdzony")}</StatusBadge>;
+    !value ? <StatusBadge tone="neutral">{t("Brak")}</StatusBadge> : verified ? <StatusBadge tone="ok">{t("Potwierdzony")}</StatusBadge> : <StatusBadge tone="warn">{t("Niepotwierdzony")}</StatusBadge>;
   const icon = (I: typeof IconPhone) => (
     <span className="ui-row-icon" aria-hidden>
       <I size={22} />
@@ -186,6 +187,127 @@ export function MyDataPage() {
   );
   const periods = history.data?.periods ?? [];
   const assignments = history.data?.assignments ?? [];
+  const daneSecs = (
+    <>
+              <Section title={t("Dane osobowe")}>
+                <InfoRow label={t("Numer ewidencyjny")}>{d.number}</InfoRow>
+                <InfoRow label={t("Data urodzenia")}>{d.birth_date ? formatDate(d.birth_date) : "—"}</InfoRow>
+                <InfoRow label={t("PESEL")}>{d.pesel_masked ?? "—"}</InfoRow>
+                <InfoRow label={t("Obywatelstwo")}>{d.country ?? "—"}</InfoRow>
+              </Section>
+              <Section title={t("Praca")}>
+                <InfoRow label={t("Agencja")}>{d.agency ?? "—"}</InfoRow>
+                <InfoRow label={t("Wydział")}>{d.department ?? "—"}</InfoRow>
+                <InfoRow label={t("Stanowisko")}>{d.position ?? "—"}</InfoRow>
+                <InfoRow label={t("Zatrudniony od")}>{d.hire_date ? formatDate(d.hire_date) : "—"}</InfoRow>
+              </Section>
+              <Section title={t("Błąd w danych?")}>
+                <ListRow
+                  leading={icon(IconMessage)}
+                  title={t("Napisz do kadr")}
+                  description={t("Imię, nazwisko, obywatelstwo i PESEL poprawiają kadry")}
+                  to="/moje-konto/wiadomosci"
+                />
+              </Section>
+    </>
+  );
+  const kontaktSecs = (
+    <>
+              <Section title={t("Telefon i e-mail")}>
+                <ListRow leading={icon(IconPhone)} title={t("Telefon polski")} description={
+                    d.phone ? (
+                      <span className="ui-phone-num">
+                        <PhoneFlag value={d.phone} />
+                        {formatPhone(d.phone)}
+                      </span>
+                    ) : (
+                      t("Nie podano")
+                    )
+                  } trailing={contactBadge(d.phone, d.phone_verified)} onClick={() => setEditing("phone")} />
+                <ListRow leading={icon(IconPhone)} title={t("Telefon zagraniczny")} description={
+                    d.phone_abroad ? (
+                      <span className="ui-phone-num">
+                        <PhoneFlag value={d.phone_abroad} />
+                        {formatPhone(d.phone_abroad)}
+                      </span>
+                    ) : (
+                      t("Nie podano")
+                    )
+                  } trailing={contactBadge(d.phone_abroad, d.phone_abroad_verified)} onClick={() => setEditing("abroad")} />
+                <ListRow leading={icon(IconMail)} title={t("E-mail")} description={d.email ?? t("Nie podano")} trailing={contactBadge(d.email, d.email_verified)} onClick={() => setEditing("email")} />
+              </Section>
+              <Text size="sm" c="dimmed" px={4}>
+                {t("Widzą je tylko kadry i administrator. Zmianę potwierdzasz kodem wysłanym na nowy numer lub adres.")}
+              </Text>
+    </>
+  );
+  const zatrSecs = (
+    <>
+              <Section title={t("Okresy zatrudnienia")}>
+                {history.isLoading ? (
+                  <Loading rows={1} />
+                ) : periods.length ? (
+                  periods.map((p, i) => (
+                    <ListRow
+                      key={i}
+                      title={`${p.hire_date ? formatDate(p.hire_date) : "?"} – ${p.termination_date ? formatDate(p.termination_date) : t("obecnie")}`}
+                      description={[p.agency, p.department, p.position].filter(Boolean).join(" · ") || "—"}
+                      trailing={p.current ? <StatusBadge tone="ok">{t("Obecny")}</StatusBadge> : undefined}
+                    />
+                  ))
+                ) : (
+                  <CompactEmpty title={t("Brak wpisów")} />
+                )}
+              </Section>
+              {assignments.length > 0 && (
+                <Section title={t("Zmiany wydziału i stanowiska")}>
+                  {assignments.map((a, i) => (
+                    <ListRow key={i} title={t("od {date}", { date: formatDate(a.valid_from) })} description={[a.department, a.position].filter(Boolean).join(" · ") || "—"} />
+                  ))}
+                </Section>
+              )}
+    </>
+  );
+  if (!mobile)
+    return (
+      <Stack gap="lg">
+        <PageTitle title={t("Moje dane")} />
+        <div className="ui-mydata">
+          <Stack gap="lg">
+            <Group gap="md" wrap="nowrap" align="center">
+              {d.has_photo ? (
+                <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt={t("Twoje zdjęcie")} width={72} height={96} style={{ borderRadius: 8, objectFit: "cover", display: "block" }} />
+              ) : (
+                <div className="photo-placeholder" style={{ width: 72, height: 96, borderRadius: 8, display: "grid", placeItems: "center" }} role="img" aria-label={t("Brak zdjęcia")}>
+                  <span aria-hidden style={{ fontSize: 26, fontWeight: 700, color: "var(--mantine-color-dimmed)" }}>
+                    {d.first_name[0]}
+                    {d.last_name[0]}
+                  </span>
+                </div>
+              )}
+              <Stack gap={4}>
+                <Text fw={600} size="lg">
+                  {d.first_name} {d.last_name}
+                </Text>
+                <Text size="sm" c="dimmed" ff="monospace">
+                  {t("nr {n}", { n: d.number })}
+                </Text>
+                <Anchor component="button" type="button" size="sm" fw={600} onClick={() => setPhotoOpen(true)} style={{ alignSelf: "flex-start" }}>
+                  {d.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")}
+                </Anchor>
+              </Stack>
+            </Group>
+            {daneSecs}
+          </Stack>
+          <Stack gap="lg">
+            {kontaktSecs}
+            {zatrSecs}
+          </Stack>
+        </div>
+        {editing && <ContactScreen dialog kind={editing} d={d} onClose={() => setEditing(null)} />}
+        <MyPhotoEditor />
+      </Stack>
+    );
 
   return (
     <Stack gap="md">
@@ -195,7 +317,7 @@ export function MyDataPage() {
             <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt={t("Twoje zdjęcie")} width={64} height={85} style={{ borderRadius: 6, objectFit: "cover", display: "block" }} />
           ) : (
             <div className="photo-placeholder" style={{ width: 64, height: 85, borderRadius: 6, display: "grid", placeItems: "center" }} role="img" aria-label={t("Brak zdjęcia")}>
-              <span aria-hidden style={{ fontSize: 23, fontWeight: 700, color: "var(--mantine-color-dimmed)" }}>
+              <span aria-hidden style={{ fontSize: 26, fontWeight: 700, color: "var(--mantine-color-dimmed)" }}>
                 {d.first_name[0]}
                 {d.last_name[0]}
               </span>
@@ -242,83 +364,17 @@ export function MyDataPage() {
         <SwipePager index={idx} onIndex={(i) => setTab(tabs[i].v)}>
           <div style={{ paddingTop: 16 }} id="moje-panel-dane" role="tabpanel" aria-labelledby="moje-tab-dane">
             <Stack gap="lg">
-              <Section title={t("Dane osobowe")}>
-                <InfoRow label={t("Numer ewidencyjny")}>{d.number}</InfoRow>
-                <InfoRow label={t("Data urodzenia")}>{d.birth_date ? formatDate(d.birth_date) : "—"}</InfoRow>
-                <InfoRow label={t("PESEL")}>{d.pesel_masked ?? "—"}</InfoRow>
-                <InfoRow label={t("Obywatelstwo")}>{d.country ?? "—"}</InfoRow>
-              </Section>
-              <Section title={t("Praca")}>
-                <InfoRow label={t("Agencja")}>{d.agency ?? "—"}</InfoRow>
-                <InfoRow label={t("Wydział")}>{d.department ?? "—"}</InfoRow>
-                <InfoRow label={t("Stanowisko")}>{d.position ?? "—"}</InfoRow>
-                <InfoRow label={t("Zatrudniony od")}>{d.hire_date ? formatDate(d.hire_date) : "—"}</InfoRow>
-              </Section>
-              <Section title={t("Błąd w danych?")}>
-                <ListRow
-                  leading={icon(IconMessage)}
-                  title={t("Napisz do kadr")}
-                  description={t("Imię, nazwisko, obywatelstwo i PESEL poprawiają kadry")}
-                  to="/moje-konto/wiadomosci"
-                />
-              </Section>
+              {daneSecs}
             </Stack>
           </div>
           <div style={{ paddingTop: 16 }} id="moje-panel-kontakt" role="tabpanel" aria-labelledby="moje-tab-kontakt">
             <Stack gap="lg">
-              <Section title={t("Telefon i e-mail")}>
-                <ListRow leading={icon(IconPhone)} title={t("Telefon polski")} description={
-                    d.phone ? (
-                      <span className="ui-phone-num">
-                        <PhoneFlag value={d.phone} />
-                        {formatPhone(d.phone)}
-                      </span>
-                    ) : (
-                      t("Nie podano")
-                    )
-                  } trailing={contactBadge(d.phone, d.phone_verified)} onClick={() => setEditing("phone")} />
-                <ListRow leading={icon(IconPhone)} title={t("Telefon zagraniczny")} description={
-                    d.phone_abroad ? (
-                      <span className="ui-phone-num">
-                        <PhoneFlag value={d.phone_abroad} />
-                        {formatPhone(d.phone_abroad)}
-                      </span>
-                    ) : (
-                      t("Nie podano")
-                    )
-                  } trailing={contactBadge(d.phone_abroad, d.phone_abroad_verified)} onClick={() => setEditing("abroad")} />
-                <ListRow leading={icon(IconMail)} title={t("E-mail")} description={d.email ?? t("Nie podano")} trailing={contactBadge(d.email, d.email_verified)} onClick={() => setEditing("email")} />
-              </Section>
-              <Text size="sm" c="dimmed" px={4}>
-                {t("Widzą je tylko kadry i administrator. Zmianę potwierdzasz kodem wysłanym na nowy numer lub adres.")}
-              </Text>
+              {kontaktSecs}
             </Stack>
           </div>
           <div style={{ paddingTop: 16 }} id="moje-panel-zatrudnienie" role="tabpanel" aria-labelledby="moje-tab-zatrudnienie">
             <Stack gap="lg">
-              <Section title={t("Okresy zatrudnienia")}>
-                {history.isLoading ? (
-                  <Loading rows={1} />
-                ) : periods.length ? (
-                  periods.map((p, i) => (
-                    <ListRow
-                      key={i}
-                      title={`${p.hire_date ? formatDate(p.hire_date) : "?"} – ${p.termination_date ? formatDate(p.termination_date) : t("obecnie")}`}
-                      description={[p.agency, p.department, p.position].filter(Boolean).join(" · ") || "—"}
-                      trailing={p.current ? <StatusBadge tone="ok">{t("Obecny")}</StatusBadge> : undefined}
-                    />
-                  ))
-                ) : (
-                  <CompactEmpty title={t("Brak wpisów")} />
-                )}
-              </Section>
-              {assignments.length > 0 && (
-                <Section title={t("Zmiany wydziału i stanowiska")}>
-                  {assignments.map((a, i) => (
-                    <ListRow key={i} title={t("od {date}", { date: formatDate(a.valid_from) })} description={[a.department, a.position].filter(Boolean).join(" · ") || "—"} />
-                  ))}
-                </Section>
-              )}
+              {zatrSecs}
             </Stack>
           </div>
         </SwipePager>

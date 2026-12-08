@@ -2684,8 +2684,11 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
   font-weight: 400;
   font-size: var(--mantine-font-size-xs);
   line-height: 18px;
-  color: var(--mantine-color-dimmed);
+  color: var(--mantine-color-orange-text);
 }
 .ui-contact-meta[data-ok] {
   color: var(--mantine-color-teal-text);
 }
+
+/* „Moje dane” na komputerze: dane po lewej, kontakt i zatrudnienie po prawej (jedna kolumna w wąskim obszarze) */
+.ui-mydata{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--s-6);align-items:start;max-width:1120px}

@@ -61,6 +61,7 @@ import { MentorProgramsCard } from "../components/MentorPrograms";
 import { DataLinkCard } from "../components/DataLinkCard";
 import { EmployeeAccountCard } from "../components/EmployeeAccountCard";
 import { ContactEditDialog } from "../components/ContactEditDialog";
+import { PhoneFlag } from "../components/PhoneFlag";
 import { DetailSkeleton, EmptyState, Loading, PhoneDetailSkeleton } from "../components/States";
 import { DateField } from "../components/DateField";
 import { useConfirm } from "../lib/confirm";
@@ -82,6 +83,7 @@ function ContactLine({ employeeId, kind, value }: { employeeId: number; kind: "p
   if (!value) return null;
   return (
     <Group gap={8} wrap="nowrap">
+      {kind === "phone" && <PhoneFlag value={value} />}
       <Text span size="sm">
         {kind === "phone" ? formatPhone(value) : value}
       </Text>

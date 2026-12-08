@@ -1,3 +1,4 @@
+import { AsYouType, parsePhoneNumberFromString } from "libphonenumber-js";
 import { dateTimeText, shortTimeText } from "./lib/time";
 // Cienka warstwa nad fetch: ciasteczko sesji idzie automatycznie,
 // token CSRF dodajemy do każdego żądania zmieniającego dane.
@@ -671,26 +672,28 @@ export const FIELD_LABELS: Record<string, string> = {
   notes: "uwagi",
 };
 
-// Kierunkowe krajów (ITU E.164) o 1 i 2 cyfrach; pozostałe kraje mają 3 cyfry.
-const CC_SHORT = new Set(["1", "7", "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49", "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86", "90", "91", "92", "93", "94", "95", "98"]);
+/** Numer jak na serwerze: „+…”/„00…” → kierunkowy z numeru, same 9 cyfr → Polska. */
+function phoneE164(value: string): string {
+  const t = value.trim();
+  let d = t.replace(/\D/g, "");
+  if (t.startsWith("00")) d = d.slice(2);
+  else if (!t.startsWith("+") && d.length === 9) d = `48${d}`;
+  return `+${d}`;
+}
 
-/** Numer z kartoteki (cyfry z kierunkowym, dowolny kraj) → „+48 600 100 200”, „+380 67 123 4567”, „+1 202 555 0143”. */
+/** Numer z kartoteki (dowolny kraj) → zapis międzynarodowy według zwyczaju kraju: „+48 600 100 202”, „+380 67 123 4567”. */
 export function formatPhone(value: string | null | undefined): string {
   if (!value) return "";
-  const d = value.replace(/\D/g, "");
-  if (d.length < 8) return value;
-  const ccLen = CC_SHORT.has(d.slice(0, 1)) ? 1 : CC_SHORT.has(d.slice(0, 2)) ? 2 : 3;
-  const rest = d.slice(ccLen);
-  // Grupy po 3 cyfry od początku; ostatnia ma 2–4 cyfry, nigdy jedną.
-  const groups: string[] = [];
-  let i = 0;
-  while (rest.length - i > 4) {
-    const take = rest.length - i === 5 ? 2 : 3;
-    groups.push(rest.slice(i, i + take));
-    i += take;
-  }
-  groups.push(rest.slice(i));
-  return `+${d.slice(0, ccLen)} ${groups.join(" ")}`;
+  const n = parsePhoneNumberFromString(phoneE164(value));
+  return n ? n.formatInternational() : value;
+}
+
+/** Kraj numeru (kod ISO, np. „PL”) – także w trakcie wpisywania; null, gdy nie da się rozpoznać. */
+export function phoneCountry(value: string | null | undefined): string | null {
+  if (!value || value.replace(/\D/g, "").length < 2) return null;
+  const t = new AsYouType();
+  t.input(phoneE164(value));
+  return t.getCountry() ?? null;
 }
 
 export function formatDate(value: string | null): string {

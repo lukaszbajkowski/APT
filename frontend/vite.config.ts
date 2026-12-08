@@ -5,6 +5,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   build: {
+    // Flagi (flag-icons) zawsze jako osobne pliki – inaczej ~200 małych flag trafiłoby do kodu strony.
+    assetsInlineLimit: (file: string) => (file.includes("flag-icons") ? false : undefined),
     rollupOptions: {
       output: {
         // biblioteki zmieniają się rzadko – osobne pakiety lepiej się buforują w przeglądarce

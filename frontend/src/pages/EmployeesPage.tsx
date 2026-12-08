@@ -340,7 +340,7 @@ export function EmployeesPage() {
                           {on && <IconCheck size={16} stroke={3} aria-hidden />}
                         </span>
                       )}
-                      <EmployeePhoto employee={e} width={staff ? 48 : 40} />
+                      <EmployeePhoto employee={e} width={48} />
                     </span>
                   }
                   title={`${e.last_name} ${e.first_name}`}
@@ -959,9 +959,9 @@ function EmpStatus({ active }: { active: boolean }) {
   return <Status tone={active ? "ok" : "neutral"}>{active ? "aktywny" : "archiwum"}</Status>;
 }
 
-/** Szkielet listy na telefonie – te same wiersze w ramce co gotowa lista (zdjęcie 48 dla kadr / 40, nazwisko, przydział, telefon, numer). */
+/** Szkielet listy na telefonie – te same wiersze w ramce co gotowa lista (zdjęcie 48, nazwisko, przydział, telefon, numer). */
 function EmployeeRowsSkeleton({ staff }: { staff: boolean }) {
-  const w = staff ? 48 : 40;
+  const w = 48;
   return (
     <div className="ui-group" aria-busy="true" aria-label="Ładowanie listy pracowników">
       {Array.from({ length: 6 }, (_, i) => (

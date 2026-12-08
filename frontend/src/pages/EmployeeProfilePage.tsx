@@ -70,7 +70,7 @@ import { useIsPhone } from "../lib/device";
 
 const PESEL_VISIBLE_SECONDS = 30;
 
-function ContactLine({ employeeId, kind, value }: { employeeId: number; kind: "phone" | "email"; value?: string | null }) {
+function ContactLine({ employeeId, kind, value, verified }: { employeeId: number; kind: "phone" | "email"; value?: string | null; verified?: boolean }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const remove = useMutation({
@@ -82,11 +82,13 @@ function ContactLine({ employeeId, kind, value }: { employeeId: number; kind: "p
   });
   if (!value) return null;
   return (
-    <Group gap={8} wrap="nowrap">
+    <Group gap={8} wrap="wrap">
       {kind === "phone" && <PhoneFlag value={value} />}
       <Text span size="sm">
         {kind === "phone" ? formatPhone(value) : value}
       </Text>
+      {/* niepotwierdzony kontakt wpisują tylko kadry i admin – pracownik zapisuje swój dopiero po kodzie */}
+      {verified ? <StatusBadge tone="ok">potwierdzony</StatusBadge> : <StatusBadge tone="wait">wpisany przez kadry</StatusBadge>}
       <Button
         size="compact-xs"
         variant="subtle"
@@ -539,18 +541,18 @@ export function EmployeeProfilePage() {
                 <InfoRow label="Płeć">{sex}</InfoRow>
                 {!staff && (e.contact_phone || e.contact_email) && (
                   <InfoRow label="Kontakt" stacked>
-                    <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} />
-                    <ContactLine employeeId={e.id} kind="email" value={e.contact_email} />
+                    <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} />
+                    <ContactLine employeeId={e.id} kind="email" value={e.contact_email} verified={e.contact_email_verified} />
                   </InfoRow>
                 )}
               </Section>
               {staff && (
                 <Section title="Kontakt" action={{ label: "Edytuj", onClick: () => setContactOpen(true) }}>
                   <InfoRow label="Telefon">
-                    {e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} /> : <Text span c="dimmed">nie podano</Text>}
+                    {e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} /> : <Text span c="dimmed">nie podano</Text>}
                   </InfoRow>
                   <InfoRow label="E-mail">
-                    {e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} /> : <Text span c="dimmed">nie podano</Text>}
+                    {e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} verified={e.contact_email_verified} /> : <Text span c="dimmed">nie podano</Text>}
                   </InfoRow>
                 </Section>
               )}
@@ -781,9 +783,9 @@ export function EmployeeProfilePage() {
             </div>
             <dl className="ui-dl">
               <dt>Telefon</dt>
-              <dd>{e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} /> : <Text span c="dimmed">nie podano</Text>}</dd>
+              <dd>{e.contact_phone ? <ContactLine employeeId={e.id} kind="phone" value={e.contact_phone} verified={e.contact_phone_verified} /> : <Text span c="dimmed">nie podano</Text>}</dd>
               <dt>E-mail</dt>
-              <dd>{e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} /> : <Text span c="dimmed">nie podano</Text>}</dd>
+              <dd>{e.contact_email ? <ContactLine employeeId={e.id} kind="email" value={e.contact_email} verified={e.contact_email_verified} /> : <Text span c="dimmed">nie podano</Text>}</dd>
             </dl>
             {/* kontakt podaje sam pracownik (konto albo link z potwierdzeniem daty urodzenia) – kadry mogą go tylko usunąć */}
             {staff && <DataLinkCard key={`dl${e.contact_email ?? ""}`} employeeId={e.id} contactEmail={e.contact_email} contactPhone={e.contact_phone} />}

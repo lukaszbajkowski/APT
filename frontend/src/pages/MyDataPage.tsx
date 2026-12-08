@@ -177,7 +177,7 @@ export function MyDataPage() {
   if (mine.isLoading || !d) return <Loading rows={4} />;
   const idx = tabs.findIndex((x) => x.v === tab);
   const contactBadge = (value: string | null, verified: boolean) =>
-    !value ? <StatusBadge tone="warn">{t("Brak")}</StatusBadge> : verified ? <StatusBadge tone="ok">{t("Potwierdzony")}</StatusBadge> : <StatusBadge tone="wait">{t("Niepotwierdzony")}</StatusBadge>;
+    !value ? <StatusBadge tone="warn">{t("Brak")}</StatusBadge> : verified ? <StatusBadge tone="ok">{t("Potwierdzony")}</StatusBadge> : <StatusBadge tone="wait">{t("Wpisany przez kadry")}</StatusBadge>;
   const icon = (I: typeof IconPhone) => (
     <span className="ui-row-icon" aria-hidden>
       <I size={22} />

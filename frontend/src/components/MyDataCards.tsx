@@ -119,7 +119,7 @@ export function ContactEditor({
               (current ?? t("nie podano"))
             )}
           </Text>
-          {current && <StatusBadge tone={badgeTone(verified ? "green" : "gray")}>{verified ? t("potwierdzony") : t("niepotwierdzony")}</StatusBadge>}
+          {current && <StatusBadge tone={badgeTone(verified ? "green" : "gray")}>{verified ? t("potwierdzony") : t("wpisany przez kadry")}</StatusBadge>}
         </Group>
         {current && (
           <Button size="xs" variant="subtle" color="red" loading={remove.isPending} onClick={() => ask({ title: "Usunąć dane?", message: "Usunąć ten wpis z Twoich danych?", confirmLabel: "Usuń", danger: true }).then((ok) => ok && remove.mutate())}>

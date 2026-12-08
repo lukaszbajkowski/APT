@@ -215,6 +215,27 @@ export function NetworkBanner() {
   return null;
 }
 
+/** Szkielet wierszy w grupie (`Section` + `ListRow`): ikona, tytuł i opis – ten sam kształt co gotowe wiersze. */
+export function GroupRowsSkeleton({ rows = 2, icon = true }: { rows?: number; icon?: boolean }) {
+  return (
+    <>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="ui-row" aria-hidden>
+          {icon && (
+            <span className="ui-row-leading">
+              <Skeleton width={44} height={44} radius="md" />
+            </span>
+          )}
+          <span className="ui-row-text">
+            <Skeleton height={14} width={i % 2 ? "40%" : "55%"} mb={6} />
+            <Skeleton height={11} width="35%" />
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** Szkielet listy w ramce (wzorzec karty): wiersze z tytułem i opisem, po prawej miejsce na stan/przyciski. */
 export function RowsSkeleton({ rows = 2 }: { rows?: number }) {
   return (

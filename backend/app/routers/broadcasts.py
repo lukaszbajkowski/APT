@@ -434,6 +434,7 @@ class RecipientOut(BaseModel):
     employee_id: int
     name: str
     read_at: datetime | None
+    opened_at: datetime | None = None
 
 
 @router.get("/{broadcast_id}/recipients", response_model=list[RecipientOut])
@@ -447,7 +448,9 @@ def recipients(broadcast_id: int, ctx: StaffAuth, db: DbSession) -> list[Recipie
         .order_by(BroadcastRecipient.read_at.is_(None).desc(), Employee.last_name, Employee.first_name)
     ).all()
     return [
-        RecipientOut(employee_id=e.id, name=f"{e.last_name} {e.first_name}", read_at=r.read_at)
+        RecipientOut(
+            employee_id=e.id, name=f"{e.last_name} {e.first_name}", read_at=r.read_at, opened_at=r.opened_at
+        )
         for r, e in rows
     ]
 
@@ -583,7 +586,20 @@ def my_read(broadcast_id: int, ctx: Auth, request: Request, db: DbSession) -> No
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono komunikatu.")
     if r.read_at is None:
         r.read_at = utcnow()
+        r.opened_at = r.opened_at or r.read_at
         audit(db, request, "broadcast_read", user=ctx.user, entity_type="broadcast", entity_id=broadcast_id)
+        db.commit()
+
+
+@me_router.post("/{broadcast_id}/opened", status_code=204)
+def my_opened(broadcast_id: int, ctx: Auth, db: DbSession) -> None:
+    """Pierwsze otwarcie komunikatu – kadry widzą „otworzył, bez potwierdzenia”."""
+    eid = _my_employee_id(ctx)
+    r = db.get(BroadcastRecipient, (broadcast_id, eid))
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono komunikatu.")
+    if r.opened_at is None:
+        r.opened_at = utcnow()
         db.commit()
 
 

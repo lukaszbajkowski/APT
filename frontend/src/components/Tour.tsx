@@ -501,8 +501,8 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     ],
   },
   "/moje-konto": {
-    title: "Moje konto",
-    text: "Twoja karta, dane i najważniejsze sprawy w jednym miejscu.",
+    title: "Start",
+    text: "Co czeka na Ciebie i skróty do najważniejszych spraw.",
   },
   "/moje-konto/do-podpisu": {
     title: "Do podpisu",
@@ -607,8 +607,8 @@ const MORE: [string, string, string, string][] = [
   ],
   [
     "/moje-konto",
-    "Moje konto",
-    "Twoja karta, dane i najważniejsze sprawy w jednym miejscu.",
+    "Start",
+    "Co czeka na Ciebie i skróty do najważniejszych spraw.",
     "Tu widzisz, co czeka na Ciebie – dotknij, żeby przejść dalej.",
   ],
   [

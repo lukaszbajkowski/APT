@@ -1,13 +1,14 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
+import { Badge, Card, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
 import { IconChevronRight, IconCircleCheck, IconSpeakerphone, IconCamera, IconFileCheck, IconFingerprint, IconId, IconMessage, IconPhone, IconSignature } from "@tabler/icons-react";
 
 import { api, formatDate } from "../api";
-import { MyDataCards, MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
+import { MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
 import { useT } from "../lib/i18n";
-import { ListRow, PageHead, Section, CompactEmpty, StatusBadge, PageTitle } from "../components/Mobile";
+import { ListRow, PageHead, Section, StatusBadge, PageTitle } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
+import { GroupRowsSkeleton } from "../components/States";
 
 function Tile({ icon: Icon, title, hint, badge, to, onClick }: { icon: typeof IconMessage; title: string; hint: string; badge?: string | number; to?: string; onClick?: () => void }) {
   const warn = typeof badge === "string";
@@ -47,7 +48,7 @@ function Tile({ icon: Icon, title, hint, badge, to, onClick }: { icon: typeof Ic
   );
 }
 
-/** Ekran główny pracownika: szybkie akcje i jego dane. */
+/** Ekran główny pracownika „Start”: co czeka na załatwienie i skróty (dane są w „Moich danych”). */
 export function EmployeeHome() {
   const [, setParams] = useSearchParams();
   const mine = useQuery({ queryKey: ["my-employee"], queryFn: () => api<MyEmployee>("/me/employee"), refetchInterval: 30_000, refetchOnWindowFocus: true });
@@ -59,36 +60,40 @@ export function EmployeeHome() {
   const noContact = d && !(d.phone_verified || d.email_verified);
   const mobile = useIsPhone();
 
+  const sign = toSign.data?.pending ?? 0;
+  const msg = unread.data?.unread ?? 0;
+  const news = bc.data?.unread ?? 0;
+  const icon = (I: typeof IconMessage, warn?: boolean) => (
+    <span className="ui-row-icon" data-tone={warn ? "warn" : undefined} aria-hidden>
+      <I size={22} />
+    </span>
+  );
+  const count = (n: number) => <span className="ui-thread-count">{n}</span>;
+  // pilne sprawy na górze, w kolejności: podpis, odpowiedź kadr, komunikaty, braki w danych
+  const todo = [
+    sign > 0 && <ListRow key="sign" leading={icon(IconSignature, true)} title={t("Podpisz dokumenty")} description={t("Czekają na Twój podpis: {n}", { n: sign })} trailing={count(sign)} to="/moje-konto/do-podpisu" />,
+    msg > 0 && <ListRow key="msg" leading={icon(IconMessage)} title={t("Odpowiedź od kadr")} description={t("Nieprzeczytane wiadomości: {n}", { n: msg })} trailing={count(msg)} to="/moje-konto/wiadomosci" />,
+    news > 0 && <ListRow key="bc" leading={icon(IconSpeakerphone)} title={t("Nowe komunikaty")} description={t("Nieprzeczytane: {n}", { n: news })} trailing={count(news)} to="/moje-konto/komunikaty" />,
+    d && !d.has_photo && <ListRow key="photo" leading={icon(IconCamera, true)} title={t("Dodaj zdjęcie")} description={t("Bez zdjęcia nie dostaniesz karty identyfikacyjnej")} trailing={<StatusBadge tone="warn">{t("Brak")}</StatusBadge>} onClick={() => setParams({ zdjecie: "1" })} />,
+    noContact && <ListRow key="contact" leading={icon(IconPhone, true)} title={t("Potwierdź telefon lub e-mail")} description={t("Dostaniesz kod, który wpiszesz w aplikacji")} trailing={<StatusBadge tone="warn">{t("Uzupełnij")}</StatusBadge>} to="/moje-konto/dane?tab=kontakt" />,
+  ].filter(Boolean);
+  const todoSection = (
+    <Section title={t("Do załatwienia")}>
+      {mine.isLoading ? (
+        <GroupRowsSkeleton />
+      ) : todo.length ? (
+        todo
+      ) : (
+        <ListRow leading={icon(IconCircleCheck)} title={t("Wszystko załatwione")} description={t("Nic na Ciebie nie czeka. Damy znać, gdy coś się pojawi.")} />
+      )}
+    </Section>
+  );
+
   if (mobile) {
-    const sign = toSign.data?.pending ?? 0;
-    const msg = unread.data?.unread ?? 0;
-    const news = bc.data?.unread ?? 0;
-    const icon = (I: typeof IconMessage, warn?: boolean) => (
-      <span className="ui-row-icon" data-tone={warn ? "warn" : undefined} aria-hidden>
-        <I size={22} />
-      </span>
-    );
-    const count = (n: number) => <span className="ui-thread-count">{n}</span>;
-    // pilne sprawy na górze, w kolejności: podpis, odpowiedź kadr, komunikaty, braki w danych
-    const todo = [
-      sign > 0 && <ListRow key="sign" leading={icon(IconSignature, true)} title={t("Podpisz dokumenty")} description={t("Czekają na Twój podpis: {n}", { n: sign })} trailing={count(sign)} to="/moje-konto/do-podpisu" />,
-      msg > 0 && <ListRow key="msg" leading={icon(IconMessage)} title={t("Odpowiedź od kadr")} description={t("Nieprzeczytane wiadomości: {n}", { n: msg })} trailing={count(msg)} to="/moje-konto/wiadomosci" />,
-      news > 0 && <ListRow key="bc" leading={icon(IconSpeakerphone)} title={t("Nowe komunikaty")} description={t("Nieprzeczytane: {n}", { n: news })} trailing={count(news)} to="/moje-konto/komunikaty" />,
-      d && !d.has_photo && <ListRow key="photo" leading={icon(IconCamera, true)} title={t("Dodaj zdjęcie")} description={t("Bez zdjęcia nie dostaniesz karty identyfikacyjnej")} trailing={<StatusBadge tone="warn">{t("Brak")}</StatusBadge>} onClick={() => setParams({ zdjecie: "1" })} />,
-      noContact && <ListRow key="contact" leading={icon(IconPhone, true)} title={t("Potwierdź telefon lub e-mail")} description={t("Dostaniesz kod, który wpiszesz w aplikacji")} trailing={<StatusBadge tone="warn">{t("Uzupełnij")}</StatusBadge>} to="/moje-konto/dane?tab=kontakt" />,
-    ].filter(Boolean);
     return (
       <Stack gap={24}>
-        <PageHead title={t("Moje konto")} />
-        <Section title={t("Do załatwienia")}>
-          {mine.isLoading ? (
-            <CompactEmpty title="…" />
-          ) : todo.length ? (
-            todo
-          ) : (
-            <ListRow leading={icon(IconCircleCheck)} title={t("Wszystko załatwione")} description={t("Nic na Ciebie nie czeka. Damy znać, gdy coś się pojawi.")} />
-          )}
-        </Section>
+        <PageHead title={t("Start")} />
+        {todoSection}
         <Section title={t("Na skróty")}>
           <ListRow leading={icon(IconId)} title={t("Moje dane")} description={t("Dane osobowe, telefon i e-mail, zatrudnienie")} to="/moje-konto/dane" />
           <ListRow leading={icon(IconMessage)} title={t("Napisz do kadr")} description={t("Zadaj pytanie lub zgłoś sprawę")} to="/moje-konto/wiadomosci" />
@@ -109,31 +114,18 @@ export function EmployeeHome() {
   }
 
   return (
-    <Stack maw={760}>
-      <PageTitle title={t("Moje konto")} />
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }}>
-        <Tile icon={IconSignature} title={t("Do podpisu")} hint={t("Dokumenty czekające na Twój podpis")} to="/moje-konto/do-podpisu" badge={toSign.data?.pending || undefined} />
-        {toSign.data?.last_signed && (
-          <Tile
-            icon={IconFileCheck}
-            title={t("Ostatnio podpisany")}
-            hint={`${toSign.data.last_signed.document}${toSign.data.last_signed.signed_at ? ` · ${formatDate(toSign.data.last_signed.signed_at)}` : ""}`}
-            to={`/moje-konto/do-podpisu/podpisane/${toSign.data.last_signed.id}`}
-          />
-        )}
-        <Tile icon={IconSpeakerphone} title={t("Komunikaty")} hint={t("Ważne informacje od kadr")} to="/moje-konto/komunikaty" badge={bc.data?.unread || undefined} />
-        <Tile icon={IconMessage} title={t("Napisz do kadr")} hint={t("Zadaj pytanie lub zgłoś sprawę")} to="/moje-konto/wiadomosci" badge={unread.data?.unread || undefined} />
-        <Tile icon={IconCamera} title={d?.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")} hint={t("Do karty identyfikacyjnej")} onClick={() => setParams({ zdjecie: "1" })} />
-        <Tile
-          icon={IconPhone}
-          title={t("Telefon i e-mail")}
-          hint={t("Potwierdź kodem")}
-          badge={noContact ? t("uzupełnij") : undefined}
-          onClick={() => document.getElementById("kontakt")?.scrollIntoView({ behavior: "smooth" })}
-        />
-        <Tile icon={IconFingerprint} title={t("Logowanie i powiadomienia")} hint={t("Klucze dostępu, powiadomienia, aplikacja")} to="/moje-konto/klucze" />
-      </SimpleGrid>
-      <MyDataCards />
+    <Stack gap={24}>
+      <PageTitle title={t("Start")} />
+      {todoSection}
+      <Section title={t("Na skróty")} plain>
+        <div className="ui-tiles">
+          <Tile icon={IconId} title={t("Moje dane")} hint={t("Dane osobowe, telefon i e-mail, zatrudnienie")} to="/moje-konto/dane" />
+          <Tile icon={IconMessage} title={t("Napisz do kadr")} hint={t("Zadaj pytanie lub zgłoś sprawę")} to="/moje-konto/wiadomosci" />
+          <Tile icon={IconCamera} title={d?.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")} hint={t("Do karty identyfikacyjnej")} onClick={() => setParams({ zdjecie: "1" })} />
+          <Tile icon={IconFingerprint} title={t("Logowanie i powiadomienia")} hint={t("Klucze dostępu, powiadomienia, aplikacja")} to="/moje-konto/klucze" />
+        </div>
+      </Section>
+      <MyPhotoEditor />
     </Stack>
   );
 }

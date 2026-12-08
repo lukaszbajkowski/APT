@@ -119,10 +119,13 @@ export function PushCard({ rows = false }: { rows?: boolean } = {}) {
 
   return (
     <section className="ui-acc-sec">
-      <h2 className="ui-dsec-title">{t("Powiadomienia na tym urządzeniu")}</h2>
+      <div className="ui-acc-head">
+        <h2 className="ui-dsec-title">{t("Powiadomienia na tym urządzeniu")}</h2>
       <Text size="sm" c="dimmed" mb="sm">
         {t("Dostaniesz krótkie powiadomienie na tym urządzeniu (telefonie, tablecie lub komputerze), gdy pojawi się coś dla Ciebie (np. dokument do podpisu albo odpowiedź kadr). Treść jest ogólna – bez nazwisk i szczegółów.")}
       </Text>
+      </div>
+      <div className="ui-acc-body">
       {on === null && <Skeleton height={44} radius="md" aria-busy="true" aria-label="Ładowanie" />}
       {needInstall && (
         <Alert color="blue" icon={<IconInfoCircle size={18} />} mb="sm">
@@ -157,6 +160,7 @@ export function PushCard({ rows = false }: { rows?: boolean } = {}) {
           )}
         </Group>
       )}
+      </div>
     </section>
   );
 }

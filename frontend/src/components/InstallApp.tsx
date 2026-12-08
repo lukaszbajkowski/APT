@@ -96,14 +96,18 @@ export function InstallApp({ compact = false, rows = false }: { compact?: boolea
 
   return (
     <section className="ui-acc-sec">
-      <h2 className="ui-dsec-title">{t("Aplikacja na telefonie")}</h2>
+      <div className="ui-acc-head">
+        <h2 className="ui-dsec-title">{t("Aplikacja na telefonie")}</h2>
       <Text size="sm" c="dimmed" mb="sm">
         {t("Dodaj aplikację do ekranu głównego – otworzy się na pełnym ekranie, jak zwykła aplikacja, i będzie można włączyć powiadomienia.")}
       </Text>
+      </div>
+      <div className="ui-acc-body">
       <Button leftSection={<IconDownload size={16} />} onClick={install}>
         {t("Zainstaluj aplikację")}
       </Button>
       {modal}
+      </div>
     </section>
   );
 }

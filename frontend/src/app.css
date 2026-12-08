@@ -2163,10 +2163,7 @@ body:not(:has(.mantine-AppShell-root)) { padding-left: var(--apt-safe-left); pad
 /* konto personelu (komputer): sekcje na tle zamiast kart – nagłówek, opis, treść */
 .ui-acc-sec{display:flex;flex-direction:column;gap:var(--s-3);align-items:flex-start}
 .ui-acc-sec > *{max-width:100%}
-.ui-acc-sec > .mantine-InputWrapper-root,.ui-acc-sec > .mantine-Stack-root,.ui-acc-sec > .ui-acc-list,.ui-acc-sec > .mantine-Alert-root{align-self:stretch}
-.ui-acc-list{border:1px solid var(--apt-line);border-radius:var(--mantine-radius-md);background:var(--apt-surface)}
-.ui-acc-row{padding:var(--s-3) var(--s-4)}
-.ui-acc-row + .ui-acc-row{border-top:1px solid var(--apt-line)}
+.ui-acc-sec > .mantine-InputWrapper-root,.ui-acc-sec > .mantine-Stack-root,.ui-acc-sec > .mantine-Alert-root{align-self:stretch}
 .ui-dict-empty{padding:var(--s-2) var(--s-4) 0}
 /* Zadania: wiersz = zadanie z Checklist (.ui-cl-row / .ui-cl-pick / .ui-cl-cb / .ui-cl-chip); pole odhaczenia to przycisk
    położony dokładnie na kwadracie .ui-cl-cb, termin po terminie w znaczniku na bursztynowo */
@@ -2692,3 +2689,19 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 
 /* „Moje dane” na komputerze: dane po lewej, kontakt i zatrudnienie po prawej (jedna kolumna w wąskim obszarze) */
 .ui-mydata{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--s-6);align-items:start;max-width:1120px}
+
+/* „Start” pracownika – kafelki „Na skróty”: najwyżej 4 w rzędzie, przy węższym oknie 3, 2, 1 */
+.ui-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(240px,calc((100% - 3 * var(--s-4)) / 4)),1fr));gap:var(--s-4)}
+
+/* „Logowanie i powiadomienia” na komputerze (wersja B): sekcje jedna pod drugą – tytuł i opis po lewej (1/3),
+   ustawienie po prawej (2/3), oddzielone linią; w wąskim obszarze jedna kolumna */
+.ui-acc-head,.ui-acc-body{display:flex;flex-direction:column;gap:var(--s-3);align-items:flex-start;min-width:0}
+.ui-acc-body > .mantine-InputWrapper-root,.ui-acc-body > .mantine-Stack-root,.ui-acc-body > .ui-group,.ui-acc-body > .mantine-Alert-root,.ui-acc-body > .mantine-Skeleton-root{align-self:stretch}
+.ui-acc-head > .mantine-Text-root{margin:0;max-width:72ch}
+.ui-acc-b{container:accb / inline-size;display:flex;flex-direction:column}
+.ui-acc-b > .ui-acc-sec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--s-6);align-items:start;padding-block:var(--s-6);border-top:1px solid var(--apt-line)}
+.ui-acc-b > .ui-acc-sec:first-child{border-top:0;padding-top:0}
+.ui-acc-b > .ui-acc-sec .mantine-Text-root[style*="margin-bottom"]{margin-bottom:0 !important}
+@container accb (max-width: 720px){
+  .ui-acc-b > .ui-acc-sec{grid-template-columns:minmax(0,1fr);gap:var(--s-3)}
+}

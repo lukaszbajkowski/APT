@@ -2035,6 +2035,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   // wąski obszar na komputerze (< 880 px, ten sam próg co Checklisty): lista albo rozmowa, nie obie ściśnięte
   const [pageRef, narrow] = useNarrowArea(!!mobile);
   const single = !!mobile || narrow;
+  // pracownik, dwa panele: bez wybranej rozmowy od razu otwiera się najnowsza (bez pustej połowy)
+  const shownId = openId ?? (!staff && !single && !composing ? (rows[0]?.id ?? null) : null);
   const showList = !single || (openId === null && !composing);
   const showRight = !single || openId !== null || composing;
   const back = () => {
@@ -2226,8 +2228,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                   data-bump={bumpOf(t) ? true : undefined}
                   className="ui-inrow"
                   data-unread={t.unread || undefined}
-                  data-selected={openId === t.id || undefined}
-                  aria-current={openId === t.id || undefined}
+                  data-selected={shownId === t.id || undefined}
+                  aria-current={shownId === t.id || undefined}
                   onClick={() => { setOpenId(t.id); setComposing(false); }}
                   onMouseEnter={() => warmThread(t.id, t.employee_id)}
                   onFocus={() => warmThread(t.id, t.employee_id)}
@@ -2251,8 +2253,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
       detail={
         composing ? (
           <NewThread staff={staff} preset={preset} presetList={presetList} onCreated={(id) => { setComposing(false); setOpenId(id); }} onCancel={back} mobile={!!mobile} />
-        ) : openId !== null ? (
-          <Conversation key={openId} base={base} id={openId} staff={staff} onBack={back} showBack={single} mobile={!!mobile} />
+        ) : shownId !== null ? (
+          <Conversation key={shownId} base={base} id={shownId} staff={staff} onBack={back} showBack={single} mobile={!!mobile} />
         ) : staff && (deskCounts.data?.new ?? 0) > 0 ? (
           <div className="ui-chat-empty">
             <Text fw={600} size="lg">

@@ -601,6 +601,7 @@ export const ACTION_LABELS: Record<string, string> = {
   mfa_enabled: "Włączenie logowania dwuetapowego",
   passkey_added: "Dodanie klucza dostępu",
   passkey_removed: "Usunięcie klucza dostępu",
+  passkey_renamed: "Zmiana nazwy klucza dostępu",
   passkey_reauth_failed: "Nieudane potwierdzenie przed dodaniem klucza",
   employee_account_invited: "Zaproszenie do konta pracownika",
   employee_account_invite_cancelled: "Anulowanie zaproszenia do konta pracownika",

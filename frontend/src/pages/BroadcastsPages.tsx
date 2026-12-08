@@ -19,7 +19,7 @@ import { canSpeak, speak, speechLang, stopSpeaking } from "../lib/speech";
 import { EmptyState, Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { MasterDetail, useNarrowArea } from "../components/MasterDetail";
-import { badgeTone, cap, RowMenu, CompactEmpty, ListRow, PageHead, PageTitle, Section, Segments, StatusBadge, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, useSwipeAnywhere, type RowAction } from "../components/Mobile";
+import { cap, RowMenu, CompactEmpty, ListRow, PageHead, PageTitle, Section, Segments, StatusBadge, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, useSwipeAnywhere, type RowAction } from "../components/Mobile";
 import { useRecipientLists } from "../components/RecipientLists";
 import { isPhone, useIsPhone } from "../lib/device";
 
@@ -52,6 +52,18 @@ interface Recipient {
   employee_id: number;
   name: string;
   read_at: string | null;
+  opened_at?: string | null;
+}
+
+/** Stan odbiorcy: potwierdził, otworzył bez potwierdzenia, nie otworzył. */
+type RecState = "read" | "opened" | "unopened";
+const recState = (r: Recipient): RecState => (r.read_at ? "read" : r.opened_at ? "opened" : "unopened");
+const recOrder: Record<RecState, number> = { unopened: 0, opened: 1, read: 2 };
+function RecBadge({ r }: { r: Recipient }) {
+  const st = recState(r);
+  if (st === "read") return <StatusBadge tone="ok">{`Potwierdził(a) ${formatDateTime(r.read_at!)}`}</StatusBadge>;
+  if (st === "opened") return <StatusBadge tone="warn">{`Otworzył(a) ${formatDateTime(r.opened_at!)} – bez potwierdzenia`}</StatusBadge>;
+  return <StatusBadge tone="wait">Nie otworzył(a)</StatusBadge>;
 }
 
 /**
@@ -148,7 +160,7 @@ function FileDocs({ files, staff, compact }: { files: FileRef[]; staff?: boolean
 /** Zakładka „Kto przeczytał”: przypomnienie, wyszukiwarka, filtr i lista przewijana osobno (komunikat może iść do setek osób). */
 function RecipientsPane({ id, mobile }: { id: number; mobile?: boolean }) {
   const [q, setQ] = useState("");
-  const [f, setF] = useState("unread");
+  const [f, setF] = useState<"all" | RecState>("all");
   const remind = useMutation({
     mutationFn: () => api<{ unread: number; pushed: number }>(`/broadcasts/${id}/remind`, { method: "POST" }),
     onSuccess: (r) => notifications.show({ color: "green", message: `Przypomnienie wysłane na ${r.pushed} z ${r.unread} kont.` }),
@@ -156,11 +168,9 @@ function RecipientsPane({ id, mobile }: { id: number; mobile?: boolean }) {
   const data = useQuery({ queryKey: ["bc-recipients", id], queryFn: () => api<Recipient[]>(`/broadcasts/${id}/recipients`) });
   const all = data.data ?? [];
   const unread = all.filter((r) => !r.read_at).length;
-  const rows = all.filter(
-    (r) =>
-      (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase())) &&
-      (f === "all" || (f === "read") === !!r.read_at),
-  );
+  const rows = all
+    .filter((r) => (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase())) && (f === "all" || recState(r) === f))
+    .sort((a, b) => recOrder[recState(a)] - recOrder[recState(b)]);
   if (mobile)
     return (
       <Stack gap={16}>
@@ -175,16 +185,17 @@ function RecipientsPane({ id, mobile }: { id: number; mobile?: boolean }) {
           mih={50}
           styles={{ label: { whiteSpace: "normal", textAlign: "center", lineHeight: 1.3, paddingBlock: 8 } }}
         >
-          {unread ? `Wyślij przypomnienie · ${unread} os.` : "Wszyscy przeczytali"}
+          {unread ? `Przypomnij niepotwierdzonym · ${unread} os.` : "Wszyscy potwierdzili"}
         </Button>
         <TextInput size="md" aria-label="Szukaj osoby" placeholder="Szukaj: nazwisko" leftSection={<IconSearch size={18} aria-hidden />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
         <Segments
           value={f}
-          onChange={setF}
+          onChange={(v) => setF(v as "all" | RecState)}
           items={[
             { value: "all", label: "Wszyscy" },
-            { value: "unread", label: "Nie przeczytali" },
-            { value: "read", label: "Przeczytali" },
+            { value: "unopened", label: "Nie otworzyli" },
+            { value: "opened", label: "Bez potwierdzenia" },
+            { value: "read", label: "Potwierdzili" },
           ]}
         />
         {data.isLoading ? (
@@ -197,8 +208,8 @@ function RecipientsPane({ id, mobile }: { id: number; mobile?: boolean }) {
               <ListRow
                 key={r.employee_id}
                 title={r.name}
-                description={r.read_at ? `Przeczytał(a) ${formatDateTime(r.read_at)}` : undefined}
-                trailing={r.read_at ? <StatusBadge tone="ok">Przeczytane</StatusBadge> : <StatusBadge tone="wait">Nie przeczytał(a)</StatusBadge>}
+                description={r.read_at ? `Potwierdził(a) ${formatDateTime(r.read_at)}` : r.opened_at ? `Otworzył(a) ${formatDateTime(r.opened_at)}` : undefined}
+                trailing={recState(r) === "read" ? <StatusBadge tone="ok">Potwierdzone</StatusBadge> : recState(r) === "opened" ? <StatusBadge tone="warn">Bez potwierdzenia</StatusBadge> : <StatusBadge tone="wait">Nie otworzył(a)</StatusBadge>}
               />
             ))}
           </div>
@@ -209,17 +220,18 @@ function RecipientsPane({ id, mobile }: { id: number; mobile?: boolean }) {
     <>
       <Group p="sm" gap="xs" style={{ borderBottom: "1px solid var(--apt-line)" }}>
         <Button size="compact-sm" variant="light" loading={remind.isPending} disabled={unread === 0} onClick={() => remind.mutate()}>
-          Przypomnij tym, którzy nie przeczytali ({unread})
+          Przypomnij tym, którzy nie potwierdzili ({unread})
         </Button>
         <TextInput size="xs" aria-label="Szukaj osoby" style={{ flex: 1, minWidth: 140 }} placeholder="Szukaj: nazwisko" leftSection={<IconSearch size={14} />} value={q} onChange={(e) => setQ(e.currentTarget.value)} />
         <SegmentedControl
           size="xs"
           value={f}
-          onChange={setF}
+          onChange={(v) => setF(v as "all" | RecState)}
           data={[
             { value: "all", label: "Wszyscy" },
-            { value: "unread", label: "Nieprzeczytali" },
-            { value: "read", label: "Przeczytali" },
+            { value: "unopened", label: "Nie otworzyli" },
+            { value: "opened", label: "Bez potwierdzenia" },
+            { value: "read", label: "Potwierdzili" },
           ]}
         />
       </Group>
@@ -236,9 +248,7 @@ function RecipientsPane({ id, mobile }: { id: number; mobile?: boolean }) {
               <Table.Tr key={r.employee_id}>
                 <Table.Td pl="md">{r.name}</Table.Td>
                 <Table.Td ta="right" pr="md">
-                  <StatusBadge tone={badgeTone(r.read_at ? "teal" : "gray")}>
-                    {r.read_at ? formatDateTime(r.read_at) : "nie przeczytał(a)"}
-                  </StatusBadge>
+                  <RecBadge r={r} />
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -554,10 +564,10 @@ export function BroadcastsPage() {
                         </span>
                         <span className="ui-row-desc">{x.target}{x.kind === "document" ? " · Dokument" : ""}</span>
                         <span className="ui-bc-read">
-                          <span className="ui-bc-bar" role="img" aria-label={`Przeczytało ${x.read} z ${x.total}`}>
+                          <span className="ui-bc-bar" role="img" aria-label={`Potwierdziło ${x.read} z ${x.total}`}>
                             <span style={{ width: `${x.total ? Math.round((x.read / x.total) * 100) : 0}%` }} />
                           </span>
-                          <span>Przeczytało {x.read} z {x.total}</span>
+                          <span>Potwierdziło {x.read} z {x.total}</span>
                         </span>
                       </UnstyledButton>
                       </SwipeRow>
@@ -646,7 +656,7 @@ export function BroadcastsPage() {
                   {x.kind === "document" ? " · dokument do zapoznania" : ""}
                 </span>
                 <span className="ui-inrow-st">
-                  przeczytało {x.read} z {x.total}
+                  potwierdziło {x.read} z {x.total}
                   {x.finished ? " · zakończony" : ""}
                 </span>
               </UnstyledButton>
@@ -793,9 +803,9 @@ export function BroadcastsPage() {
             {b.kind === "document" ? " · dokument do zapoznania" : ""}
           </Text>
           <Group gap={12} mt={8} wrap="wrap">
-            <Progress value={b.total ? (b.read / b.total) * 100 : 0} w={140} size="sm" aria-label={`Przeczytało ${b.read} z ${b.total}`} />
+            <Progress value={b.total ? (b.read / b.total) * 100 : 0} w={140} size="sm" aria-label={`Potwierdziło ${b.read} z ${b.total}`} />
             <Text size="sm" style={{ whiteSpace: "nowrap" }}>
-              przeczytało <b>{b.read} z {b.total}</b>
+              potwierdziło <b>{b.read} z {b.total}</b>
             </Text>
             {tab === "read" ? (
               <Anchor component="button" type="button" size="sm" fw={600} onClick={() => setTab("content")}>
@@ -804,7 +814,7 @@ export function BroadcastsPage() {
             ) : (
               b.read < b.total && (
                 <Anchor component="button" type="button" size="sm" fw={600} onClick={() => setTab("read")}>
-                  Pokaż, kto nie przeczytał
+                  Pokaż, kto nie potwierdził
                 </Anchor>
               )
             )}
@@ -813,7 +823,7 @@ export function BroadcastsPage() {
         <Group gap={8} wrap="nowrap" style={{ flex: "none" }}>
           {!archive && b.read < b.total && (
             <Button size="xs" loading={remindAll.isPending} onClick={() => remindAll.mutate(b.id)}>
-              Przypomnij nieodczytanym ({b.total - b.read})
+              Przypomnij niepotwierdzonym ({b.total - b.read})
             </Button>
           )}
           <RowMenu
@@ -876,6 +886,17 @@ interface Mine {
 }
 
 
+/** Pierwsze otwarcie komunikatu – kadry widzą „otworzył(a), bez potwierdzenia” (raz na komunikat). */
+function useMarkOpened(m: Mine | null) {
+  const sent = useRef(new Set<number>());
+  const id = m && !m.read_at ? m.id : null;
+  useEffect(() => {
+    if (id === null || sent.current.has(id)) return;
+    sent.current.add(id);
+    api(`/me/broadcasts/${id}/opened`, { method: "POST" }).catch(() => sent.current.delete(id));
+  }, [id]);
+}
+
 /** Komunikaty pracownika: na telefonie lista jak „Wiadomości” i szczegół z paskiem górnym, na komputerze dwa panele. */
 export function MyBroadcastsPage() {
   const mobile = useIsPhone();
@@ -921,6 +942,7 @@ function MyBroadcastsMobile() {
   const all = [...(active.data ?? []), ...(archive.data ?? [])];
   const m = all.find((x) => x.id === openId) ?? null;
   const unreadN = (active.data ?? []).filter((x) => !x.read_at).length;
+  useMarkOpened(m);
   useMobileHeader(m ? { title: t("Komunikat"), subtitle: `${t("Kadry")} · ${formatDateTime(m.sent_at)}`, onBack: () => setOpenId(null) } : null);
   useNavHeightVar(true);
 
@@ -1088,9 +1110,12 @@ function MyBroadcastsDesktop() {
     },
   });
   const rows = q.data ?? [];
-  const m = rows.find((x) => x.id === openId) ?? null;
   const [pageRef, narrow] = useNarrowArea(!!mobile);
   const single = !!mobile || narrow;
+  // dwa panele: bez wybranego komunikatu od razu otwiera się najnowszy (bez pustej połowy „Wybierz komunikat”)
+  const shownId = openId ?? (single ? null : (rows[0]?.id ?? null));
+  const m = rows.find((x) => x.id === shownId) ?? null;
+  useMarkOpened(m);
   const showList = !single || m === null;
   const showRight = !single || m !== null;
   const stop = () => {
@@ -1162,7 +1187,7 @@ function MyBroadcastsDesktop() {
           stop();
           setOpenId(x.id);
         }}
-        bg={openId === x.id ? "var(--mantine-color-default-hover)" : undefined}
+        bg={shownId === x.id ? "var(--mantine-color-default-hover)" : undefined}
       >
         <Group wrap="nowrap" align="flex-start">
           <Avatar radius="xl" color={x.kind === "document" ? "teal" : "blue"}>
@@ -1235,7 +1260,7 @@ function MyBroadcastsDesktop() {
       </Group>
       <ScrollArea style={{ flex: 1 }} p="md">
         <Stack gap="sm" pb="md">
-          {m.body && <Text style={{ whiteSpace: "pre-wrap" }}>{m.body}</Text>}
+          {m.body && <Text maw="72ch" style={{ whiteSpace: "pre-wrap" }}>{m.body}</Text>}
           <FileDocs files={m.files} compact={m.kind !== "document"} />
           {canSpeak() && (
             <Group>

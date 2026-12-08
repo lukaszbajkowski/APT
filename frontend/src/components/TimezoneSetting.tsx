@@ -80,12 +80,16 @@ export function TimezoneSetting({ rows }: { rows?: boolean }) {
     );
   return (
     <section className="ui-acc-sec">
-      <h2 className="ui-dsec-title">{t("Strefa czasowa")}</h2>
+      <div className="ui-acc-head">
+        <h2 className="ui-dsec-title">{t("Strefa czasowa")}</h2>
       <Text size="sm" c="dimmed">
         {hint}
         {!manual && ` ${t("Wykrywana automatycznie z tego urządzenia.")}`}
       </Text>
+      </div>
+      <div className="ui-acc-body">
       {picker}
+      </div>
     </section>
   );
 }

@@ -28,6 +28,7 @@ import { IconAddressBook,
   IconTool,
   IconPalette,
   IconHome,
+  IconId,
   IconKey,
   IconListDetails,
   IconLogout,
@@ -121,7 +122,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/tlumaczenia": "Tłumaczenia",
   "/dziennik": "Dziennik zdarzeń",
   "/wzornik": "Wzornik",
-  "/moje-konto": "Moje konto",
+  "/moje-konto": "Start",
   "/moje-konto/do-podpisu": "Do podpisu",
   "/moje-konto/komunikaty": "Komunikaty",
   "/moje-konto/wiadomosci": "Wiadomości",
@@ -152,7 +153,7 @@ function DocTitle() {
   const t = useT();
   const { hasRole } = useAuth();
   const auto = headerFor(location.pathname);
-  if (location.pathname === "/moje-konto") auto.title = hasRole("employee") ? "Moje konto" : "Logowanie i powiadomienia";
+  if (location.pathname === "/moje-konto") auto.title = hasRole("employee") ? "Start" : "Logowanie i powiadomienia";
   useDocTitle(t(own.title ?? auto.title) || null);
   return null;
 }
@@ -366,8 +367,9 @@ function AppLayoutInner() {
   const cases = useCases(inbox);
   const items: NavItem[] = [
     // pracownik
-    { to: "/moje-konto", label: "Moje konto", icon: IconHome, show: hasRole("employee") },
+    { to: "/moje-konto", label: "Start", icon: IconHome, show: hasRole("employee") },
     { to: "/moje-konto/do-podpisu", label: "Do podpisu", icon: IconSignature, show: hasRole("employee"), badge: sigCount.data?.pending ?? 0 },
+    { to: "/moje-konto/dane", label: "Moje dane", icon: IconId, show: hasRole("employee") },
     { to: "/moje-konto/komunikaty", label: "Komunikaty", icon: IconSpeakerphone, show: hasRole("employee"), badge: bcCount.data?.unread ?? 0, group: "Komunikacja" },
     { to: "/moje-konto/wiadomosci", label: "Napisz do kadr", tab: "Wiadomości", icon: IconMessage, show: hasRole("employee"), badge: myCount.data?.unread ?? 0, group: "Komunikacja" },
     { to: "/moje-konto/klucze", label: "Logowanie i powiadomienia", icon: IconFingerprint, show: hasRole("employee"), group: "Ustawienia" },

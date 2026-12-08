@@ -258,6 +258,13 @@ def test_cannot_remove_last_passkey_without_password(hr, emp):
     keys = phone.get("/api/passkeys").json()
     assert len(keys) == 1
     assert phone.delete(f"/api/passkeys/{keys[0]['id']}").status_code == 400
+    # zmiana nazwy: własny klucz, puste odrzucone, cudzy – 404
+    kid = keys[0]["id"]
+    r = phone.patch(f"/api/passkeys/{kid}", json={"name": "  Telefon   służbowy "})
+    assert r.status_code == 200 and r.json()["name"] == "Telefon służbowy"
+    assert phone.get("/api/passkeys").json()[0]["name"] == "Telefon służbowy"
+    assert phone.patch(f"/api/passkeys/{kid}", json={"name": "   "}).status_code == 422
+    assert phone.patch(f"/api/passkeys/{kid + 999}", json={"name": "X"}).status_code == 404
 
 
 def test_active_account_cannot_be_invited_or_reactivated(hr, emp):

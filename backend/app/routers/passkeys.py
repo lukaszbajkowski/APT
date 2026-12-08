@@ -399,6 +399,32 @@ def delete_passkey(passkey_id: int, ctx: Auth, request: Request, db: DbSession) 
     db.commit()
 
 
+class PasskeyRenameIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+@router.patch("/passkeys/{passkey_id}", response_model=PasskeyOut)
+def rename_passkey(
+    passkey_id: int, body: PasskeyRenameIn, ctx: Auth, request: Request, db: DbSession
+) -> PasskeyOut:
+    cred = db.get(WebauthnCredential, passkey_id)
+    if cred is None or cred.user_id != ctx.user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono klucza.")
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Podaj nazwę klucza.")
+    old = cred.name
+    cred.name = name
+    audit(db, request, "passkey_renamed", user=ctx.user, details={"from": old, "to": name})
+    db.commit()
+    return PasskeyOut(
+        id=cred.id,
+        name=cred.name,
+        created_at=cred.created_at.isoformat(),
+        last_used_at=cred.last_used_at.isoformat() if cred.last_used_at else None,
+    )
+
+
 # --- „Dodaj inne urządzenie”: samodzielny jednorazowy link --------------------------
 
 

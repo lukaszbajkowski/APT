@@ -6,17 +6,18 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Anchor, Button, CopyButton, Group, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { Drawer } from "../components/AptDrawer";
-import { IconAlertCircle, IconDeviceMobilePlus, IconDevices, IconFingerprint, IconTrash } from "@tabler/icons-react";
+import { IconAlertCircle, IconDeviceMobilePlus, IconDevices, IconFingerprint, IconPencil, IconTrash } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime, MFA_PATH, type Me } from "../api";
 import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { AuthShell } from "../components/AuthShell";
 import { createPasskey, getPasskey, inAppBrowser, passkeyErrorText, passkeysSupported } from "../lib/passkey";
-import { Loading } from "../components/States";
+import { GroupRowsSkeleton, Loading } from "../components/States";
 import { DateField } from "../components/DateField";
 import { useConfirm } from "../lib/confirm";
-import { ActionSheet, CompactEmpty, FormDialog, ListRow, PageHead, Section, SheetHandle, PageTitle } from "../components/Mobile";
+import { ActionSheet, CompactEmpty, FormDialog, ListRow, PageHead, RowMenu, Section, SheetHandle, PageTitle } from "../components/Mobile";
+import { notifications } from "@mantine/notifications";
 import { useIsPhone } from "../lib/device";
 
 interface Options {
@@ -403,6 +404,8 @@ export function MyAccountPage() {
     onError: (e) => setError(errorText(e)),
   });
 
+  const [renaming, setRenaming] = useState<Passkey | null>(null);
+
   const mobile = useIsPhone();
   if (!hasRole("employee") && !hasRole("admin", "hr", "manager", "viewer", "agency")) return <Navigate to="/" replace />;
 
@@ -478,6 +481,12 @@ export function MyAccountPage() {
             keySheet
               ? [
                   {
+                    label: t("Zmień nazwę"),
+                    description: t("Np. „Telefon służbowy” – żeby odróżnić klucze"),
+                    icon: <IconPencil size={20} />,
+                    onClick: () => setRenaming(keySheet),
+                  },
+                  {
                     label: t("Usuń klucz"),
                     description: t("Na tym urządzeniu nie zalogujesz się już tym kluczem."),
                     icon: <IconTrash size={20} />,
@@ -493,24 +502,25 @@ export function MyAccountPage() {
         />
         <OtherDeviceSheet opened={otherOpen} onClose={() => setOtherOpen(false)} />
         <AddDeviceDialog opened={deviceOpen} onClose={() => setDeviceOpen(false)} hasKey={!!keys.data?.length} staff={!hasRole("employee")} mfa={!!me?.user.mfa_enabled} />
+        <RenameKeyDialog k={renaming} onClose={() => setRenaming(null)} />
         <PushCard rows />
         <TimezoneSetting rows />
         <InstallApp rows />
       </Stack>
     );
 
+  // komputer: sekcje jedna pod drugą – tytuł i opis po lewej, ustawienie po prawej (w wąskim obszarze jedna kolumna)
   return (
-    <Stack maw={640} gap="xl">
+    <Stack gap="lg">
       <PageTitle title={t("Logowanie i powiadomienia")} />
-      <InstallApp />
-      <PushCard />
-      <TimezoneSetting />
       {error && (
         <Alert color="red" icon={<IconAlertCircle size={18} />}>
           {error}
         </Alert>
       )}
+      <div className="ui-acc-b">
       <section className="ui-acc-sec">
+        <div className="ui-acc-head">
         <h2 className="ui-dsec-title">{t("Twoje klucze")}</h2>
         <Text size="sm" c="dimmed">
           {t("Logujesz się twarzą, odciskiem palca lub PIN-em urządzenia – bez hasła. Dodaj klucz także na drugim urządzeniu (np. komputerze), żeby nie stracić dostępu po zgubieniu telefonu. Gdy mimo to stracisz dostęp, kadry zresetują go i wyślą nowe zaproszenie.")}{" "}
@@ -518,33 +528,35 @@ export function MyAccountPage() {
             {t("Jak dodać klucz na innym urządzeniu")}
           </Anchor>
         </Text>
+      </div>
+      <div className="ui-acc-body">
         <OtherDeviceSheet opened={otherOpen} onClose={() => setOtherOpen(false)} />
         <AddDeviceDialog opened={deviceOpen} onClose={() => setDeviceOpen(false)} hasKey={!!keys.data?.length} staff={!hasRole("employee")} mfa={!!me?.user.mfa_enabled} />
         {/* lista kluczy w ramce („rzeczy”); pusta – krótki opis zamiast osobnego bloku */}
-        {keys.data && keys.data.length > 0 ? (
-          <div className="ui-acc-list">
+        {keys.isLoading ? (
+          <div className="ui-group">
+            <GroupRowsSkeleton rows={1} />
+          </div>
+        ) : keys.data && keys.data.length > 0 ? (
+          <div className="ui-group">
             {keys.data.map((k) => (
-              <Group key={k.id} justify="space-between" wrap="nowrap" className="ui-acc-row">
-                <div>
-                  <Text size="sm" fw={600}>
-                    {k.name}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {t("dodany {date}", { date: formatDateTime(k.created_at) })}
-                    {k.last_used_at ? ` · ${t("ostatnio {date}", { date: formatDateTime(k.last_used_at) })}` : ""}
-                  </Text>
-                </div>
-                <Button
-                  variant="subtle"
-                  color="red"
-                  size="xs"
-                  leftSection={<IconTrash size={14} />}
-                  loading={remove.isPending && remove.variables === k.id}
-                  onClick={() => confirm({ title: t("Usunąć klucz?"), message: t("Usunąć ten klucz?"), confirmLabel: t("Usuń"), danger: true }).then((ok) => ok && remove.mutate(k.id))}
-                >
-                  {t("Usuń")}
-                </Button>
-              </Group>
+              <ListRow
+                key={k.id}
+                leading={<span className="ui-row-icon" aria-hidden><IconFingerprint size={22} /></span>}
+                title={k.name}
+                description={t("dodany {date}", { date: formatDateTime(k.created_at) }) + (k.last_used_at ? ` · ${t("ostatnio {date}", { date: formatDateTime(k.last_used_at) })}` : "")}
+                trailing={
+                  <RowMenu
+                    label={k.name}
+                    items={[{ label: t("Zmień nazwę"), icon: <IconPencil size={16} />, onClick: () => setRenaming(k) }]}
+                    danger={{
+                      label: t("Usuń klucz"),
+                      icon: <IconTrash size={16} />,
+                      onClick: () => confirm({ title: t("Usunąć klucz?"), message: t("Usunąć ten klucz?"), confirmLabel: t("Usuń"), danger: true }).then((ok) => ok && remove.mutate(k.id)),
+                    }}
+                  />
+                }
+              />
             ))}
           </div>
         ) : keys.data ? (
@@ -573,7 +585,55 @@ export function MyAccountPage() {
             {t("Dodaj inne urządzenie (kod QR)")}
           </Button>
         </Group>
+        </div>
       </section>
+      <PushCard />
+      <TimezoneSetting />
+      <InstallApp />
+      </div>
+      <RenameKeyDialog k={renaming} onClose={() => setRenaming(null)} />
     </Stack>
   );
 }
+
+/** Zmiana nazwy klucza – żeby odróżnić klucze (np. „Telefon służbowy”, „Komputer w pracy”). */
+function RenameKeyDialog({ k, onClose }: { k: Passkey | null; onClose: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (k) {
+      setName(k.name);
+      setErr(null);
+    }
+  }, [k]);
+  const save = useMutation({
+    mutationFn: () => api(`/passkeys/${k!.id}`, { method: "PATCH", body: { name: name.trim() } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["passkeys"] });
+      notifications.show({ color: "teal", message: t("Zmieniono nazwę klucza") });
+      onClose();
+    },
+    onError: (e) => setErr(errorText(e)),
+  });
+  return (
+    <FormDialog
+      opened={!!k}
+      onClose={onClose}
+      title={t("Zmień nazwę klucza")}
+      primary={{ label: t("Zapisz"), onClick: () => save.mutate(), disabled: !name.trim() || name.trim() === k?.name, loading: save.isPending }}
+    >
+      <TextInput
+        label={t("Nazwa klucza")}
+        description={t("Np. „Telefon służbowy” albo „Komputer w pracy”")}
+        maxLength={100}
+        value={name}
+        error={err}
+        onChange={(e) => setName(e.currentTarget.value)}
+        data-autofocus
+      />
+    </FormDialog>
+  );
+}
+

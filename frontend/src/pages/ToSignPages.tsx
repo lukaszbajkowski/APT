@@ -2,7 +2,7 @@ import { DocumentViewer } from "../components/DocumentViewer";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Anchor, Button, Card, Checkbox, FileButton, Group, Image, List, Stack, Tabs, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Card, Checkbox, FileButton, Group, Image, List, Stack, Tabs, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconAlertCircle, IconDownload, IconFileUpload, IconFingerprint, IconSignature } from "@tabler/icons-react";
 
@@ -11,7 +11,7 @@ import { useAuth } from "../auth";
 import { getPasskey, passkeyErrorText, passkeysSupported } from "../lib/passkey";
 import { useT } from "../lib/i18n";
 import { SignaturePad } from "./SignPage";
-import { EmptyState, Loading } from "../components/States";
+import { GroupRowsSkeleton, Loading } from "../components/States";
 import { CompactEmpty, FormScreen, ListRow, PageHead, Section, StatusBadge, PageTitle } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 
@@ -31,90 +31,48 @@ export function ToSignListPage() {
   const t = useT();
   const list = useQuery({ queryKey: ["my-signatures"], queryFn: () => api<ListOut>("/me/signatures"), ...LIVE });
   const mobile = useIsPhone();
-  if (mobile) {
-    const pending = list.data?.pending ?? [];
-    const signed = list.data?.signed ?? [];
-    return (
-      <Stack gap={24}>
-        <PageHead title={t("Do podpisu")} subtitle={pending.length ? t("Czeka na podpis: {n}", { n: pending.length }) : undefined} />
-        {list.isLoading ? (
-          <Loading />
-        ) : (
-          <>
-            <Section title={t("Czekają na podpis")}>
-              {pending.length ? (
-                pending.map((p) => (
-                  <ListRow
-                    key={p.id}
-                    leading={<span className="ui-row-icon" data-tone="warn" aria-hidden><IconSignature size={22} /></span>}
-                    title={p.document}
-                    description={t("Od {date}", { date: formatDateTime(p.requested_at) }) + (p.requested_by ? ` · ${p.requested_by}` : "")}
-                    to={`/moje-konto/do-podpisu/${p.id}`}
-                  />
-                ))
-              ) : (
-                <CompactEmpty title={t("Nie masz dokumentów do podpisu")} text={t("O nowym dokumencie dostaniesz powiadomienie.")} />
-              )}
-            </Section>
-            {signed.length > 0 && (
-              <Section title={t("Podpisane")}>
-                {signed.map((d) => (
-                  <ListRow
-                    key={d.id}
-                    title={d.document}
-                    description={d.signed_at ? formatDateTime(d.signed_at) : undefined}
-                    trailing={<StatusBadge tone="ok">{t("Podpisany")}</StatusBadge>}
-                    to={`/moje-konto/do-podpisu/podpisane/${d.id}`}
-                  />
-                ))}
-              </Section>
-            )}
-          </>
-        )}
-      </Stack>
-    );
-  }
+  const pending = list.data?.pending ?? [];
+  const signed = list.data?.signed ?? [];
+  const meta = pending.length ? t("Czeka na podpis: {n}", { n: pending.length }) : undefined;
   return (
-    <Stack maw={640}>
-      <PageTitle title={t("Do podpisu")} />
-      {list.isLoading && <Loading />}
-      {list.data && list.data.pending.length === 0 && (
-        <EmptyState compact title={t("Nie masz dokumentów do podpisu")} text={t("O nowym dokumencie dostaniesz powiadomienie.")} />
-      )}
-      {list.data?.pending.map((p) => (
-        <Card key={p.id} withBorder padding="md">
-          <Group justify="space-between" wrap="nowrap">
-            <div>
-              <Text fw={600}>{p.document}</Text>
-              <Text size="xs" c="dimmed">
-                {t("Od {date}", { date: formatDateTime(p.requested_at) })}
-                {p.requested_by ? ` · ${p.requested_by}` : ""}
-              </Text>
-            </div>
-            <Button component={Link} to={`/moje-konto/do-podpisu/${p.id}`}>
-              {t("Podpisz")}
-            </Button>
-          </Group>
-        </Card>
-      ))}
-      {list.data && list.data.signed.length > 0 && (
-        <>
-          <Title order={2} size="h4" mt="md">
-            {t("Podpisane")}
-          </Title>
-          {list.data.signed.map((s, i) => (
-            <Card key={i} withBorder padding="sm" component={Link} to={`/moje-konto/do-podpisu/podpisane/${s.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-              <Group justify="space-between" wrap="nowrap">
-                <Text size="sm" fw={500}>
-                  {s.document}
-                </Text>
-                <StatusBadge tone="ok">
-                  {s.signed_at ? formatDateTime(s.signed_at) : t("podpisano")}
-                </StatusBadge>
-              </Group>
-            </Card>
+    <Stack gap={24}>
+      {mobile ? <PageHead title={t("Do podpisu")} subtitle={meta} /> : <PageTitle title={t("Do podpisu")} meta={meta} />}
+      <Section title={t("Czekają na podpis")}>
+        {list.isLoading ? (
+          <GroupRowsSkeleton />
+        ) : pending.length ? (
+          pending.map((p) => (
+            <ListRow
+              key={p.id}
+              leading={<span className="ui-row-icon" data-tone="warn" aria-hidden><IconSignature size={22} /></span>}
+              title={p.document}
+              description={t("Od {date}", { date: formatDateTime(p.requested_at) }) + (p.requested_by ? ` · ${p.requested_by}` : "")}
+              to={mobile ? `/moje-konto/do-podpisu/${p.id}` : undefined}
+              trailing={
+                mobile ? undefined : (
+                  <Button variant="default" component={Link} to={`/moje-konto/do-podpisu/${p.id}`}>
+                    {t("Podpisz")}
+                  </Button>
+                )
+              }
+            />
+          ))
+        ) : (
+          <CompactEmpty title={t("Nie masz dokumentów do podpisu")} text={t("O nowym dokumencie dostaniesz powiadomienie.")} />
+        )}
+      </Section>
+      {signed.length > 0 && (
+        <Section title={t("Podpisane")}>
+          {signed.map((d) => (
+            <ListRow
+              key={d.id}
+              title={d.document}
+              description={d.signed_at ? formatDateTime(d.signed_at) : undefined}
+              trailing={<StatusBadge tone="ok">{t("Podpisany")}</StatusBadge>}
+              to={`/moje-konto/do-podpisu/podpisane/${d.id}`}
+            />
           ))}
-        </>
+        </Section>
       )}
     </Stack>
   );

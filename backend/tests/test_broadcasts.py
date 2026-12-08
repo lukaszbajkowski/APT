@@ -29,6 +29,13 @@ def test_broadcast_flow(me, hr, emp):  # noqa: F811
     assert me.get("/api/me/broadcasts/count").json() == {"unread": 1}
     mine = me.get("/api/me/broadcasts").json()
     assert mine[0]["subject"] == "Zmiana godzin" and mine[0]["read_at"] is None
+    # otwarcie bez potwierdzenia – kadry widzą „otworzył”, licznik bez zmian
+    assert hr.get(f"/api/broadcasts/{bid}/recipients").json()[0]["opened_at"] is None
+    assert me.post(f"/api/me/broadcasts/{bid}/opened").status_code == 204
+    rec = hr.get(f"/api/broadcasts/{bid}/recipients").json()[0]
+    assert rec["opened_at"] is not None and rec["read_at"] is None
+    assert me.get("/api/me/broadcasts/count").json() == {"unread": 1}
+    assert me.post("/api/me/broadcasts/999999/opened").status_code == 404
     assert me.post(f"/api/me/broadcasts/{bid}/read").status_code == 204
     assert me.get("/api/me/broadcasts/count").json() == {"unread": 0}
     assert hr.get("/api/broadcasts").json()[0]["read"] == 1

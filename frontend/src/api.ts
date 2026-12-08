@@ -1,4 +1,4 @@
-import { AsYouType, parsePhoneNumberFromString } from "libphonenumber-js";
+import { AsYouType, getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import { dateTimeText, shortTimeText } from "./lib/time";
 // Cienka warstwa nad fetch: ciasteczko sesji idzie automatycznie,
 // token CSRF dodajemy do każdego żądania zmieniającego dane.
@@ -672,12 +672,15 @@ export const FIELD_LABELS: Record<string, string> = {
   notes: "uwagi",
 };
 
-/** Numer jak na serwerze: „+…”/„00…” → kierunkowy z numeru, same 9 cyfr → Polska. */
+const MAIN_COUNTRY: Record<string, CountryCode> = { "1": "US", "7": "RU", "44": "GB", "47": "NO", "61": "AU", "212": "MA", "262": "RE", "290": "SH", "358": "FI", "590": "GP", "599": "CW" };
+
+/** Numer jak na serwerze: „+…”/„00…” → kierunkowy z numeru, bez kierunkowego → Polska. */
 function phoneE164(value: string): string {
   const t = value.trim();
   let d = t.replace(/\D/g, "");
   if (t.startsWith("00")) d = d.slice(2);
-  else if (!t.startsWith("+") && d.length === 9) d = `48${d}`;
+  // Bez „+” i „00” serwer przyjmuje numer polski (9 cyfr) – tak samo flaga w trakcie wpisywania.
+  else if (!t.startsWith("+") && d.length <= 9) d = `48${d}`;
   return `+${d}`;
 }
 
@@ -693,7 +696,12 @@ export function phoneCountry(value: string | null | undefined): string | null {
   if (!value || value.replace(/\D/g, "").length < 2) return null;
   const t = new AsYouType();
   t.input(phoneE164(value));
-  return t.getCountry() ?? null;
+  const country = t.getCountry();
+  if (country) return country;
+  // Kierunkowy wspólny dla kilku krajów, a numer jeszcze niepełny – flaga głównego kraju.
+  const cc = t.getCallingCode();
+  if (!cc) return null;
+  return MAIN_COUNTRY[cc] ?? getCountries().find((c) => getCountryCallingCode(c) === cc) ?? null;
 }
 
 export function formatDate(value: string | null): string {

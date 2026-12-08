@@ -77,7 +77,11 @@ function ContactScreen({ kind, d, onClose }: { kind: "phone" | "email"; d: MyEmp
         {error && <Alert color="red">{error}</Alert>}
         {sentTo ? (
           <>
-            <Text size="sm">{t("Wysłaliśmy kod na {to}. Wpisz go poniżej.", { to: sentTo })}</Text>
+            <Text size="sm">
+              {!mail && <PhoneFlag value={value} />}
+              {!mail && " "}
+              {t("Wysłaliśmy kod na {to}. Wpisz go poniżej.", { to: sentTo })}
+            </Text>
             <TextInput
               label={t("Kod")}
               inputMode="numeric"

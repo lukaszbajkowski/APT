@@ -131,7 +131,12 @@ export function ContactEditor({
       {sentTo ? (
         <Group align="flex-end">
           <TextInput
-            label={t("Kod wysłany na {to}", { to: sentTo })}
+            label={
+              <span className="ui-phone-num">
+                {!isMail && <PhoneFlag value={value} />}
+                {t("Kod wysłany na {to}", { to: sentTo })}
+              </span>
+            }
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={7}

@@ -2103,7 +2103,8 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                       return (
                         <SwipeRow key={`${t.id}${bumpOf(t) ?? ""}`} actions={rowActions(t)} menuTitle={name} menuSubtitle={t.subject !== name ? t.subject : undefined}>
                         <UnstyledButton className="ui-thread" data-unread={t.unread || undefined} data-bump={bumpOf(t) ? true : undefined} onPointerDown={() => warmThread(t.id)} onClick={() => { setOpenId(t.id); setComposing(false); }}>
-                          <span className="ui-thread-avatar" aria-hidden>{t.is_group ? <IconUsers size={20} /> : initials(staff ? name : T("Kadry"))}</span>
+                          {/* u pracownika każda rozmowa jest z kadrami – kółko „K” nic nie mówi i zabiera miejsce na temat */}
+                          {(staff || t.is_group) && <span className="ui-thread-avatar" aria-hidden>{t.is_group ? <IconUsers size={20} /> : initials(name)}</span>}
                           <span className="ui-row-text">
                             <span className="ui-thread-line">
                               <span className="ui-thread-name">{name}</span>

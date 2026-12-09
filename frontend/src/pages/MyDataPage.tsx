@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Group, Stack, Tabs, Text, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Button, Group, Stack, Tabs, Text, TextInput, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCamera, IconMail, IconMessage, IconPhone } from "@tabler/icons-react";
 
@@ -10,7 +10,7 @@ import { PhoneFlag } from "../components/PhoneFlag";
 import { phoneHint } from "../components/PhoneField";
 import { MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
 import { CompactEmpty, DangerAction, DangerZone, FormDialog, FormScreen, InfoRow, ListRow, Section, StatusBadge, SwipePager, PageTitle } from "../components/Mobile";
-import { Loading } from "../components/States";
+import { GroupRowsSkeleton, Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
@@ -211,9 +211,8 @@ export function MyDataPage() {
               </Section>
     </>
   );
-  const kontaktSecs = (
+  const contactRows = (
     <>
-              <Section title={t("Telefon i e-mail")}>
                 <ListRow leading={icon(IconPhone)} title={t("Telefon polski")} description={
                     d.phone ? (
                       <span className="ui-phone-num">
@@ -235,6 +234,12 @@ export function MyDataPage() {
                     )
                   } trailing={contactBadge(d.phone_abroad, d.phone_abroad_verified)} onClick={() => setEditing("abroad")} />
                 <ListRow leading={icon(IconMail)} title={t("E-mail")} description={d.email ?? t("Nie podano")} trailing={contactBadge(d.email, d.email_verified)} onClick={() => setEditing("email")} />
+    </>
+  );
+  const kontaktSecs = (
+    <>
+              <Section title={t("Telefon i e-mail")}>
+                {contactRows}
               </Section>
               <Text size="sm" c="dimmed" px={4}>
                 {t("Widzą je tylko kadry i administrator. Zmianę potwierdzasz kodem wysłanym na nowy numer lub adres.")}
@@ -268,12 +273,23 @@ export function MyDataPage() {
               )}
     </>
   );
+  const sec = (title: string, desc: ReactNode, body: ReactNode) => (
+    <section className="ui-acc-sec">
+      <div className="ui-acc-head">
+        <h2 className="ui-dsec-title">{title}</h2>
+        {desc && <Text size="sm" c="dimmed">{desc}</Text>}
+      </div>
+      <div className="ui-acc-body">{body}</div>
+    </section>
+  );
   if (!mobile)
     return (
       <Stack gap="lg">
         <PageTitle title={t("Moje dane")} />
-        <div className="ui-mydata">
-          <Stack gap="lg">
+        <div className="ui-acc-b">
+          {sec(
+            t("Zdjęcie"),
+            t("Do karty identyfikacyjnej. Zdjęcie widzą kadry i Twój kierownik."),
             <Group gap="md" wrap="nowrap" align="center">
               {d.has_photo ? (
                 <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt={t("Twoje zdjęcie")} width={72} height={96} style={{ borderRadius: 8, objectFit: "cover", display: "block" }} />
@@ -286,23 +302,71 @@ export function MyDataPage() {
                 </div>
               )}
               <Stack gap={4}>
-                <Text fw={600} size="lg">
+                <Text fw={600} size="md">
                   {d.first_name} {d.last_name}
                 </Text>
                 <Text size="sm" c="dimmed" ff="monospace">
                   {t("nr {n}", { n: d.number })}
                 </Text>
-                <Anchor component="button" type="button" size="sm" fw={600} onClick={() => setPhotoOpen(true)} style={{ alignSelf: "flex-start" }}>
+                <Button variant="default" size="sm" leftSection={<IconCamera size={16} />} onClick={() => setPhotoOpen(true)} style={{ alignSelf: "flex-start", marginTop: 4 }}>
                   {d.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")}
-                </Anchor>
+                </Button>
               </Stack>
-            </Group>
-            {daneSecs}
-          </Stack>
-          <Stack gap="lg">
-            {kontaktSecs}
-            {zatrSecs}
-          </Stack>
+            </Group>,
+          )}
+          {sec(
+            t("Dane osobowe"),
+            <>
+              {t("Imię, nazwisko, obywatelstwo i PESEL poprawiają kadry.")}{" "}
+              <Anchor component={Link} to="/moje-konto/wiadomosci" size="sm" fw={600}>
+                {t("Napisz do kadr")}
+              </Anchor>
+            </>,
+            <div className="ui-group">
+              <InfoRow label={t("Numer ewidencyjny")}>{d.number}</InfoRow>
+              <InfoRow label={t("Data urodzenia")}>{d.birth_date ? formatDate(d.birth_date) : "—"}</InfoRow>
+              <InfoRow label={t("PESEL")}>{d.pesel_masked ?? "—"}</InfoRow>
+              <InfoRow label={t("Obywatelstwo")}>{d.country ?? "—"}</InfoRow>
+            </div>,
+          )}
+          {sec(
+            t("Telefon i e-mail"),
+            t("Widzą je tylko kadry i administrator. Zmianę potwierdzasz kodem wysłanym na nowy numer lub adres."),
+            <div className="ui-group">{contactRows}</div>,
+          )}
+          {sec(
+            t("Praca"),
+            null,
+            <div className="ui-group">
+                <InfoRow label={t("Agencja")}>{d.agency ?? "—"}</InfoRow>
+                <InfoRow label={t("Wydział")}>{d.department ?? "—"}</InfoRow>
+                <InfoRow label={t("Stanowisko")}>{d.position ?? "—"}</InfoRow>
+              <InfoRow label={t("Data zatrudnienia")}>{d.hire_date ? formatDate(d.hire_date) : "—"}</InfoRow>
+            </div>,
+          )}
+          {sec(
+            t("Historia zatrudnienia"),
+            t("Okresy zatrudnienia i zmiany wydziału lub stanowiska."),
+            history.isLoading ? (
+              <GroupRowsSkeleton rows={2} icon={false} />
+            ) : periods.length || assignments.length ? (
+              <div className="ui-group">
+                {periods.map((p, i) => (
+                  <ListRow
+                    key={`p${i}`}
+                    title={`${p.hire_date ? formatDate(p.hire_date) : "?"} – ${p.termination_date ? formatDate(p.termination_date) : t("obecnie")}`}
+                    description={[t("Zatrudnienie"), p.agency, p.department, p.position].filter(Boolean).join(" · ")}
+                    trailing={p.current ? <StatusBadge tone="ok">{t("Obecny")}</StatusBadge> : undefined}
+                  />
+                ))}
+                {assignments.map((a, i) => (
+                  <ListRow key={`a${i}`} title={t("od {date}", { date: formatDate(a.valid_from) })} description={[t("Zmiana"), a.department, a.position].filter(Boolean).join(" · ")} />
+                ))}
+              </div>
+            ) : (
+              <Text size="sm" c="dimmed">{t("Brak wpisów")}</Text>
+            ),
+          )}
         </div>
         {editing && <ContactScreen dialog kind={editing} d={d} onClose={() => setEditing(null)} />}
         <MyPhotoEditor />

@@ -513,7 +513,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
     text: "Ogłoszenia od firmy. Otwórz, żeby kadry wiedziały, że przeczytane.",
   },
   "/moje-konto/wiadomosci": {
-    title: "Napisz do kadr",
+    title: "Wiadomości",
     text: "Napisz w swoim języku – kadry dostaną tłumaczenie, a Ty odpowiedź po swojemu.",
   },
   "/moje-konto/klucze": {
@@ -625,7 +625,7 @@ const MORE: [string, string, string, string][] = [
   ],
   [
     "/moje-konto/wiadomosci",
-    "Napisz do kadr",
+    "Wiadomości",
     "Rozmowy z kadrami – piszesz w swoim języku, kadry dostają tłumaczenie.",
     "Dotknij rozmowy, żeby przeczytać odpowiedź albo napisać.",
   ],

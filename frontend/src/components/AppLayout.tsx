@@ -371,7 +371,7 @@ function AppLayoutInner() {
     { to: "/moje-konto/do-podpisu", label: "Do podpisu", icon: IconSignature, show: hasRole("employee"), badge: sigCount.data?.pending ?? 0 },
     { to: "/moje-konto/dane", label: "Moje dane", icon: IconId, show: hasRole("employee") },
     { to: "/moje-konto/komunikaty", label: "Komunikaty", icon: IconSpeakerphone, show: hasRole("employee"), badge: bcCount.data?.unread ?? 0, group: "Komunikacja" },
-    { to: "/moje-konto/wiadomosci", label: "Napisz do kadr", tab: "Wiadomości", icon: IconMessage, show: hasRole("employee"), badge: myCount.data?.unread ?? 0, group: "Komunikacja" },
+    { to: "/moje-konto/wiadomosci", label: "Wiadomości", icon: IconMessage, show: hasRole("employee"), badge: myCount.data?.unread ?? 0, group: "Komunikacja" },
     { to: "/moje-konto/klucze", label: "Logowanie i powiadomienia", icon: IconFingerprint, show: hasRole("employee"), group: "Ustawienia" },
     // personel
     // tryb demo: sekcja „Demo” na górze (administrator – wszystko, uczestnik szkolenia – Ćwiczenia)
@@ -550,11 +550,21 @@ function AppLayoutInner() {
         onClose={() => setMoreOpen(false)}
         position="bottom"
         size="85%"
-        title={t("Wszystkie sekcje")}
+        title={hasRole("employee") ? t("Więcej") : t("Wszystkie sekcje")}
         radius="lg"
-        styles={{ body: { paddingBottom: 24 } }}
+        styles={{ body: { paddingBottom: 24 }, content: hasRole("employee") ? { height: "auto", maxHeight: "85%" } : undefined }}
       >
-        {navList(() => setMoreOpen(false))}
+        {hasRole("employee") ? (
+          <NavList
+            items={items.filter((i) => !tabPaths.includes(i.to)).map((i) => ({ ...i, group: undefined }))}
+            path={location.pathname}
+            collapsed={collapsed}
+            toggleGroup={toggleGroup}
+            onNavigate={() => setMoreOpen(false)}
+          />
+        ) : (
+          navList(() => setMoreOpen(false))
+        )}
       </Drawer>
 
       <AppShell.Main>

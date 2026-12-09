@@ -2159,7 +2159,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
       plainDetail
       head={
         <div className="ui-inbox-head">
-          <Title order={1}>{staff ? "Wiadomości" : T("Napisz do kadr")}</Title>
+          <Title order={1}>{staff ? "Wiadomości" : T("Wiadomości")}</Title>
           <Group gap={8} wrap="nowrap">
             <Button onClick={compose}>{T("Nowa wiadomość")}</Button>
             {staff && <RowMenu label="Wiadomości" items={[{ label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") }]} />}

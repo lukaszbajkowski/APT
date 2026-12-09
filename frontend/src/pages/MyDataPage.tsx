@@ -274,19 +274,23 @@ export function MyDataPage() {
     </>
   );
   const sec = (title: string, desc: ReactNode, body: ReactNode) => (
-    <section className="ui-acc-sec">
-      <div className="ui-acc-head">
-        <h2 className="ui-dsec-title">{title}</h2>
-        {desc && <Text size="sm" c="dimmed">{desc}</Text>}
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h2 className="ui-section-title">{title}</h2>
       </div>
-      <div className="ui-acc-body">{body}</div>
+      {desc && (
+        <Text size="sm" c="dimmed" maw="72ch">
+          {desc}
+        </Text>
+      )}
+      {body}
     </section>
   );
   if (!mobile)
     return (
       <Stack gap="lg">
         <PageTitle title={t("Moje dane")} />
-        <div className="ui-acc-b">
+        <Stack gap={32}>
           {sec(
             t("Zdjęcie"),
             t("Do karty identyfikacyjnej. Zdjęcie widzą kadry i Twój kierownik."),
@@ -367,7 +371,7 @@ export function MyDataPage() {
               <Text size="sm" c="dimmed">{t("Brak wpisów")}</Text>
             ),
           )}
-        </div>
+        </Stack>
         {editing && <ContactScreen dialog kind={editing} d={d} onClose={() => setEditing(null)} />}
         <MyPhotoEditor />
       </Stack>

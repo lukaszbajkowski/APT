@@ -16,7 +16,7 @@ import { breakableName, DocumentViewer } from "../components/DocumentViewer";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
 import { canSpeak, speak, speechLang, stopSpeaking } from "../lib/speech";
-import { EmptyState, Loading } from "../components/States";
+import { EmptyState, GroupRowsSkeleton, Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { MasterDetail, useNarrowArea } from "../components/MasterDetail";
 import { cap, RowMenu, CompactEmpty, ListRow, PageHead, PageTitle, Section, Segments, StatusBadge, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, useSwipeAnywhere, type RowAction } from "../components/Mobile";
@@ -947,12 +947,10 @@ function MyBroadcastsMobile() {
   useNavHeightVar(true);
 
   if (m) {
-    const kindIcon = m.kind === "document" ? <IconFileText size={22} /> : <IconSpeakerphone size={22} />;
     return (
       <div className="ui-inpage">
         <div className="ui-chat-body ui-form-body">
           <Group gap="md" wrap="nowrap" align="flex-start">
-            <span className="ui-row-icon" aria-hidden>{kindIcon}</span>
             <Stack gap={8} style={{ minWidth: 0 }}>
               <Title order={1} size="h3" lh={1.25} style={{ overflowWrap: "anywhere" }}>
                 {m.subject}
@@ -1021,7 +1019,7 @@ function MyBroadcastsMobile() {
           return (
             <div key={sv}>
               {!src.data ? (
-                <Loading rows={3} />
+                <GroupRowsSkeleton rows={4} icon={false} />
               ) : rs.length === 0 ? (
                 <CompactEmpty
                   title={sv === "archive" ? t("Archiwum jest puste") : t("Brak komunikatów")}
@@ -1031,9 +1029,6 @@ function MyBroadcastsMobile() {
                 <div className="ui-group">
                   {rs.map((x) => (
                     <UnstyledButton key={x.id} className="ui-thread" data-unread={!x.read_at || undefined} onClick={() => setOpenId(x.id)}>
-                      <span className="ui-thread-avatar" aria-hidden>
-                        {x.kind === "document" ? <IconFileText size={20} /> : <IconSpeakerphone size={20} />}
-                      </span>
                       <span className="ui-row-text">
                         <span className="ui-thread-line">
                           <span className="ui-thread-name">{x.subject}</span>

@@ -504,8 +504,8 @@ export function MyAccountPage() {
         <AddDeviceDialog opened={deviceOpen} onClose={() => setDeviceOpen(false)} hasKey={!!keys.data?.length} staff={!hasRole("employee")} mfa={!!me?.user.mfa_enabled} />
         <RenameKeyDialog k={renaming} onClose={() => setRenaming(null)} />
         <PushCard rows />
-        <TimezoneSetting rows />
         <InstallApp rows />
+        <TimezoneSetting rows />
       </Stack>
     );
 

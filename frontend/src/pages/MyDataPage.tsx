@@ -274,23 +274,23 @@ export function MyDataPage() {
     </>
   );
   const sec = (title: string, desc: ReactNode, body: ReactNode) => (
-    <section className="ui-acc-sec">
-      <div className="ui-acc-head">
-        <h2 className="ui-dsec-title">{title}</h2>
-        {desc && <Text size="sm" c="dimmed">{desc}</Text>}
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h2 className="ui-section-title">{title}</h2>
       </div>
-      <div className="ui-acc-body">{body}</div>
+      {desc && (
+        <Text size="sm" c="dimmed" maw="72ch">
+          {desc}
+        </Text>
+      )}
+      {body}
     </section>
   );
   if (!mobile)
     return (
       <Stack gap="lg">
         <PageTitle title={t("Moje dane")} />
-        <div className="ui-acc-b">
-          {sec(
-            t("Zdjęcie"),
-            t("Do karty identyfikacyjnej. Zdjęcie widzą kadry i Twój kierownik."),
-            <Group gap="md" wrap="nowrap" align="center">
+        <Group gap="md" wrap="nowrap" align="center">
               {d.has_photo ? (
                 <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt={t("Twoje zdjęcie")} width={72} height={96} style={{ borderRadius: 8, objectFit: "cover", display: "block" }} />
               ) : (
@@ -312,8 +312,9 @@ export function MyDataPage() {
                   {d.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")}
                 </Button>
               </Stack>
-            </Group>,
-          )}
+        </Group>
+        <div className="ui-mydata" style={{ maxWidth: "none", rowGap: 32 }}>
+          <Stack gap={32}>
           {sec(
             t("Dane osobowe"),
             <>
@@ -330,19 +331,21 @@ export function MyDataPage() {
             </div>,
           )}
           {sec(
-            t("Telefon i e-mail"),
-            t("Widzą je tylko kadry i administrator. Zmianę potwierdzasz kodem wysłanym na nowy numer lub adres."),
-            <div className="ui-group">{contactRows}</div>,
-          )}
-          {sec(
             t("Praca"),
             null,
             <div className="ui-group">
-                <InfoRow label={t("Agencja")}>{d.agency ?? "—"}</InfoRow>
-                <InfoRow label={t("Wydział")}>{d.department ?? "—"}</InfoRow>
-                <InfoRow label={t("Stanowisko")}>{d.position ?? "—"}</InfoRow>
+              <InfoRow label={t("Agencja")}>{d.agency ?? "—"}</InfoRow>
+              <InfoRow label={t("Wydział")}>{d.department ?? "—"}</InfoRow>
+              <InfoRow label={t("Stanowisko")}>{d.position ?? "—"}</InfoRow>
               <InfoRow label={t("Data zatrudnienia")}>{d.hire_date ? formatDate(d.hire_date) : "—"}</InfoRow>
             </div>,
+          )}
+          </Stack>
+          <Stack gap={32}>
+          {sec(
+            t("Telefon i e-mail"),
+            t("Widzą je tylko kadry i administrator. Zmianę potwierdzasz kodem wysłanym na nowy numer lub adres."),
+            <div className="ui-group">{contactRows}</div>,
           )}
           {sec(
             t("Historia zatrudnienia"),
@@ -367,6 +370,7 @@ export function MyDataPage() {
               <Text size="sm" c="dimmed">{t("Brak wpisów")}</Text>
             ),
           )}
+          </Stack>
         </div>
         {editing && <ContactScreen dialog kind={editing} d={d} onClose={() => setEditing(null)} />}
         <MyPhotoEditor />

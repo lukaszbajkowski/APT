@@ -58,6 +58,7 @@ export function EmployeeHome() {
   const t = useT();
   const d = mine.data;
   const noContact = d && !(d.phone_verified || d.email_verified);
+  const hasContact = !!(d && (d.phone || d.phone_abroad || d.email));
   const mobile = useIsPhone();
 
   const sign = toSign.data?.pending ?? 0;
@@ -75,7 +76,16 @@ export function EmployeeHome() {
     msg > 0 && <ListRow key="msg" leading={icon(IconMessage)} title={t("Odpowiedź od kadr")} description={t("Nieprzeczytane wiadomości: {n}", { n: msg })} trailing={count(msg)} to="/moje-konto/wiadomosci" />,
     news > 0 && <ListRow key="bc" leading={icon(IconSpeakerphone)} title={t("Nowe komunikaty")} description={t("Nieprzeczytane: {n}", { n: news })} trailing={count(news)} to="/moje-konto/komunikaty" />,
     d && !d.has_photo && <ListRow key="photo" leading={icon(IconCamera, true)} title={t("Dodaj zdjęcie")} description={t("Bez zdjęcia nie dostaniesz karty identyfikacyjnej")} trailing={<StatusBadge tone="warn">{t("Brak")}</StatusBadge>} onClick={() => setParams({ zdjecie: "1" })} />,
-    noContact && <ListRow key="contact" leading={icon(IconPhone, true)} title={t("Potwierdź telefon lub e-mail")} description={t("Dostaniesz kod, który wpiszesz w aplikacji")} trailing={<StatusBadge tone="warn">{t("Uzupełnij")}</StatusBadge>} to="/moje-konto/dane?tab=kontakt" />,
+    noContact && (
+      <ListRow
+        key="contact"
+        leading={icon(IconPhone, true)}
+        title={hasContact ? t("Potwierdź telefon lub e-mail") : t("Dodaj telefon lub e-mail")}
+        description={t("Dostaniesz kod, który wpiszesz w aplikacji")}
+        trailing={mobile ? undefined : <StatusBadge tone="warn">{hasContact ? t("Do potwierdzenia") : t("Uzupełnij")}</StatusBadge>}
+        to="/moje-konto/dane?tab=kontakt"
+      />
+    ),
   ].filter(Boolean);
   const todoSection = (
     <Section title={t("Do załatwienia")}>
@@ -96,7 +106,6 @@ export function EmployeeHome() {
         {todoSection}
         <Section title={t("Na skróty")}>
           <ListRow leading={icon(IconId)} title={t("Moje dane")} description={t("Dane osobowe, telefon i e-mail, zatrudnienie")} to="/moje-konto/dane" />
-          <ListRow leading={icon(IconMessage)} title={t("Napisz do kadr")} description={t("Zadaj pytanie lub zgłoś sprawę")} to="/moje-konto/wiadomosci" />
           {toSign.data?.last_signed && (
             <ListRow
               leading={icon(IconFileCheck)}

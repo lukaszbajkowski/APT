@@ -15,12 +15,7 @@ import {
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import {
-  IconCamera,
-  IconMail,
-  IconMessage,
-  IconPhone,
-} from "@tabler/icons-react";
+import { IconCamera, IconMail, IconPhone } from "@tabler/icons-react";
 
 import {
   api,
@@ -34,7 +29,6 @@ import { PhoneFlag } from "../components/PhoneFlag";
 import { phoneHint } from "../components/PhoneField";
 import { MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
 import {
-  CompactEmpty,
   DangerAction,
   DangerZone,
   FormDialog,
@@ -371,32 +365,48 @@ export function MyDataPage() {
         <InfoRow label={t("PESEL")}>{d.pesel_masked ?? "—"}</InfoRow>
         <InfoRow label={t("Obywatelstwo")}>{d.country ?? "—"}</InfoRow>
       </Section>
+      <Text size="sm" c="dimmed" px={4}>
+        {t("Imię, nazwisko, obywatelstwo i PESEL poprawiają kadry.")}{" "}
+        <Anchor component={Link} to="/moje-konto/wiadomosci" size="sm" fw={600}>
+          {t("Napisz do kadr")}
+        </Anchor>
+      </Text>
       <Section title={t("Praca")}>
         <InfoRow label={t("Agencja")}>{d.agency ?? "—"}</InfoRow>
         <InfoRow label={t("Wydział")}>{d.department ?? "—"}</InfoRow>
         <InfoRow label={t("Stanowisko")}>{d.position ?? "—"}</InfoRow>
-        <InfoRow label={t("Zatrudniony od")}>
+        <InfoRow label={t("Data zatrudnienia")}>
           {d.hire_date ? formatDate(d.hire_date) : "—"}
         </InfoRow>
       </Section>
-      <Section title={t("Błąd w danych?")}>
-        <ListRow
-          leading={icon(IconMessage)}
-          title={t("Napisz do kadr")}
-          description={t(
-            "Imię, nazwisko, obywatelstwo i PESEL poprawiają kadry",
-          )}
-          to="/moje-konto/wiadomosci"
-        />
-      </Section>
     </>
   );
+  const withStatus = (
+    desc: ReactNode,
+    value: string | null,
+    verified: boolean,
+  ) =>
+    mobile ? (
+      <span
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 4,
+        }}
+      >
+        {desc}
+        {contactBadge(value, verified)}
+      </span>
+    ) : (
+      desc
+    );
   const contactRows = (
     <>
       <ListRow
         leading={icon(IconPhone)}
         title={t("Telefon polski")}
-        description={
+        description={withStatus(
           d.phone ? (
             <span className="ui-phone-num">
               <PhoneFlag value={d.phone} />
@@ -404,15 +414,17 @@ export function MyDataPage() {
             </span>
           ) : (
             t("Nie podano")
-          )
-        }
-        trailing={contactBadge(d.phone, d.phone_verified)}
+          ),
+          d.phone,
+          d.phone_verified,
+        )}
+        trailing={mobile ? undefined : contactBadge(d.phone, d.phone_verified)}
         onClick={() => setEditing("phone")}
       />
       <ListRow
         leading={icon(IconPhone)}
         title={t("Telefon zagraniczny")}
-        description={
+        description={withStatus(
           d.phone_abroad ? (
             <span className="ui-phone-num">
               <PhoneFlag value={d.phone_abroad} />
@@ -420,16 +432,26 @@ export function MyDataPage() {
             </span>
           ) : (
             t("Nie podano")
-          )
+          ),
+          d.phone_abroad,
+          d.phone_abroad_verified,
+        )}
+        trailing={
+          mobile
+            ? undefined
+            : contactBadge(d.phone_abroad, d.phone_abroad_verified)
         }
-        trailing={contactBadge(d.phone_abroad, d.phone_abroad_verified)}
         onClick={() => setEditing("abroad")}
       />
       <ListRow
         leading={icon(IconMail)}
         title={t("E-mail")}
-        description={d.email ?? t("Nie podano")}
-        trailing={contactBadge(d.email, d.email_verified)}
+        description={withStatus(
+          d.email ?? t("Nie podano"),
+          d.email,
+          d.email_verified,
+        )}
+        trailing={mobile ? undefined : contactBadge(d.email, d.email_verified)}
         onClick={() => setEditing("email")}
       />
     </>
@@ -444,46 +466,46 @@ export function MyDataPage() {
       </Text>
     </>
   );
+  const historyList = history.isLoading ? (
+    <GroupRowsSkeleton rows={2} icon={false} />
+  ) : periods.length || assignments.length ? (
+    <div className="ui-group">
+      {periods.map((p, i) => (
+        <ListRow
+          key={`p${i}`}
+          title={`${p.hire_date ? formatDate(p.hire_date) : "?"} – ${p.termination_date ? formatDate(p.termination_date) : t("obecnie")}`}
+          description={[t("Zatrudnienie"), p.agency, p.department, p.position]
+            .filter(Boolean)
+            .join(" · ")}
+          trailing={
+            p.current ? (
+              <StatusBadge tone="ok">{t("Obecny")}</StatusBadge>
+            ) : undefined
+          }
+        />
+      ))}
+      {assignments.map((a, i) => (
+        <ListRow
+          key={`a${i}`}
+          title={t("od {date}", { date: formatDate(a.valid_from) })}
+          description={[t("Zmiana"), a.department, a.position]
+            .filter(Boolean)
+            .join(" · ")}
+        />
+      ))}
+    </div>
+  ) : (
+    <Text size="sm" c="dimmed">
+      {t("Brak wpisów")}
+    </Text>
+  );
   const zatrSecs = (
-    <>
-      <Section title={t("Okresy zatrudnienia")}>
-        {history.isLoading ? (
-          <Loading rows={1} />
-        ) : periods.length ? (
-          periods.map((p, i) => (
-            <ListRow
-              key={i}
-              title={`${p.hire_date ? formatDate(p.hire_date) : "?"} – ${p.termination_date ? formatDate(p.termination_date) : t("obecnie")}`}
-              description={
-                [p.agency, p.department, p.position]
-                  .filter(Boolean)
-                  .join(" · ") || "—"
-              }
-              trailing={
-                p.current ? (
-                  <StatusBadge tone="ok">{t("Obecny")}</StatusBadge>
-                ) : undefined
-              }
-            />
-          ))
-        ) : (
-          <CompactEmpty title={t("Brak wpisów")} />
-        )}
-      </Section>
-      {assignments.length > 0 && (
-        <Section title={t("Zmiany wydziału i stanowiska")}>
-          {assignments.map((a, i) => (
-            <ListRow
-              key={i}
-              title={t("od {date}", { date: formatDate(a.valid_from) })}
-              description={
-                [a.department, a.position].filter(Boolean).join(" · ") || "—"
-              }
-            />
-          ))}
-        </Section>
-      )}
-    </>
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h2 className="ui-section-title">{t("Historia zatrudnienia")}</h2>
+      </div>
+      {historyList}
+    </section>
   );
   const sec = (title: string, desc: ReactNode, body: ReactNode) => (
     <section className="ui-section">
@@ -603,44 +625,7 @@ export function MyDataPage() {
             {sec(
               t("Historia zatrudnienia"),
               t("Okresy zatrudnienia i zmiany wydziału lub stanowiska."),
-              history.isLoading ? (
-                <GroupRowsSkeleton rows={2} icon={false} />
-              ) : periods.length || assignments.length ? (
-                <div className="ui-group">
-                  {periods.map((p, i) => (
-                    <ListRow
-                      key={`p${i}`}
-                      title={`${p.hire_date ? formatDate(p.hire_date) : "?"} – ${p.termination_date ? formatDate(p.termination_date) : t("obecnie")}`}
-                      description={[
-                        t("Zatrudnienie"),
-                        p.agency,
-                        p.department,
-                        p.position,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      trailing={
-                        p.current ? (
-                          <StatusBadge tone="ok">{t("Obecny")}</StatusBadge>
-                        ) : undefined
-                      }
-                    />
-                  ))}
-                  {assignments.map((a, i) => (
-                    <ListRow
-                      key={`a${i}`}
-                      title={t("od {date}", { date: formatDate(a.valid_from) })}
-                      description={[t("Zmiana"), a.department, a.position]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Text size="sm" c="dimmed">
-                  {t("Brak wpisów")}
-                </Text>
-              ),
+              historyList,
             )}
           </Stack>
         </div>

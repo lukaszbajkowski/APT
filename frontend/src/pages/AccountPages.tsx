@@ -458,7 +458,8 @@ export function MyAccountPage() {
             {prepared ? t("Utwórz klucz na tym urządzeniu") : adding ? t("Dalej") : t("Dodaj klucz")}
           </Button>
         </Stack>
-        <div className="ui-group">
+        {/* przycisk należy do listy kluczy – większy odstęp oddziela go od wierszy o innych urządzeniach */}
+        <div className="ui-group" style={{ marginTop: "var(--s-4)" }}>
           <ListRow
             leading={<span className="ui-row-icon" aria-hidden><IconDeviceMobilePlus size={22} /></span>}
             title={t("Dodaj inne urządzenie")}

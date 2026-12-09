@@ -130,7 +130,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/moje-konto/dane": "Moje dane",
 };
 // ekrany „pierwszego poziomu”: bez strzałki powrotu
-const TOP_LEVEL = new Set(["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci", "/moje-konto/klucze"]);
+const TOP_LEVEL = new Set(["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci", "/moje-konto/dane", "/moje-konto/klucze"]);
 
 function headerFor(path: string): { title: string; back?: string } {
   const clean = path.replace(/\/+$/, "") || "/";
@@ -420,7 +420,7 @@ function AppLayoutInner() {
   const byPath = (p: string) => items.find((i) => i.to === p);
   const home = me?.demo ? (demoAdmin ? "/demo" : me.sim_role ? "/dzis" : "/cwiczenia") : "/";
   const tabPaths0 = hasRole("employee")
-    ? ["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci"]
+    ? ["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci", "/moje-konto/dane"]
     : hasRole("agency")
       ? ["/", "/pracownicy", "/zgloszenia", "/zestawienia"]
       : staff
@@ -518,6 +518,10 @@ function AppLayoutInner() {
       {mobile && (
         <AppShell.Footer data-nav-hidden={navHidden || undefined}>
           <nav aria-label={t("Menu główne")} className="tabbar">
+            {hasRole("employee") ? (
+              tabs.map((i) => <TabLink key={i.to} item={i} active={isActivePath(i.to, location.pathname)} label={t(i.tab ?? i.label)} />)
+            ) : (
+              <>
             {tabs.slice(0, 2).map((i) => (
               <TabLink key={i.to} item={i} active={isActivePath(i.to, location.pathname)} label={t(i.tab ?? i.label)} />
             ))}
@@ -541,6 +545,8 @@ function AppLayoutInner() {
               </span>
               <span className="tabbar-label">{t("Więcej")}</span>
             </UnstyledButton>
+              </>
+            )}
           </nav>
         </AppShell.Footer>
       )}
@@ -550,21 +556,11 @@ function AppLayoutInner() {
         onClose={() => setMoreOpen(false)}
         position="bottom"
         size="85%"
-        title={hasRole("employee") ? t("Więcej") : t("Wszystkie sekcje")}
+        title={t("Wszystkie sekcje")}
         radius="lg"
-        styles={{ body: { paddingBottom: 24 }, content: hasRole("employee") ? { height: "auto", maxHeight: "85%" } : undefined }}
+        styles={{ body: { paddingBottom: 24 } }}
       >
-        {hasRole("employee") ? (
-          <NavList
-            items={items.filter((i) => !tabPaths.includes(i.to)).map((i) => ({ ...i, group: undefined }))}
-            path={location.pathname}
-            collapsed={collapsed}
-            toggleGroup={toggleGroup}
-            onNavigate={() => setMoreOpen(false)}
-          />
-        ) : (
-          navList(() => setMoreOpen(false))
-        )}
+        {navList(() => setMoreOpen(false))}
       </Drawer>
 
       <AppShell.Main>

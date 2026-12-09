@@ -105,7 +105,6 @@ export function EmployeeHome() {
         <PageHead title={t("Start")} />
         {todoSection}
         <Section title={t("Na skróty")}>
-          <ListRow leading={icon(IconId)} title={t("Moje dane")} description={t("Dane osobowe, telefon i e-mail, zatrudnienie")} to="/moje-konto/dane" />
           {toSign.data?.last_signed && (
             <ListRow
               leading={icon(IconFileCheck)}

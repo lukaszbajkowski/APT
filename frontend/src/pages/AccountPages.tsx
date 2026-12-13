@@ -414,7 +414,7 @@ export function MyAccountPage() {
   if (mobile)
     return (
       <Stack gap={24}>
-        <PageHead title={t("Logowanie")} />
+        <PageHead title={t("Logowanie i powiadomienia")} />
         {error && (
           <Alert color="red" icon={<IconAlertCircle size={18} />}>
             {error}

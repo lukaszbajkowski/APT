@@ -41,7 +41,7 @@ import {
   PageTitle,
   PageHead,
 } from "../components/Mobile";
-import { GroupRowsSkeleton, Loading } from "../components/States";
+import { GroupRowsSkeleton } from "../components/States";
 import { useConfirm } from "../lib/confirm";
 import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
@@ -307,7 +307,23 @@ export function MyDataPage() {
 
   const d = mine.data;
   if (mine.isLoading || !d) {
-    if (mobile) return <Loading rows={4} />;
+    // telefon: szkielet w kształcie ekranu – tytuł, zdjęcie z nazwiskiem, zakładki, sekcja z wierszami
+    if (mobile)
+      return (
+        <Stack gap="md" aria-busy="true" aria-label={t("Ładowanie")}>
+          <PageHead title={t("Moje dane")} />
+          <Group gap="md" wrap="nowrap" align="center">
+            <Skeleton width={64} height={85} radius={6} />
+            <Stack gap={8}>
+              <Skeleton height={22} width={180} radius="sm" />
+              <Skeleton height={16} width={90} radius="sm" />
+            </Stack>
+          </Group>
+          <Skeleton height={36} radius="sm" />
+          <Skeleton height={24} width={140} radius="sm" mt={8} />
+          <GroupRowsSkeleton rows={4} icon={false} />
+        </Stack>
+      );
     const skSec = (rows: number, icon: boolean) => (
       <section className="ui-section">
         <div className="ui-section-head">

@@ -1182,7 +1182,7 @@ export function PageHead({
 }: {
   title: string;
   subtitle?: ReactNode;
-  action?: { label: string; icon: ReactNode; onClick?: () => void; to?: string; variant?: "primary" | "outline" };
+  action?: { label: string; icon: ReactNode; onClick?: () => void; to?: string; variant?: "primary" | "outline"; showLabel?: boolean };
   extra?: { label: string; icon: ReactNode; onClick: () => void };
 }) {
   const cls = action?.variant === "outline" ? "ui-head-action ui-head-action-outline" : "ui-head-action";
@@ -1204,8 +1204,9 @@ export function PageHead({
             {action.icon}
           </Link>
         ) : (
-          <UnstyledButton className={cls} aria-label={action.label} onClick={action.onClick}>
+          <UnstyledButton className={cls} data-text={action.showLabel || undefined} aria-label={action.showLabel ? undefined : action.label} onClick={action.onClick}>
             {action.icon}
+            {action.showLabel && action.label}
           </UnstyledButton>
         ))}
       </div>

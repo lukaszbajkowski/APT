@@ -572,6 +572,7 @@ h1.topbar-title-main { margin: 0; line-height: inherit; }
   flex: none; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
   background: var(--mantine-primary-color-filled); color: var(--mantine-primary-color-contrast);
 }
+.ui-head-action[data-text] { width: auto; padding: 0 16px; gap: 8px; font-size: 15px; font-weight: 600; }
 .ui-head-action-outline { background: transparent; color: var(--mantine-color-text); border: 1px solid var(--mantine-color-default-border); }
 .ui-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--mantine-spacing-sm) * -1); padding: 0 var(--mantine-spacing-sm); }
 .ui-chips::-webkit-scrollbar { display: none; }

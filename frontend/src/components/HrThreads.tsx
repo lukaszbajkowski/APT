@@ -2058,7 +2058,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
         <PageHead
           title={T("Wiadomości")}
           subtitle={view === "active" && unreadN ? `${unreadN} ${plural(unreadN, T("nieprzeczytany"), T("nieprzeczytane"), T("nieprzeczytanych"))}` : undefined}
-          action={{ label: T("Nowa wiadomość"), icon: <IconPencil size={22} />, onClick: compose }}
+          action={{ label: staff ? T("Nowa wiadomość") : T("Napisz"), icon: <IconPencil size={20} />, onClick: compose, showLabel: !staff }}
           extra={staff ? { label: "Listy odbiorców", icon: <IconAddressBook size={22} />, onClick: () => navigate("/listy-odbiorcow") } : undefined}
         />
         {staff && (

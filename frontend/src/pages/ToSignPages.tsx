@@ -6,7 +6,7 @@ import { Alert, Anchor, Button, Card, Checkbox, FileButton, Group, Image, List, 
 import { notifications } from "@mantine/notifications";
 import { IconAlertCircle, IconDownload, IconFileUpload, IconFingerprint, IconSignature } from "@tabler/icons-react";
 
-import { api, errorText, formatDateTime, withAcct } from "../api";
+import { api, errorText, formatDateTime, shortTime, withAcct } from "../api";
 import { useAuth } from "../auth";
 import { getPasskey, passkeyErrorText, passkeysSupported } from "../lib/passkey";
 import { useT } from "../lib/i18n";
@@ -46,7 +46,7 @@ export function ToSignListPage() {
               key={p.id}
               leading={<span className="ui-row-icon" data-tone="warn" aria-hidden><IconSignature size={22} /></span>}
               title={p.document}
-              description={t("Od {date}", { date: formatDateTime(p.requested_at) }) + (p.requested_by ? ` · ${p.requested_by}` : "")}
+              description={(mobile ? t("Wysłane {date}", { date: shortTime(p.requested_at) }) : t("Od {date}", { date: formatDateTime(p.requested_at) })) + (p.requested_by ? ` · ${p.requested_by}` : "")}
               to={mobile ? `/moje-konto/do-podpisu/${p.id}` : undefined}
               trailing={
                 mobile ? undefined : (
@@ -67,8 +67,8 @@ export function ToSignListPage() {
             <ListRow
               key={d.id}
               title={d.document}
-              description={d.signed_at ? formatDateTime(d.signed_at) : undefined}
-              trailing={<StatusBadge tone="ok">{t("Podpisany")}</StatusBadge>}
+              description={d.signed_at ? (mobile ? t("Podpisane {date}", { date: shortTime(d.signed_at) }) : formatDateTime(d.signed_at)) : undefined}
+              trailing={mobile ? undefined : <StatusBadge tone="ok">{t("Podpisany")}</StatusBadge>}
               to={`/moje-konto/do-podpisu/podpisane/${d.id}`}
             />
           ))}

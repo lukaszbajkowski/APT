@@ -39,6 +39,7 @@ import {
   StatusBadge,
   SwipePager,
   PageTitle,
+  PageHead,
 } from "../components/Mobile";
 import { GroupRowsSkeleton, Loading } from "../components/States";
 import { useConfirm } from "../lib/confirm";
@@ -643,6 +644,7 @@ export function MyDataPage() {
 
   return (
     <Stack gap="md">
+      <PageHead title={t("Moje dane")} />
       <Group gap="md" wrap="nowrap" align="center">
         <div style={{ position: "relative", flex: "none" }}>
           {d.has_photo ? (

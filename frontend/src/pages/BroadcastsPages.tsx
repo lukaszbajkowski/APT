@@ -1,3 +1,4 @@
+import { plural } from "../lib/plural";
 import { PageHelpButton } from "../components/TourCards";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1003,7 +1004,7 @@ function MyBroadcastsMobile() {
   const segs = ["active", "archive"] as const;
   return (
     <Stack gap="md">
-      <PageHead title={t("Komunikaty")} subtitle={unreadN ? `${unreadN} ${t("nieprzeczytane")}` : undefined} />
+      <PageHead title={t("Komunikaty")} subtitle={unreadN ? `${unreadN} ${plural(unreadN, t("nieprzeczytany"), t("nieprzeczytane"), t("nieprzeczytanych"))}` : undefined} />
       <Segments
         value={seg}
         onChange={(v) => setSeg(v as "active" | "archive")}
@@ -1117,7 +1118,8 @@ function MyBroadcastsDesktop() {
     stopSpeaking();
     setSpeaking(null);
   };
-  const unreadNote = view === "active" && rows.some((x) => !x.read_at) ? `${rows.filter((x) => !x.read_at).length} ${t("nieprzeczytane")}` : undefined;
+  const unreadCount = rows.filter((x) => !x.read_at).length;
+  const unreadNote = view === "active" && unreadCount > 0 ? `${unreadCount} ${plural(unreadCount, t("nieprzeczytany"), t("nieprzeczytane"), t("nieprzeczytanych"))}` : undefined;
   return (
     <div ref={pageRef}>
     <MasterDetail

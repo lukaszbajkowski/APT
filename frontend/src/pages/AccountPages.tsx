@@ -429,7 +429,7 @@ export function MyAccountPage() {
                 key={k.id}
                 leading={<span className="ui-row-icon" aria-hidden><IconFingerprint size={22} /></span>}
                 title={k.name}
-                description={k.last_used_at ? t("ostatnio {date}", { date: formatDateTime(k.last_used_at) }) : t("dodany {date}", { date: formatDateTime(k.created_at) })}
+                description={k.last_used_at ? t("Ostatnio {date}", { date: formatDateTime(k.last_used_at) }) : t("Dodany {date}", { date: formatDateTime(k.created_at) })}
                 onClick={() => setKeySheet(k)}
               />
             ))
@@ -477,7 +477,7 @@ export function MyAccountPage() {
           opened={!!keySheet}
           onClose={() => setKeySheet(null)}
           title={keySheet?.name ?? ""}
-          subtitle={keySheet ? t("dodany {date}", { date: formatDateTime(keySheet.created_at) }) : undefined}
+          subtitle={keySheet ? t("Dodany {date}", { date: formatDateTime(keySheet.created_at) }) : undefined}
           actions={
             keySheet
               ? [
@@ -545,7 +545,7 @@ export function MyAccountPage() {
                 key={k.id}
                 leading={<span className="ui-row-icon" aria-hidden><IconFingerprint size={22} /></span>}
                 title={k.name}
-                description={t("dodany {date}", { date: formatDateTime(k.created_at) }) + (k.last_used_at ? ` · ${t("ostatnio {date}", { date: formatDateTime(k.last_used_at) })}` : "")}
+                description={t("Dodany {date}", { date: formatDateTime(k.created_at) }) + (k.last_used_at ? ` · ${t("ostatnio {date}", { date: formatDateTime(k.last_used_at) })}` : "")}
                 trailing={
                   <RowMenu
                     label={k.name}

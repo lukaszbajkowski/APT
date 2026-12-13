@@ -367,7 +367,7 @@ export function MyDataPage() {
       </Section>
       <Text size="sm" c="dimmed" px={4}>
         {t("Imię, nazwisko, obywatelstwo i PESEL poprawiają kadry.")}{" "}
-        <Anchor component={Link} to="/moje-konto/wiadomosci" size="sm" fw={600}>
+        <Anchor component={Link} to="/moje-konto/wiadomosci" size="sm" fw={600} className="ui-hit">
           {t("Napisz do kadr")}
         </Anchor>
       </Text>

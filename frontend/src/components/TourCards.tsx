@@ -364,7 +364,7 @@ export function PageHelpButton({
         size={size}
         aria-label={t("Jak działa ten ekran")}
         onClick={() => startPageTour(pathname)}
-        className="ui-page-help"
+        className="ui-page-help ui-hit"
       >
         {/* jak inne ikony przycisków nagłówka (16 px, linia 2); kółko optycznie większe, więc 18 */}
         <IconHelp size={square ? 18 : Math.round(size * 0.6)} stroke={2} />

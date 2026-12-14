@@ -78,6 +78,8 @@ bez czekania na komendę `/ui-ux-pro-max`. Jego wyniki to rekomendacje: reguły 
   zmienia też jej szkielet ładowania – ten sam kształt co gotowa treść (dla „Listy w grupach” `GroupedListSkeleton`
   z tymi samymi klasami), bez ogólnego `Loading` i bez stanu „pusto” / „brak” w trakcie ładowania. Sprawdzenie: zrzuty
   „ładowanie” z `ui-check` – treść po wczytaniu w tym samym miejscu.
+- Paski telefonu (górny i dolny) półprzezroczyste z rozmyciem jak w iOS – zaakceptowany wyjątek od zasady „rozmycie tylko
+  z wyraźną ramką” (decyzja właściciela, 12.2026); pełne tło zostaje dla „Zmniejsz przezroczystość” i bez obsługi rozmycia.
 - Żywa dokumentacja: ekran „Wzornik” (`/wzornik`).
 
 ## Samodzielna praca (prośba właściciela)

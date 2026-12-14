@@ -657,7 +657,7 @@ export function BroadcastsPage() {
                   {x.kind === "document" ? " · dokument do zapoznania" : ""}
                 </span>
                 <span className="ui-inrow-st">
-                  potwierdziło {x.read} z {x.total}
+                  Potwierdziło {x.read} z {x.total}
                   {x.finished ? " · zakończony" : ""}
                 </span>
               </UnstyledButton>

@@ -252,7 +252,11 @@ export function EmployeesPage() {
         ? undefined
         : summary || q.trim()
         ? `${total} ${people(total)} · ${summary || `„${q.trim()}”`}`
-        : `${total} · ${STATUS.find((x) => x.value === status)?.label.toLowerCase()}`;
+        : total === 0
+        ? "Brak pracowników"
+        : status === "active"
+        ? `${total} ${total === 1 ? "aktywny" : "aktywnych"}`
+        : `${total} ${people(total)} · ${STATUS.find((x) => x.value === status)?.label.toLowerCase()}`;
     const positionOpts = (positions.data ?? []).filter((p) => !departmentIds.length || p.department_id === null || departmentIds.includes(String(p.department_id)));
     const exitSel = () => {
       setSelMode(false);
@@ -319,7 +323,7 @@ export function EmployeesPage() {
           <EmptyState
             search={params.toString() !== ""}
             title={q.trim() ? `Brak wyników dla „${q.trim()}”` : params.toString() ? "Brak pracowników dla tych filtrów" : "Nie ma jeszcze pracowników"}
-            text={params.toString() ? "Sprawdź pisownię albo wyczyść filtry." : "Dodaj pierwszego pracownika albo zaimportuj listę z arkusza."}
+            text={params.toString() ? "Sprawdź pisownię albo wyczyść filtry." : staff ? "Dodaj pierwszego pracownika albo zaimportuj listę z arkusza." : "Pojawią się tu osoby, którymi się zajmujesz, gdy kadry je dodadzą."}
             action={params.toString() ? { label: "Wyczyść filtry", onClick: () => setParams(new URLSearchParams(), { replace: true }) } : undefined}
           />
         )}
@@ -690,7 +694,7 @@ export function EmployeesPage() {
         <EmptyState
           search={params.toString() !== ""}
           title={q.trim() ? `Brak wyników dla „${q.trim()}”` : params.toString() ? "Brak pracowników dla tych filtrów" : "Nie ma jeszcze pracowników"}
-          text={params.toString() ? "Sprawdź pisownię albo wyczyść filtry." : "Dodaj pierwszego pracownika ręcznie albo zaimportuj listę z arkusza."}
+          text={params.toString() ? "Sprawdź pisownię albo wyczyść filtry." : staff ? "Dodaj pierwszego pracownika ręcznie albo zaimportuj listę z arkusza." : "Pojawią się tu osoby, którymi się zajmujesz, gdy kadry je dodadzą."}
           action={
             params.toString()
               ? { label: "Wyczyść wyszukiwanie i filtry", onClick: () => setParams(new URLSearchParams(), { replace: true }) }

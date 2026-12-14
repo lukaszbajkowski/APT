@@ -396,8 +396,8 @@ function AppLayoutInner() {
     { to: "/szkolenia", label: "Szkolenia", icon: IconSchool, show: hasRole("admin", "hr", "manager"), group: "Kadry" },
     { to: "/dokumenty-pobytowe", label: "Dokumenty pobytowe", icon: IconCertificate2, show: staff, group: "Kadry" },
     { to: "/braki", label: "Braki w danych", icon: IconClipboardCheck, show: hasRole("admin", "hr", "manager") && !inbox, group: "Kadry" },
-    { to: "/zgloszenia", label: "Zgłoszenia nowych osób", icon: IconUserPlus, show: hasRole("admin", "hr", "agency"), group: "Kadry" },
-    { to: "/zestawienia", label: "Zestawienia dla agencji", icon: IconFileSpreadsheet, show: hasRole("admin", "hr", "agency"), group: "Kadry" },
+    { to: "/zgloszenia", label: "Zgłoszenia nowych osób", icon: IconUserPlus, show: hasRole("admin", "hr", "agency"), group: "Kadry", tab: "Zgłoszenia" },
+    { to: "/zestawienia", label: "Zestawienia dla agencji", icon: IconFileSpreadsheet, show: hasRole("admin", "hr", "agency"), group: "Kadry", tab: "Zestawienia" },
     { to: "/raporty", label: "Raporty", icon: IconChartBar, show: hasRole("admin", "hr", "manager"), group: "Kadry" },
 
     { to: "/konta-pracownikow", label: "Konta pracowników", icon: IconUserCircle, show: staff, group: ADMIN_GROUP },
@@ -430,6 +430,9 @@ function AppLayoutInner() {
   const tabPaths = tabPaths0.map((p) => (p === "/" ? home : p));
   const tabs = tabPaths.map(byPath).filter((x): x is NavItem => !!x);
   const moreBadge = items.filter((i) => !tabPaths.includes(i.to)).reduce((n, i) => n + (i.badge ?? 0), 0);
+  // „Więcej” na telefonie: tylko to, czego nie ma w pasku; jedna grupa – bez nagłówka grupy; pusto – bez przycisku
+  const more0 = items.filter((i) => !tabPaths.includes(i.to) && !(canScan && i.to === "/skaner"));
+  const moreItems = new Set(more0.map((i) => i.group)).size === 1 ? more0.map((i) => ({ ...i, group: undefined })) : more0;
 
   const navList = (onNavigate?: () => void, list: NavItem[] = items) => (
     <NavList items={list} path={location.pathname} collapsed={collapsed} toggleGroup={toggleGroup} onNavigate={onNavigate} />
@@ -539,6 +542,7 @@ function AppLayoutInner() {
             {tabs.slice(canScan ? 2 : 3, canScan ? 3 : 4).map((i) => (
               <TabLink key={i.to} item={i} active={isActivePath(i.to, location.pathname)} label={t(i.tab ?? i.label)} />
             ))}
+{moreItems.length > 0 && (
             <UnstyledButton className="tabbar-item" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" data-active={moreOpen || undefined}>
               <span className="tabbar-icon">
                 <IconMenu2 size={22} stroke={1.9} />
@@ -546,6 +550,7 @@ function AppLayoutInner() {
               </span>
               <span className="tabbar-label">{t("Więcej")}</span>
             </UnstyledButton>
+            )}
               </>
             )}
           </nav>
@@ -564,7 +569,7 @@ function AppLayoutInner() {
         styles={{ body: { paddingBottom: 24 } }}
       >
         {/* bez pozycji z dolnego paska – tylko to, czego tam nie ma */}
-        {navList(() => setMoreOpen(false), items.filter((i) => !tabPaths.includes(i.to) && !(canScan && i.to === "/skaner")))}
+        {navList(() => setMoreOpen(false), moreItems)}
       </Drawer>
 
       <AppShell.Main>

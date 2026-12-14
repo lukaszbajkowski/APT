@@ -2,10 +2,10 @@ import { plural } from "../lib/plural";
 import { PageHelpButton } from "../components/TourCards";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Progress, Avatar, Badge, Box, Button, ScrollArea, UnstyledButton, Checkbox, FileButton, FileInput, Group, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Progress, Badge, Box, Button, ScrollArea, UnstyledButton, Checkbox, FileButton, FileInput, Group, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { Select } from "../components/AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconAddressBook, IconArrowLeft, IconArrowRight, IconChevronRight, IconPaperclip, IconFileText, IconMaximize, IconPlus, IconSearch, IconPlayerStop, IconSpeakerphone, IconVolume, IconUsers, IconArchive, IconArchiveOff, IconBell } from "@tabler/icons-react";
+import { IconAddressBook, IconArrowLeft, IconArrowRight, IconChevronRight, IconPaperclip, IconFileText, IconMaximize, IconPlus, IconSearch, IconPlayerStop, IconVolume, IconUsers, IconArchive, IconArchiveOff, IconBell } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime, shortTime, type DictionaryItem } from "../api";
 import { useAuth } from "../auth";
@@ -1187,9 +1187,6 @@ function MyBroadcastsDesktop() {
         bg={shownId === x.id ? "var(--mantine-color-default-hover)" : undefined}
       >
         <Group wrap="nowrap" align="flex-start">
-          <Avatar radius="xl" color={x.kind === "document" ? "teal" : "blue"}>
-            {x.kind === "document" ? <IconFileText size={18} /> : <IconSpeakerphone size={18} />}
-          </Avatar>
           <Box style={{ flex: 1, minWidth: 0 }}>
             <Group justify="space-between" wrap="nowrap" gap={4}>
               <Text size={mobile ? "md" : "sm"} fw={x.read_at ? 500 : 700} lineClamp={1}>

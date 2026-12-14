@@ -504,7 +504,7 @@ export function MyDataPage() {
       {assignments.map((a, i) => (
         <ListRow
           key={`a${i}`}
-          title={t("od {date}", { date: formatDate(a.valid_from) })}
+          title={t("Od {date}", { date: formatDate(a.valid_from) })}
           description={[t("Zmiana"), a.department, a.position]
             .filter(Boolean)
             .join(" · ")}

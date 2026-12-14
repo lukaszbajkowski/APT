@@ -12,7 +12,7 @@ import { getPasskey, passkeyErrorText, passkeysSupported } from "../lib/passkey"
 import { useT } from "../lib/i18n";
 import { SignaturePad } from "./SignPage";
 import { GroupRowsSkeleton, Loading } from "../components/States";
-import { CompactEmpty, FormScreen, ListRow, PageHead, Section, StatusBadge, PageTitle } from "../components/Mobile";
+import { CompactEmpty, FormScreen, ListRow, PageHead, Section, PageTitle } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 
 interface ListOut {
@@ -46,7 +46,7 @@ export function ToSignListPage() {
               key={p.id}
               leading={<span className="ui-row-icon" data-tone="warn" aria-hidden><IconSignature size={22} /></span>}
               title={p.document}
-              description={(mobile ? t("Wysłane {date}", { date: shortTime(p.requested_at) }) : t("Od {date}", { date: formatDateTime(p.requested_at) })) + (p.requested_by ? ` · ${p.requested_by}` : "")}
+              description={t("Wysłane {date}", { date: mobile ? shortTime(p.requested_at) : formatDateTime(p.requested_at) }) + (p.requested_by ? ` · ${p.requested_by}` : "")}
               to={mobile ? `/moje-konto/do-podpisu/${p.id}` : undefined}
               trailing={
                 mobile ? undefined : (
@@ -68,8 +68,7 @@ export function ToSignListPage() {
               key={d.id}
               title={d.document}
               description={d.signed_at ? (mobile ? t("Podpisane {date}", { date: shortTime(d.signed_at) }) : formatDateTime(d.signed_at)) : undefined}
-              trailing={mobile ? undefined : <StatusBadge tone="ok">{t("Podpisany")}</StatusBadge>}
-              to={`/moje-konto/do-podpisu/podpisane/${d.id}`}
+                            to={`/moje-konto/do-podpisu/podpisane/${d.id}`}
             />
           ))}
         </Section>

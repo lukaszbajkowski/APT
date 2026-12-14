@@ -1164,7 +1164,7 @@ function MyBroadcastsDesktop() {
     )}
   </Stack>
   <ScrollArea style={{ flex: 1 }}>
-    {q.isLoading && <Loading />}
+    {q.isLoading && <GroupRowsSkeleton rows={6} icon={false} />}
     {!q.isLoading && rows.length === 0 && (
       <EmptyState
         title={view === "archive" ? t("Archiwum jest puste") : t("Brak komunikatów")}

@@ -346,7 +346,7 @@ export function EmployeesPage() {
                   title={`${e.last_name} ${e.first_name}`}
                   description={
                     <>
-                      {[e.department?.name, e.position?.name, e.agency?.name].filter(Boolean).join(" · ") || "—"}
+                      {[e.department?.name, e.position?.name, e.agency?.name].filter(Boolean).join(" · ") || null}
                       {staff && (e.contact_phone ?? e.contact_phone_abroad) && (
                         <span className="ui-emp-phone ui-phone-num">
                           <PhoneFlag value={e.contact_phone ?? e.contact_phone_abroad} />
@@ -724,7 +724,7 @@ export function EmployeesPage() {
                     {e.last_name} {e.first_name}
                   </Text>
                   <Text size="xs" c="dimmed" truncate>
-                    {[e.department?.name, e.position?.name, e.agency?.name].filter(Boolean).join(" · ") || "—"}
+                    {[e.department?.name, e.position?.name, e.agency?.name].filter(Boolean).join(" · ") || null}
                   </Text>
                 </div>
                 <Stack gap={4} align="flex-end">
@@ -830,7 +830,7 @@ export function EmployeesPage() {
                   <Table.Td className="col-combo">
                     <div>{e.position?.name ?? "—"}</div>
                     <Text size="xs" c="dimmed">
-                      {[e.department?.name, e.agency?.name].filter(Boolean).join(" · ") || "—"}
+                      {[e.department?.name, e.agency?.name].filter(Boolean).join(" · ") || null}
                     </Text>
                   </Table.Td>
                   <Table.Td className="col-hire">{formatDate(e.hire_date)}</Table.Td>

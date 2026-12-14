@@ -2072,7 +2072,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
           }}
           items={[
             { value: "all", label: T("Wszystkie") },
-            ...(staff ? [{ value: "new", label: newN ? `Nowe · ${newN}` : "Nowe" }] : []),
+            ...(staff ? [{ value: "new", label: newN ? `Bez odpowiedzi · ${newN}` : "Bez odpowiedzi" }] : []),
             { value: "archive", label: T("Archiwum") },
           ]}
         />
@@ -2135,7 +2135,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   const deskSeg = view === "archive" ? "archive" : status || "all";
   const deskItems = staff
     ? [
-        { value: "new", label: deskCounts.data?.new ? `${T("Nowe")} (${deskCounts.data.new})` : T("Nowe") },
+        { value: "new", label: deskCounts.data?.new ? `${T("Bez odpowiedzi")} (${deskCounts.data.new})` : T("Bez odpowiedzi") },
         { value: "in_progress", label: T("W toku") },
         { value: "done", label: T("Zakończone") },
         { value: "archive", label: T("Archiwum") },

@@ -2715,3 +2715,7 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 @container accb (max-width: 720px){
   .ui-acc-b > .ui-acc-sec{grid-template-columns:minmax(0,1fr);gap:var(--s-3)}
 }
+
+/* arkusz „Więcej” (telefon): wiersze ≥ 48 px, nagłówki grup ≥ 44 px */
+.ui-more .nav-item { min-height: 48px; }
+.ui-more .nav-group { min-height: 44px; }

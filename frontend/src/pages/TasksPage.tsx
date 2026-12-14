@@ -27,6 +27,7 @@ import {
   SwipeRow,
   useSheetResize,
   WrapRow,
+  Chips,
 } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 
@@ -496,12 +497,12 @@ function OpenTasks({ mine: mineProp }: { mine?: string } = {}) {
             </span>
           </div>
         </div>
-        <Segments
-          value={mine}
-          onChange={setMine}
+        {/* jeden rząd chipów zamiast dwóch przełączników – lista zaczyna się wyżej */}
+        <Chips
           items={[
-            { value: "mine", label: hasRole("manager") ? "Moje" : "Moje (HR)" },
-            { value: "all", label: "Wszystkie" },
+            { label: hasRole("manager") ? "Moje" : "Moje (HR)", active: mine === "mine", onClick: () => setMine(mine === "mine" ? "all" : "mine") },
+            { label: "Wdrożenie", active: kind === "onboarding", onClick: () => setKind(kind === "onboarding" ? "all" : "onboarding") },
+            { label: "Odejście", active: kind === "offboarding", onClick: () => setKind(kind === "offboarding" ? "all" : "offboarding") },
           ]}
         />
         <TextInput
@@ -511,15 +512,6 @@ function OpenTasks({ mine: mineProp }: { mine?: string } = {}) {
           leftSection={<IconSearch size={18} aria-hidden />}
           value={search}
           onChange={(e) => setSearch(e.currentTarget.value)}
-        />
-        <Segments
-          value={kind}
-          onChange={(v) => setKind(v as typeof kind)}
-          items={[
-            { value: "all", label: "Wszystkie" },
-            { value: "onboarding", label: "Wdrożenie" },
-            { value: "offboarding", label: "Odejście" },
-          ]}
         />
         {byControl(true)}
         <Text size="sm" c="dimmed">

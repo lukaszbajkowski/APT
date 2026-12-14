@@ -431,8 +431,8 @@ function AppLayoutInner() {
   const tabs = tabPaths.map(byPath).filter((x): x is NavItem => !!x);
   const moreBadge = items.filter((i) => !tabPaths.includes(i.to)).reduce((n, i) => n + (i.badge ?? 0), 0);
 
-  const navList = (onNavigate?: () => void) => (
-    <NavList items={items} path={location.pathname} collapsed={collapsed} toggleGroup={toggleGroup} onNavigate={onNavigate} />
+  const navList = (onNavigate?: () => void, list: NavItem[] = items) => (
+    <NavList items={list} path={location.pathname} collapsed={collapsed} toggleGroup={toggleGroup} onNavigate={onNavigate} />
   );
 
   return (
@@ -556,12 +556,15 @@ function AppLayoutInner() {
         opened={moreOpen}
         onClose={() => setMoreOpen(false)}
         position="bottom"
-        size="85%"
-        title={t("Wszystkie sekcje")}
+        size="auto"
+        title={t("Więcej")}
         radius="lg"
+        classNames={{ body: "ui-more" }}
+        closeButtonProps={{ className: "ui-hit ui-hit-sq", "aria-label": t("Zamknij") }}
         styles={{ body: { paddingBottom: 24 } }}
       >
-        {navList(() => setMoreOpen(false))}
+        {/* bez pozycji z dolnego paska – tylko to, czego tam nie ma */}
+        {navList(() => setMoreOpen(false), items.filter((i) => !tabPaths.includes(i.to) && !(canScan && i.to === "/skaner")))}
       </Drawer>
 
       <AppShell.Main>

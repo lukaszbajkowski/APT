@@ -822,6 +822,10 @@ if (import.meta.env.DEV)
         act: !!x.act || !!x.prep,
       }));
 /** Ile kroków ma instruktaż tego ekranu na tym urządzeniu (0 – brak „?” i podpowiedzi). */
+/** Czy ekran ma opisane oprowadzanie – bez czekania na treść (przycisk „?” stoi od razu, razem z nagłówkiem). */
+export function pageHasTour(path: string, phone: boolean) {
+  return (ABOUT[aboutKey(path)]?.parts ?? []).some((x) => !x.only || (x.only === "phone") === phone);
+}
 export function pageTourCount(path: string, phone: boolean) {
   return (ABOUT[aboutKey(path)]?.parts ?? []).filter(
     (x) => (!x.only || (x.only === "phone") === phone) && present(x),

@@ -29,6 +29,7 @@ import {
   closeTour,
   markPageSeen,
   pageSeen,
+  pageHasTour,
   pageTourCount,
   startPageTour,
   tourSections,
@@ -355,7 +356,7 @@ export function PageHelpButton({
   const phone = useIsPhone();
   const { pathname } = useLocation();
   useTourTick();
-  if (inPreview || !pageTourCount(pathname, phone)) return null;
+  if (inPreview || !pageHasTour(pathname, phone)) return null;
   return (
     <Tooltip label={t("Jak działa ten ekran")} openDelay={300}>
       <ActionIcon

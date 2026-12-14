@@ -23,7 +23,7 @@ import { EmployeeAside, GroupAside, warmEmployee } from "./EmployeeAside";
 import { SaveAsList, useRecipientLists } from "./RecipientLists";
 import { Link, useNavigate } from "react-router-dom";
 import { useSearchParams } from "react-router-dom";
-import { ActionSheet, CompactEmpty, FormDialog, PageHead, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
+import { ActionSheet, CompactEmpty, FormDialog, PageHead, PageTitle, SheetHandle, RowMenu, Segments, SwipePager, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "./Mobile";
 import { IconCheck, IconChecks, IconClock, IconChevronRight, IconDots, IconChevronLeft, IconArrowRight, IconCircleCheck, IconProgress, IconInbox, IconUser } from "@tabler/icons-react";
 import { useIsPhone } from "../lib/device";
 import { plural } from "../lib/plural";
@@ -2159,6 +2159,14 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
       showRight={showRight}
       plainDetail
       head={
+        !staff ? (
+          // pracownik: nagłówek jak Komunikaty – tytuł z licznikiem nieprzeczytanych, akcja po prawej
+          <PageTitle
+            title={T("Wiadomości")}
+            meta={view === "active" && rows.some((r) => r.unread) ? ((n) => `${n} ${plural(n, T("nieprzeczytany"), T("nieprzeczytane"), T("nieprzeczytanych"))}`)(rows.filter((r) => r.unread).length) : undefined}
+            actions={<Button onClick={compose}>{T("Nowa wiadomość")}</Button>}
+          />
+        ) : (
         <div className="ui-inbox-head">
           <Title order={1}>{staff ? "Wiadomości" : T("Wiadomości")}</Title>
           <Group gap={8} wrap="nowrap">
@@ -2169,6 +2177,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
             </span>
           </Group>
           </div>
+        )
       }
       aside={
         staff && !composing && side?.employee_id ? (

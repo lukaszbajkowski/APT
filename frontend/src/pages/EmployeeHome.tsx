@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, Card, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
-import { IconChevronRight, IconCircleCheck, IconSpeakerphone, IconCamera, IconFileCheck, IconFingerprint, IconId, IconMessage, IconPhone, IconSignature } from "@tabler/icons-react";
+import { IconChevronRight, IconCircleCheck, IconSpeakerphone, IconCamera, IconFileCheck, IconFingerprint, IconMessage, IconPhone, IconSignature } from "@tabler/icons-react";
 
 import { api, formatDate } from "../api";
 import { MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
@@ -127,10 +127,8 @@ export function EmployeeHome() {
       {todoSection}
       <Section title={t("Na skróty")} plain>
         <div className="ui-tiles">
-          <Tile icon={IconId} title={t("Moje dane")} hint={t("Dane osobowe, telefon i e-mail, zatrudnienie")} to="/moje-konto/dane" />
           <Tile icon={IconMessage} title={t("Napisz do kadr")} hint={t("Zadaj pytanie lub zgłoś sprawę")} to="/moje-konto/wiadomosci" />
           <Tile icon={IconCamera} title={d?.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")} hint={t("Do karty identyfikacyjnej")} onClick={() => setParams({ zdjecie: "1" })} />
-          <Tile icon={IconFingerprint} title={t("Logowanie i powiadomienia")} hint={t("Klucze dostępu, powiadomienia, aplikacja")} to="/moje-konto/klucze" />
         </div>
       </Section>
       <MyPhotoEditor />

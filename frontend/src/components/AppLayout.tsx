@@ -369,10 +369,11 @@ function AppLayoutInner() {
     // pracownik
     { to: "/moje-konto", label: "Start", icon: IconHome, show: hasRole("employee") },
     { to: "/moje-konto/do-podpisu", label: "Do podpisu", icon: IconSignature, show: hasRole("employee"), badge: sigCount.data?.pending ?? 0 },
+    // pracownik: płaska lista w kolejności dolnego paska telefonu, bez grup (tylko 6 pozycji)
+    { to: "/moje-konto/komunikaty", label: "Komunikaty", icon: IconSpeakerphone, show: hasRole("employee"), badge: bcCount.data?.unread ?? 0 },
+    { to: "/moje-konto/wiadomosci", label: "Wiadomości", icon: IconMessage, show: hasRole("employee"), badge: myCount.data?.unread ?? 0 },
     { to: "/moje-konto/dane", label: "Moje dane", icon: IconId, show: hasRole("employee") },
-    { to: "/moje-konto/komunikaty", label: "Komunikaty", icon: IconSpeakerphone, show: hasRole("employee"), badge: bcCount.data?.unread ?? 0, group: "Komunikacja" },
-    { to: "/moje-konto/wiadomosci", label: "Wiadomości", icon: IconMessage, show: hasRole("employee"), badge: myCount.data?.unread ?? 0, group: "Komunikacja" },
-    { to: "/moje-konto/klucze", label: "Logowanie i powiadomienia", icon: IconFingerprint, show: hasRole("employee"), group: "Ustawienia" },
+    { to: "/moje-konto/klucze", label: "Logowanie i powiadomienia", icon: IconFingerprint, show: hasRole("employee") },
     // personel
     // tryb demo: sekcja „Demo” na górze (administrator – wszystko, uczestnik szkolenia – Ćwiczenia)
     { to: "/demo", label: "Start demo", icon: IconFlask, show: !!me?.demo && demoAdmin, group: "Demo" },

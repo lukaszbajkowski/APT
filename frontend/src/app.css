@@ -2719,3 +2719,7 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 /* arkusz „Więcej” (telefon): wiersze ≥ 48 px, nagłówki grup ≥ 44 px */
 .ui-more .nav-item { min-height: 48px; }
 .ui-more .nav-group { min-height: 44px; }
+/* tablet (dotyk, układ komputerowy): pola dotyku ≥ 44 px bez zmiany wyglądu – małe przyciski, „⋯”, linki tekstowe */
+:where(:root[data-device="tablet"]) :is(.mantine-Button-root, .mantine-ActionIcon-root, .mantine-Anchor-root, .ui-rowmenu, .mantine-Breadcrumbs-breadcrumb) { position: relative; overflow: visible; }
+:where(:root[data-device="tablet"]) :is(.mantine-Button-root, .mantine-ActionIcon-root, .ui-rowmenu)::after { content: ""; position: absolute; inset: -7px -4px; }
+:where(:root[data-device="tablet"]) :is(.mantine-Anchor-root, .mantine-Breadcrumbs-breadcrumb)::after { content: ""; position: absolute; inset: -12px -4px; }

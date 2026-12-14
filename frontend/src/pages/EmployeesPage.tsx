@@ -747,22 +747,24 @@ export function EmployeesPage() {
               <Table.Tr>
                 {canPrint && (
                   <Table.Th w={36}>
-                    <Checkbox
-                      aria-label="Zaznacz wszystkich na tej stronie"
-                      checked={list.data.items.every((e) => selected.has(e.id))}
-                      indeterminate={
-                        list.data.items.some((e) => selected.has(e.id)) &&
-                        !list.data.items.every((e) => selected.has(e.id))
-                      }
-                      onChange={(ev) => {
-                        const on = ev.currentTarget.checked;
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          list.data!.items.forEach((e) => (on ? next.add(e.id) : next.delete(e.id)));
-                          return next;
-                        });
-                      }}
-                    />
+                    <label className="ui-hit ui-hit-sq" style={{ display: "inline-flex" }}>
+                      <Checkbox
+                        aria-label="Zaznacz wszystkich na tej stronie"
+                        checked={list.data.items.every((e) => selected.has(e.id))}
+                        indeterminate={
+                          list.data.items.some((e) => selected.has(e.id)) &&
+                          !list.data.items.every((e) => selected.has(e.id))
+                        }
+                        onChange={(ev) => {
+                          const on = ev.currentTarget.checked;
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            list.data!.items.forEach((e) => (on ? next.add(e.id) : next.delete(e.id)));
+                            return next;
+                          });
+                        }}
+                      />
+                    </label>
                   </Table.Th>
                 )}
                 {sortHeader("name", "Nazwisko i imię")}
@@ -790,12 +792,14 @@ export function EmployeesPage() {
                       // Shift + kliknięcie zaznacza zakres wierszy – bez zaznaczania przy tym tekstu na stronie
                       onMouseDown={(ev) => ev.shiftKey && ev.preventDefault()}
                     >
-                      <Checkbox
-                        aria-label={`Zaznacz ${e.last_name} ${e.first_name}`}
-                        checked={selected.has(e.id)}
-                        onChange={() => undefined}
-                        onClick={(ev) => pickRow(e.id, ev.shiftKey)}
-                      />
+                      <label className="ui-hit ui-hit-sq" style={{ display: "inline-flex" }}>
+                        <Checkbox
+                          aria-label={`Zaznacz ${e.last_name} ${e.first_name}`}
+                          checked={selected.has(e.id)}
+                          onChange={() => undefined}
+                          onClick={(ev) => pickRow(e.id, ev.shiftKey)}
+                        />
+                      </label>
                     </Table.Td>
                   )}
                   <Table.Td>

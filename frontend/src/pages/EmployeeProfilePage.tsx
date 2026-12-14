@@ -509,7 +509,7 @@ export function EmployeeProfilePage() {
                 <InfoRow label="Agencja">{e.agency?.name ?? "—"}</InfoRow>
                 <InfoRow label="Wydział">{e.department?.name ?? "—"}</InfoRow>
                 <InfoRow label="Stanowisko">{e.position?.name ?? "—"}</InfoRow>
-                <InfoRow label="Zatrudniony od">{formatDate(e.hire_date)}</InfoRow>
+                <InfoRow label="Data zatrudnienia">{formatDate(e.hire_date)}</InfoRow>
               </Section>
               <Section title="Dane osobowe">
                 {e.personal_data_visible ? (

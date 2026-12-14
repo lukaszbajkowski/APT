@@ -363,7 +363,7 @@ export function EmployeesPage() {
                   }
                   trailing={
                     <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 12, color: "var(--mantine-color-dimmed)" }}>{e.number_display}</span>
+                      <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13, color: "var(--mantine-color-dimmed)" }}>{e.number_display}</span>
                       {!selMode && <IconChevronRight size={16} className="ui-row-chevron" aria-hidden />}
                     </span>
                   }

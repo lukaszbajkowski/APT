@@ -334,12 +334,15 @@ function ItemRow({ it, onChange }: { it: ChecklistItem; onChange: () => void }) 
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm" py={mobile ? 6 : undefined} px={mobile ? 12 : undefined} mih={mobile ? 60 : undefined} className={mobile ? undefined : "ui-drow"}>
       <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
-        <Checkbox
-          checked={done}
-          disabled={!it.can_edit || it.state === "auto" || patch.isPending}
-          onChange={(e) => patch.mutate({ done: e.currentTarget.checked })}
-          aria-label={it.label}
-        />
+        {/* pole 20 px – etykieta wokół powiększa obszar dotyku do 44 px, wygląd bez zmian */}
+        <label className="ui-hit ui-hit-sq" style={{ display: "inline-flex", flex: "none" }}>
+          <Checkbox
+            checked={done}
+            disabled={!it.can_edit || it.state === "auto" || patch.isPending}
+            onChange={(e) => patch.mutate({ done: e.currentTarget.checked })}
+            aria-label={it.label}
+          />
+        </label>
         <div style={{ minWidth: 0 }}>
           <Text size="sm" td={it.state === "skipped" ? "line-through" : undefined} c={done || it.state === "skipped" ? "dimmed" : undefined}>
             {it.label}
@@ -1640,7 +1643,7 @@ function DeskTemplates({
             <div key="task" className="ui-cl-phperson">
               {/* jak edycja szablonu na telefonie: podpowiedź nad kartką, grupy na kartce bez nagłówka */}
               <Text size="sm" c="dimmed">
-                Dotknij zadanie, aby zmienić jego ustawienia. Przytrzymaj zadanie, aby je przenieść – w innej grupie dostanie jej termin.
+                Dotknij zadania, aby zmienić jego ustawienia. Przytrzymaj zadanie, aby je przenieść – w innej grupie dostanie jej termin.
               </Text>
               <div className="ui-tpe-paper ui-cl-phpaper">{listJSX}</div>
             </div>,

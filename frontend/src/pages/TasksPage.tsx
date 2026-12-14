@@ -523,7 +523,7 @@ function OpenTasks({ mine: mineProp }: { mine?: string } = {}) {
         />
         {byControl(true)}
         <Text size="sm" c="dimmed">
-          Dotknij zadanie, aby zobaczyć szczegóły. Przesuń w lewo, aby odhaczyć.
+          Dotknij zadania, aby zobaczyć szczegóły. Przesuń w lewo, aby odhaczyć.
         </Text>
         {q.error ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />

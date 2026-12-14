@@ -789,6 +789,14 @@ body[data-slide="r"] .ui-group, body[data-slide="r"] .ui-empty { animation: ui-i
 /* większe pole dotyku bez zmiany wyglądu (małe linki tekstowe, ikona aparatu przy zdjęciu) – min. 44 px */
 .ui-hit { position: relative; }
 .ui-hit::after { content: ""; position: absolute; inset: -12px -6px; }
+.ui-hit-sq::after { inset: -12px; }
+/* telefon: pole dotyku ≥ 44 px bez zmiany wyglądu (chipy 36, „⋯” w wierszu 30, stronicowanie 32) */
+:where(:root[data-device="phone"]) :is(.ui-chip, .ui-rowmenu, .mantine-Pagination-control) { position: relative; }
+:where(:root[data-device="phone"]) .ui-chip::after { content: ""; position: absolute; inset: -4px 0; }
+/* przewijany rząd chipów przycina wszystko poza sobą – miejsce na powiększone pole */
+:where(:root[data-device="phone"]) .ui-chips { padding-block: 4px; margin-block: -4px; }
+:where(:root[data-device="phone"]) .ui-rowmenu::after { content: ""; position: absolute; inset: -7px; }
+:where(:root[data-device="phone"]) .mantine-Pagination-control::after { content: ""; position: absolute; inset: -6px -4px; }
 /* ekran z formularzem / rozmową na pełnym ekranie: samo przenikanie – transform w animacji przesunąłby elementy position:fixed */
 @keyframes ui-route-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {

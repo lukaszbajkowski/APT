@@ -79,22 +79,8 @@ export function TasksPage({
             : undefined
         }
         description="Zadania z checklist wdrożenia i odejścia. Ustawienia checklist są w „Checklisty”."
-        actions={
-          <SegmentedControl
-            value={mine}
-            onChange={setMine}
-            aria-label="Czyje zadania"
-            data={[
-              {
-                value: "mine",
-                label: hasRole("manager") ? "Moje (kierownik)" : "Moje (HR)",
-              },
-              { value: "all", label: "Wszystkie" },
-            ]}
-          />
-        }
       />
-      <OpenTasks mine={mine} />
+      <OpenTasks mine={mine} onMine={setMine} />
     </Stack>
   );
 }
@@ -114,13 +100,14 @@ const SHOW = 8;
 const FOLD_KEY = "apt-tasks-fold";
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-function OpenTasks({ mine: mineProp }: { mine?: string } = {}) {
+function OpenTasks({ mine: mineProp, onMine }: { mine?: string; onMine?: (v: string) => void } = {}) {
   const qc = useQueryClient();
   const { hasRole } = useAuth();
   const phone = useIsPhone();
   const navigate = useNavigate();
-  const [mineOwn, setMine] = useState(hasRole("manager") ? "mine" : "all");
+  const [mineOwn, setMineOwn] = useState(hasRole("manager") ? "mine" : "all");
   const mine = mineProp ?? mineOwn;
+  const setMine = (v: string) => (onMine ? onMine(v) : setMineOwn(v));
   const [by, setBy] = useState<GroupBy>("due");
   const [kind, setKind] = useState<"all" | "onboarding" | "offboarding">("all");
   const [search, setSearch] = useState("");
@@ -598,14 +585,11 @@ function OpenTasks({ mine: mineProp }: { mine?: string } = {}) {
           onChange={(e) => setSearch(e.currentTarget.value)}
           style={{ flex: 1, minWidth: 0 }}
         />
-        <SegmentedControl
-          value={kind}
-          onChange={(v) => setKind(v as typeof kind)}
-          aria-label="Rodzaj checklisty"
-          data={[
-            { value: "all", label: "Wszystkie" },
-            { value: "onboarding", label: "Wdrożenie" },
-            { value: "offboarding", label: "Odejście" },
+        <Chips
+          items={[
+            { label: hasRole("manager") ? "Moje" : "Moje (HR)", active: mine === "mine", onClick: () => setMine(mine === "mine" ? "all" : "mine") },
+            { label: "Wdrożenie", active: kind === "onboarding", onClick: () => setKind(kind === "onboarding" ? "all" : "onboarding") },
+            { label: "Odejście", active: kind === "offboarding", onClick: () => setKind(kind === "offboarding" ? "all" : "offboarding") },
           ]}
         />
       </Group>

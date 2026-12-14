@@ -97,12 +97,8 @@ export function QualityPage() {
     <Stack>
       <PageTitle
         title="Braki w danych"
-        description={
-          <>
-            Aktywni pracownicy z niekompletną kartoteką ({data.rows.length} z {data.active_total}). Przypomnienie e-mail
-            wychodzi w poniedziałki do administratorów, HR i kierowników.
-          </>
-        }
+        meta={`${data.rows.length} z ${data.active_total} osób`}
+        description="Aktywni pracownicy z niekompletną kartoteką. Przypomnienie e-mail wychodzi w poniedziałki do administratorów, HR i kierowników."
       />
 
       {data.rows.length === 0 ? (

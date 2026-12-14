@@ -615,7 +615,7 @@ export function EmployeeProfilePage() {
   const pendingDocs = (docsQ.data ?? []).filter((d) => d.signature_pending && !d.signed_at);
   const reqMissing = (reqQ.data ?? []).filter((r) => r.state === "missing" || r.state === "expired").map((r) => r.label);
   const overdueItems = [...(checklists.data?.onboarding ?? []), ...(checklists.data?.offboarding ?? [])].filter((x) => x.state === "overdue");
-  const meta = [e.position?.name && e.department?.name ? `${e.position.name}, ${e.department.name}` : e.position?.name ?? e.department?.name, e.agency?.name, e.hire_date ? `zatrudniony od ${formatDate(e.hire_date)}` : null].filter(Boolean).join(" · ");
+  const meta = [e.position?.name && e.department?.name ? `${e.position.name}, ${e.department.name}` : e.position?.name ?? e.department?.name, e.agency?.name, e.hire_date ? `Data zatrudnienia ${formatDate(e.hire_date)}` : null].filter(Boolean).join(" · ");
   const writeTo = `/wiadomosci?do=${e.id}&nazwa=${encodeURIComponent(`${e.last_name} ${e.first_name} (${e.number})`)}`;
   return (
     <div className="ui-detail">

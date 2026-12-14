@@ -1,8 +1,7 @@
-import { PageHelpButton } from "./TourCards";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Alert, Anchor, Box, Button, Group, Skeleton, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Box, Button, Group, Skeleton, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
@@ -2049,7 +2048,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
     const unreadN = rows.filter((t) => t.unread).length;
     const newN = counts.data?.new ?? 0;
     const seg = view === "archive" ? "archive" : status === "new" ? "new" : "all";
-    const compose = () => {
+  const compose = () => {
       setComposing(true);
       setOpenId(null);
     };
@@ -2138,12 +2137,26 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
         { value: "new", label: deskCounts.data?.new ? `${T("Bez odpowiedzi")} (${deskCounts.data.new})` : T("Bez odpowiedzi") },
         { value: "in_progress", label: T("W toku") },
         { value: "done", label: T("Zakończone") },
-        { value: "archive", label: T("Archiwum") },
       ]
     : [
         { value: "all", label: T("Aktywne") },
         { value: "archive", label: T("Archiwum") },
       ];
+  const goDesk = (v: string) => {
+                // jedna zmiana adresu: widok i zamknięcie rozmowy razem (dwie osobne nadpisywały się – Archiwum nie dało się otworzyć)
+                setUrl(
+                  (p) => {
+                    const n = new URLSearchParams(p);
+                    if (v === "archive") n.set("widok", "archive");
+                    else n.delete("widok");
+                    n.delete("id");
+                    return n;
+                  },
+                  { replace: true },
+                );
+                setStatus(v === "archive" || v === "all" ? "" : v);
+                setComposing(false);
+  };
   const compose = () => {
     setComposing(true);
     setOpenId(null);
@@ -2167,16 +2180,25 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
             actions={<Button onClick={compose}>{T("Nowa wiadomość")}</Button>}
           />
         ) : (
-        <div className="ui-inbox-head">
-          <Title order={1}>{staff ? "Wiadomości" : T("Wiadomości")}</Title>
-          <Group gap={8} wrap="nowrap">
-            <Button onClick={compose}>{T("Nowa wiadomość")}</Button>
-            {staff && <RowMenu label="Wiadomości" items={[{ label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") }]} />}
-            <span className="ui-desktop-only ui-page-help-wrap">
-              <PageHelpButton square />
-            </span>
-          </Group>
-          </div>
+          // kadry: PageTitle z licznikiem; Archiwum w „⋯” (cztery zakładki nie mieściły się w kolumnie listy)
+          <PageTitle
+            title="Wiadomości"
+            meta={view === "archive" ? "Archiwum" : deskCounts.data?.new ? `${deskCounts.data.new} bez odpowiedzi` : undefined}
+            actions={
+              <>
+                <Button onClick={compose}>Nowa wiadomość</Button>
+                <RowMenu
+                  label="Wiadomości"
+                  items={[
+                    view === "archive"
+                      ? { label: "Wróć do aktywnych", icon: <IconArchiveOff size={16} />, onClick: () => goDesk("") }
+                      : { label: "Archiwum", icon: <IconArchive size={16} />, onClick: () => goDesk("archive") },
+                    { label: "Listy odbiorców", icon: <IconAddressBook size={16} />, onClick: () => navigate("/listy-odbiorcow") },
+                  ]}
+                />
+              </>
+            }
+          />
         )
       }
       aside={
@@ -2195,21 +2217,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
             <SegmentedControl
               fullWidth
               value={deskSeg === "all" && staff ? "" : deskSeg}
-              onChange={(v) => {
-                // jedna zmiana adresu: widok i zamknięcie rozmowy razem (dwie osobne nadpisywały się – Archiwum nie dało się otworzyć)
-                setUrl(
-                  (p) => {
-                    const n = new URLSearchParams(p);
-                    if (v === "archive") n.set("widok", "archive");
-                    else n.delete("widok");
-                    n.delete("id");
-                    return n;
-                  },
-                  { replace: true },
-                );
-                setStatus(v === "archive" || v === "all" ? "" : v);
-                setComposing(false);
-              }}
+              onChange={goDesk}
               data={deskItems}
             />
           </div>

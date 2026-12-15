@@ -1116,3 +1116,25 @@ class AppError(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_by: Mapped[str | None] = mapped_column(String(120))
     reopened: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class VoiceCall(Base):
+    """Rozmowa głosowa w aplikacji (kadry → pracownik). Bez nagrania: kto, do kogo, kiedy, ile i notatka.
+
+    status: ringing → completed (odebrana) / missed (nieodebrana w 30 s) / declined (odrzucona) / failed."""
+
+    __tablename__ = "voice_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    staff_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(12), default="ringing", nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(2000))
+    staff_user: Mapped["User | None"] = relationship(lazy="joined")

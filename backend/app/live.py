@@ -22,6 +22,7 @@ class Conn:
     staff: bool
     employee_id: int | None
     loop: asyncio.AbstractEventLoop = field(repr=False)
+    user_id: int | None = None
 
 
 _conns: set[Conn] = set()
@@ -39,11 +40,14 @@ def staff_online() -> bool:
     return any(c.staff for c in _conns)
 
 
-def connect(staff: bool, employee_id: int | None) -> Conn:
+def connect(staff: bool, employee_id: int | None, user_id: int | None = None) -> Conn:
     was = staff_online()
-    c = Conn(asyncio.Queue(maxsize=100), staff, employee_id, asyncio.get_running_loop())
+    c = Conn(asyncio.Queue(maxsize=100), staff, employee_id, asyncio.get_running_loop(), user_id)
     _conns.add(c)
     _put(c, {"t": "presence", "staff": staff_online()})
+    for call in list(calls.values()):  # dzwonienie w przerwie połączenia (co 5 min) nie ginie
+        if call.state == "ringing" and call.callee == user_id:
+            _put(c, call.ring_event())
     if staff and not was:
         _presence()
     return c
@@ -75,3 +79,34 @@ def typing(thread_id: int, from_staff: bool, name: str | None, employee_ids: set
     for c in list(_conns):
         if (not from_staff and c.staff) or (from_staff and not c.staff and c.employee_id in employee_ids):
             _put(c, ev)
+
+
+# --- Rozmowy głosowe (sygnały WebRTC) ---------------------------------------------------------------
+# Opis połączenia (SDP) zawiera adresy IP, więc idzie tylko do dwóch stron rozmowy, nigdy do wszystkich.
+
+
+@dataclass(eq=False)
+class Call:
+    id: int
+    caller: int  # konto z kadr
+    callee: int  # konto pracownika
+    employee_id: int
+    offer: str
+    state: str = "ringing"  # ringing → active → (koniec: usunięta z listy)
+    created: float = field(default_factory=time.time)
+
+    def ring_event(self) -> dict:
+        return {"t": "call", "kind": "ring", "id": self.id, "offer": self.offer, "at": self.created}
+
+
+calls: dict[int, Call] = {}
+
+
+def to_user(user_id: int, event: dict) -> None:
+    for c in list(_conns):
+        if c.user_id == user_id:
+            _put(c, event)
+
+
+def busy(user_id: int) -> bool:
+    return any(user_id in (c.caller, c.callee) for c in calls.values())

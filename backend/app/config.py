@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     demo_redeem_url: str = "http://api:8000"
     # demo: godzina nocnego resetu danych (czas serwera)
     demo_reset_hour: int = 3
+    # rozmowy głosowe: serwer TURN (coturn, use-auth-secret), adresy po przecinku,
+    # np. "turn:aptid.pl:3478?transport=udp,turn:aptid.pl:3478?transport=tcp"
+    turn_urls: str = ""
+    turn_secret: str = ""
 
     @property
     def demo_url(self) -> str:

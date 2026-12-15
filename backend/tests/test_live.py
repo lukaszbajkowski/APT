@@ -56,3 +56,78 @@ def test_typing_permissions(me, hr):  # noqa: F811
     assert me.post("/api/live/typing", json={"thread_id": tid}).status_code == 204
     assert hr.post("/api/live/typing", json={"thread_id": tid}).status_code == 204
     assert me.post("/api/live/typing", json={"thread_id": tid + 999}).status_code == 404
+
+
+SDP = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n"
+
+
+def test_voice_call_flow(me, hr, emp, monkeypatch):  # noqa: F811
+    from app.routers import live as live_router
+
+    monkeypatch.setattr(
+        live_router.threading, "Timer", lambda *a, **k: type("T", (), {"start": lambda s: 0})()
+    )
+    live.calls.clear()
+    # pracownik nie może dzwonić
+    assert me.post("/api/live/call", json={"employee_id": emp, "sdp": SDP}).status_code == 403
+    r = hr.post("/api/live/call", json={"employee_id": emp, "sdp": SDP})
+    assert r.status_code == 200, r.text
+    cid = r.json()["id"]
+    assert r.json()["status"] == "ringing"
+    # druga rozmowa z tą samą osobą – zajęte
+    assert hr.post("/api/live/call", json={"employee_id": emp, "sdp": SDP}).status_code == 409
+    # zły opis połączenia
+    assert me.post(f"/api/live/call/{cid}/answer", json={"sdp": "x"}).status_code == 400
+    assert me.post(f"/api/live/call/{cid}/answer", json={"sdp": SDP}).status_code == 204
+    assert me.post(f"/api/live/call/{cid}/alive").status_code == 204
+    assert hr.post(f"/api/live/call/{cid}/end").status_code == 204
+    assert me.post(f"/api/live/call/{cid}/end").status_code == 404  # już po rozmowie
+    # notatka tylko kadry, historia na karcie
+    assert me.put(f"/api/live/call/{cid}/note", json={"note": "x"}).status_code == 403
+    assert hr.put(f"/api/live/call/{cid}/note", json={"note": "Ustalono termin"}).status_code == 200
+    rows = hr.get(f"/api/live/calls?employee_id={emp}").json()
+    assert rows[0]["status"] == "completed" and rows[0]["note"] == "Ustalono termin"
+    assert me.get(f"/api/live/calls?employee_id={emp}").status_code == 403
+    # odrzucenie i nieodebrana
+    cid2 = hr.post("/api/live/call", json={"employee_id": emp, "sdp": SDP}).json()["id"]
+    assert me.post(f"/api/live/call/{cid2}/end").status_code == 204
+    cid3 = hr.post("/api/live/call", json={"employee_id": emp, "sdp": SDP}).json()["id"]
+    live_router._missed(cid3)
+    st = {r["id"]: r["status"] for r in hr.get(f"/api/live/calls?employee_id={emp}").json()}
+    assert st == {cid: "completed", cid2: "declined", cid3: "missed"}
+    assert not live.calls
+
+
+def test_call_needs_account_and_turn_credentials(hr, emp, monkeypatch):  # noqa: F811
+    import base64
+    import hashlib
+    import hmac
+
+    from app.config import get_settings
+
+    r = hr.post("/api/live/call", json={"employee_id": emp, "sdp": SDP})
+    assert r.status_code == 409 and "konta" in r.json()["detail"]
+    assert hr.get("/api/live/ice").json() == {"iceServers": [], "relay": False}
+    s = get_settings()
+    monkeypatch.setattr(s, "turn_urls", "turn:a.pl:3478?transport=udp, turn:a.pl:3478?transport=tcp")
+    monkeypatch.setattr(s, "turn_secret", "sekret")
+    srv = hr.get("/api/live/ice").json()["iceServers"][0]
+    assert srv["urls"] == ["turn:a.pl:3478?transport=udp", "turn:a.pl:3478?transport=tcp"]
+    exp = base64.b64encode(hmac.new(b"sekret", srv["username"].encode(), hashlib.sha1).digest()).decode()
+    assert srv["credential"] == exp
+
+
+def test_ring_resent_after_reconnect() -> None:
+    async def run() -> None:
+        live.calls.clear()
+        live.calls[5] = live.Call(5, caller=10, callee=20, employee_id=1, offer=SDP)
+        c = live.connect(False, 1, 20)
+        other = live.connect(False, 2, 21)
+        await asyncio.sleep(0)
+        assert any(e.get("kind") == "ring" and e["id"] == 5 for e in _drain(c))
+        assert not any(e.get("t") == "call" for e in _drain(other))  # SDP tylko do stron rozmowy
+        live.disconnect(c)
+        live.disconnect(other)
+        live.calls.clear()
+
+    asyncio.run(run())

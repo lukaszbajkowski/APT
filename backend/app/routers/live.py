@@ -3,14 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import hmac
+import threading
+import time
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app import live
+from app import live, push
+from app.audit import audit
+from app.config import get_settings
+from app.db import SessionLocal
 from app.deps import Auth, DbSession
-from app.models import Employee, HrThread, Role
+from app.models import Employee, HrThread, Role, User, VoiceCall
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
@@ -27,7 +38,7 @@ async def stream(ctx: Auth, request: Request) -> StreamingResponse:
     eid = ctx.user.employee_id if not staff else None
 
     async def events():  # type: ignore[no-untyped-def]
-        c = live.connect(staff, eid)
+        c = live.connect(staff, eid, ctx.user.id)
         loop = asyncio.get_running_loop()
         end = loop.time() + MAX_SECONDS
         try:
@@ -68,3 +79,221 @@ def typing(body: TypingIn, ctx: Auth, db: DbSession) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono wiadomości.")
     e = db.get(Employee, eid)
     live.typing(t.id, False, e.first_name if e else None, members)
+
+
+# --- Rozmowy głosowe ------------------------------------------------------------------------------
+# Kadry dzwonią do pracownika. Opis połączenia (SDP, bez „trickle”: wszystkie adresy od razu) idzie przez
+# te zapytania i strumień zdarzeń tylko do dwóch stron rozmowy. Dźwięk płynie bezpośrednio albo przez TURN.
+
+RING_SECONDS = 30
+MAX_SDP = 20_000
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _employee_user(db: Session, employee_id: int) -> User | None:
+    return db.scalar(
+        select(User).where(
+            User.employee_id == employee_id, User.role == Role.employee, User.is_active.is_(True)
+        )
+    )
+
+
+def _finish(
+    db: Session, call_id: int, status_: str, request: Request | None = None, by: User | None = None
+) -> None:
+    """Kończy rozmowę: zapis w bazie, sygnał do obu stron, wpis w dzienniku (bez treści)."""
+    c = live.calls.pop(call_id, None)
+    vc = db.get(VoiceCall, call_id)
+    if vc is None:
+        return
+    if vc.status in ("ringing", "active"):
+        vc.status = "completed" if vc.answered_at else status_
+        vc.ended_at = _now()
+        secs = int((vc.ended_at - vc.answered_at).total_seconds()) if vc.answered_at else 0
+        audit(
+            db,
+            request,
+            "voice_call",
+            user=by,
+            entity_type="employee",
+            entity_id=vc.employee_id,
+            details={"status": vc.status, "seconds": secs, "staff_user_id": vc.staff_user_id},
+        )
+        db.commit()
+        if vc.status == "missed":
+            u = _employee_user(db, vc.employee_id)
+            if u:
+                push.notify_users(
+                    db,
+                    [u.id],
+                    "Nieodebrana rozmowa",
+                    "Kadry próbowały się dodzwonić.",
+                    "/moje-konto/wiadomosci",
+                )
+    if c:
+        ev = {"t": "call", "kind": "end", "id": call_id, "status": vc.status}
+        live.to_user(c.caller, ev)
+        live.to_user(c.callee, ev)
+
+
+def _missed(call_id: int) -> None:
+    c = live.calls.get(call_id)
+    if c is None or c.state != "ringing":
+        return
+    with SessionLocal() as db:
+        _finish(db, call_id, "missed")
+
+
+@router.get("/ice")
+def ice(ctx: Auth) -> dict:
+    """Serwery do zestawienia połączenia. TURN: hasło ważne 12 h (coturn use-auth-secret)."""
+    s = get_settings()
+    servers: list[dict] = []
+    if s.turn_urls and s.turn_secret:
+        user = f"{int(time.time()) + 12 * 3600}:{ctx.user.id}"
+        cred = base64.b64encode(
+            hmac.new(s.turn_secret.encode(), user.encode(), hashlib.sha1).digest()
+        ).decode()
+        servers.append(
+            {
+                "urls": [u.strip() for u in s.turn_urls.split(",") if u.strip()],
+                "username": user,
+                "credential": cred,
+            }
+        )
+    return {"iceServers": servers, "relay": bool(servers)}
+
+
+class CallStart(BaseModel):
+    employee_id: int
+    sdp: str
+
+
+class CallSdp(BaseModel):
+    sdp: str
+
+
+class CallNote(BaseModel):
+    note: str
+
+
+class CallOut(BaseModel):
+    id: int
+    status: str
+    started_at: datetime
+    answered_at: datetime | None
+    ended_at: datetime | None
+    staff_name: str | None
+    note: str | None
+
+
+def _out(vc: VoiceCall) -> CallOut:
+    return CallOut(
+        id=vc.id,
+        status=vc.status,
+        started_at=vc.started_at,
+        answered_at=vc.answered_at,
+        ended_at=vc.ended_at,
+        staff_name=vc.staff_user.full_name if vc.staff_user else None,
+        note=vc.note,
+    )
+
+
+def _sdp(v: str) -> str:
+    if len(v) > MAX_SDP or not v.startswith("v=0"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nieprawidłowe dane połączenia.")
+    return v
+
+
+@router.post("/call", response_model=CallOut)
+def call_start(body: CallStart, ctx: Auth, request: Request, db: DbSession) -> CallOut:
+    if ctx.user.role not in STAFF:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    if db.get(Employee, body.employee_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono pracownika.")
+    u = _employee_user(db, body.employee_id)
+    if u is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Ta osoba nie ma jeszcze konta w aplikacji.")
+    if live.busy(u.id) or live.busy(ctx.user.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Ta osoba jest teraz w innej rozmowie.")
+    vc = VoiceCall(
+        employee_id=body.employee_id, staff_user_id=ctx.user.id, status="ringing", started_at=_now()
+    )
+    db.add(vc)
+    db.commit()
+    c = live.Call(vc.id, ctx.user.id, u.id, body.employee_id, _sdp(body.sdp))
+    live.calls[vc.id] = c
+    live.to_user(u.id, c.ring_event())
+    push.notify_users(db, [u.id], "Kadry dzwonią", "Dotknij, żeby odebrać.", "/moje-konto/wiadomosci")
+    t = threading.Timer(RING_SECONDS, _missed, args=(vc.id,))
+    t.daemon = True
+    t.start()
+    return _out(vc)
+
+
+def _mine(ctx: Auth, call_id: int) -> live.Call:
+    c = live.calls.get(call_id)
+    if c is None or ctx.user.id not in (c.caller, c.callee):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Rozmowa już się skończyła.")
+    return c
+
+
+@router.post("/call/{call_id}/answer", status_code=status.HTTP_204_NO_CONTENT)
+def call_answer(call_id: int, body: CallSdp, ctx: Auth, db: DbSession) -> None:
+    c = _mine(ctx, call_id)
+    if ctx.user.id != c.callee or c.state != "ringing":
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Rozmowa już się skończyła.")
+    answer = _sdp(body.sdp)
+    c.state = "active"
+    vc = db.get(VoiceCall, call_id)
+    if vc:
+        vc.status = "active"
+        vc.answered_at = _now()
+        db.commit()
+    live.to_user(c.caller, {"t": "call", "kind": "answer", "id": call_id, "answer": answer})
+    live.to_user(
+        c.callee, {"t": "call", "kind": "answered", "id": call_id}
+    )  # inne urządzenia przestają dzwonić
+
+
+@router.post("/call/{call_id}/end", status_code=status.HTTP_204_NO_CONTENT)
+def call_end(call_id: int, ctx: Auth, request: Request, db: DbSession) -> None:
+    """Rozłącz (obie strony) albo „Odrzuć” (pracownik, gdy jeszcze dzwoni)."""
+    c = _mine(ctx, call_id)
+    declined = c.state == "ringing" and ctx.user.id == c.callee
+    _finish(db, call_id, "declined" if declined else "missed", request, ctx.user)
+
+
+@router.post("/call/{call_id}/alive", status_code=status.HTTP_204_NO_CONTENT)
+def call_alive(call_id: int, ctx: Auth) -> None:
+    """Co minutę w trakcie rozmowy – rozmowa to aktywność, więc sesja nie wygasa w jej trakcie."""
+    _mine(ctx, call_id)
+
+
+@router.put("/call/{call_id}/note", response_model=CallOut)
+def call_note(call_id: int, body: CallNote, ctx: Auth, db: DbSession) -> CallOut:
+    if ctx.user.role not in STAFF:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    vc = db.get(VoiceCall, call_id)
+    if vc is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono rozmowy.")
+    vc.note = body.note.strip()[:2000] or None
+    db.commit()
+    return _out(vc)
+
+
+@router.get("/calls", response_model=list[CallOut])
+def call_list(employee_id: int, ctx: Auth, db: DbSession) -> list[CallOut]:
+    """Rozmowy z osobą – na karcie pracownika (najnowsze najpierw)."""
+    if ctx.user.role not in STAFF:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    rows = db.scalars(
+        select(VoiceCall)
+        .where(VoiceCall.employee_id == employee_id)
+        .order_by(VoiceCall.started_at.desc())
+        .limit(50)
+    )
+    return [_out(v) for v in rows]

@@ -2,7 +2,9 @@
 # Doklejany do Caddyfile przez web-start.sh tylko przy ustawionej APT_DEMO_DOMAIN – bez niej nieużywany.
 
 {$APT_DEMO_DOMAIN} {
-	encode zstd gzip
+	# strumień rozmowy na żywo (SSE) bez kompresji – zdarzenia muszą wychodzić od razu, nie w paczkach
+	@compress not path /api/live
+	encode @compress zstd gzip
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -14,6 +16,12 @@
 		X-Robots-Tag "noindex, nofollow"
 		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
 		-Server
+	}
+
+	handle /api/live {
+		reverse_proxy api-demo:8000 {
+			flush_interval -1
+		}
 	}
 
 	handle /api/* {

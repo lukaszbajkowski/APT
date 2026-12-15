@@ -56,7 +56,7 @@ import { IconAddressBook,
   IconUsersGroup,
   IconLanguage,
 } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "../auth";
 import { ScreenErrorBoundary } from "./ErrorBoundary";
@@ -75,6 +75,7 @@ import { useDocTitle } from "../lib/docTitle";
 import { MobileHeaderProvider, useEdgeSwipeBack, useMobileHeaderValue, useNavHeightVar } from "./Mobile";
 import { useCases } from "./TodayInbox";
 import { useIsPhone } from "../lib/device";
+import { useLiveConnection } from "../lib/live";
 
 type NavItem = { to: string; label: string; icon: typeof IconHome; show: boolean; badge?: number; group?: string; /** krótsza etykieta w dolnym menu telefonu */ tab?: string };
 
@@ -272,6 +273,9 @@ export function AppLayout() {
 
 function AppLayoutInner() {
   const { me } = useAuth();
+  const liveQc = useQueryClient();
+  // rozmowa na żywo: jedno połączenie dla kadr i pracownika (konto w kluczu – przełączenie konta łączy od nowa)
+  useLiveConnection(!!me && ["admin", "hr", "employee"].includes(me.user.role), liveQc, me?.user.id);
   const navScroll = useNavScroll();
   const mobile = useIsPhone();
   const navHidden = useHideNavOnScroll(mobile);

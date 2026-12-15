@@ -45,6 +45,7 @@ from app.routers import (
     work_queue,
 )
 from app.routers import demo as demo_router
+from app.routers import live as live_router
 
 _settings = get_settings()
 app = FastAPI(
@@ -102,6 +103,21 @@ def _check_secrets() -> None:
 
 
 @app.middleware("http")
+async def _live_changed(request, call_next):  # type: ignore[no-untyped-def]
+    """Po każdej udanej zmianie w wiadomościach – zdarzenie „msg” dla otwartych aplikacji."""
+    response = await call_next(request)
+    if (
+        request.method in ("POST", "PUT", "PATCH", "DELETE")
+        and response.status_code < 300
+        and request.url.path.startswith(("/api/hr-messages", "/api/me/messages", "/api/broadcasts"))
+    ):
+        from app import live
+
+        live.changed()
+    return response
+
+
+@app.middleware("http")
 async def _demo_echo(request, call_next):  # type: ignore[no-untyped-def]
     """Piaskownica: po wiadomości lub komunikacie od kadr „pracownicy” po chwili odpisują i czytają."""
     response = await call_next(request)
@@ -152,6 +168,7 @@ app.include_router(data_link.staff_router)
 app.include_router(data_link.public_router)
 app.include_router(hr_messages.me_router)
 app.include_router(hr_messages.staff_router)
+app.include_router(live_router.router)
 app.include_router(recipient_lists.router)
 app.include_router(users.router)
 app.include_router(dictionaries.router)

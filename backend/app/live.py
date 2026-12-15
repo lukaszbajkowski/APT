@@ -1,0 +1,77 @@
+"""Rozmowa na żywo: zdarzenia z serwera (SSE) – nowa wiadomość, „pisze…”, „Kadry są teraz dostępne”.
+
+Wszystko w pamięci jednego procesu (serwer działa jako jeden proces uvicorn). Zdarzenia nie niosą treści
+ani nazwisk osób z kadr: „msg” mówi tylko, że coś się zmieniło (przeglądarka pobiera dane zwykłym, sprawdzanym
+zapytaniem), „typing” – kto pisze w której rozmowie (pracownik widzi tylko „Kadry”), „presence” – czy ktoś
+z kadr ma teraz aplikację otwartą. Gdy połączenie się zerwie, aplikacja wraca do zwykłego odświeżania.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from dataclasses import dataclass, field
+
+TYPING_TTL = 5.0  # „pisze…” znika po tylu sekundach bez kolejnego sygnału
+
+
+@dataclass(eq=False)
+class Conn:
+    queue: asyncio.Queue
+    staff: bool
+    employee_id: int | None
+    loop: asyncio.AbstractEventLoop = field(repr=False)
+
+
+_conns: set[Conn] = set()
+
+
+def _put(c: Conn, event: dict) -> None:
+    data = json.dumps(event, ensure_ascii=False)
+    try:
+        c.loop.call_soon_threadsafe(c.queue.put_nowait, data)
+    except RuntimeError:  # pętla zamknięta – połączenie i tak znika
+        pass
+
+
+def staff_online() -> bool:
+    return any(c.staff for c in _conns)
+
+
+def connect(staff: bool, employee_id: int | None) -> Conn:
+    was = staff_online()
+    c = Conn(asyncio.Queue(maxsize=100), staff, employee_id, asyncio.get_running_loop())
+    _conns.add(c)
+    _put(c, {"t": "presence", "staff": staff_online()})
+    if staff and not was:
+        _presence()
+    return c
+
+
+def disconnect(c: Conn) -> None:
+    _conns.discard(c)
+    if c.staff and not staff_online():
+        _presence()
+
+
+def _presence() -> None:
+    ev = {"t": "presence", "staff": staff_online()}
+    for c in list(_conns):
+        if not c.staff:
+            _put(c, ev)
+
+
+def changed() -> None:
+    """Coś się zmieniło w wiadomościach – wszystkie otwarte aplikacje odświeżają listę i rozmowę."""
+    ev = {"t": "msg", "at": time.time()}
+    for c in list(_conns):
+        _put(c, ev)
+
+
+def typing(thread_id: int, from_staff: bool, name: str | None, employee_ids: set[int]) -> None:
+    """„pisze…”: od pracownika – do kadr (z imieniem), od kadr – do uczestników rozmowy (bez nazwiska)."""
+    ev = {"t": "typing", "thread": thread_id, "staff": from_staff, "name": None if from_staff else name}
+    for c in list(_conns):
+        if (not from_staff and c.staff) or (from_staff and not c.staff and c.employee_id in employee_ids):
+            _put(c, ev)

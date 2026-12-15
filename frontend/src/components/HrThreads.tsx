@@ -13,6 +13,7 @@ import { api, errorText, shortTime, type DictionaryItem, type Employee } from ".
 import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
+import { sendTyping, useLive, useLiveInterval } from "../lib/live";
 import { useDraft } from "../lib/draft";
 import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
 import { canDictate, canSpeak, dictate, speak, speechLang, stopSpeaking } from "../lib/speech";
@@ -175,6 +176,30 @@ export function ReadInfo({ t, m, staff }: { t: Thread; m: { created_at: string }
 type Ghost = { text: string; label: string };
 
 /** Wiadomości z kolejki (bez sieci): przygaszony dymek z zegarem i „Czeka na sieć”, odrzucone – „Nie wysłano”. */
+/** „pisze…”: trzy kropki w dymku drugiej strony, pod spodem kto pisze (na telefonie – w nagłówku rozmowy). */
+function TypingBubble({ text, phone }: { text: string; phone?: boolean }) {
+  return phone ? (
+    <div className="ui-chat-msg" aria-hidden>
+      <div className="ui-chat-bubble ui-typing">
+        <i />
+        <i />
+        <i />
+      </div>
+    </div>
+  ) : (
+    <div className="ui-typing-wrap">
+      <div className="ui-bub ui-typing" aria-hidden>
+        <i />
+        <i />
+        <i />
+      </div>
+      <Text size="xs" c="dimmed" aria-live="polite">
+        {text}
+      </Text>
+    </div>
+  );
+}
+
 function QueuedBubbles({ items, desktop }: { items: Queued[]; desktop?: boolean }) {
   const T = useT();
   return (
@@ -671,10 +696,21 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   const T = useT();
   const qc = useQueryClient();
   // szkic odpowiedzi zostaje po wyjściu z rozmowy (np. przypadkowe „Wstecz”) aż do wysłania
-  const [body, setBody] = useDraft(`apt-draft-${base}-${id}`);
+  const [body, setDraft] = useDraft(`apt-draft-${base}-${id}`);
+  // każda zmiana treści to sygnał „pisze…” dla drugiej strony (najwyżej raz na 3 s, tylko przy połączeniu na żywo)
+  const setBody = (v: string) => {
+    setDraft(v);
+    if (v.trim()) sendTyping(id);
+  };
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const q = useQuery({ queryKey: ["thread", base, id], queryFn: () => api<Thread>(`${base}/${id}`), refetchInterval: 3000, ...LIVE });
+  const liveState = useLive();
+  const q = useQuery({ queryKey: ["thread", base, id], queryFn: () => api<Thread>(`${base}/${id}`), refetchInterval: useLiveInterval(3000), ...LIVE });
+  // „pisze…” drugiej strony: pracownik widzi „Kadry”, kadry – imię pracownika
+  const typ = liveState.typing[id];
+  const typingText = typ && typ.staff !== staff ? (typ.staff ? T("Kadry piszą…") : `${typ.name ?? T("Pracownik")} pisze…`) : null;
+  // pracownik: czy ktoś z kadr ma teraz aplikację otwartą
+  const hrHere = !staff && liveState.staffOnline;
   const t = q.data;
   const count = t?.messages.length ?? 0;
   const emp = useQuery({
@@ -865,6 +901,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         archive={(on) => archive.mutate(on)}
         translate={cfg.data?.enabled ? { exhausted: cfg.data.exhausted, tr, run: translateMessage, hide: (mid) => setTr((x) => { const { [mid]: _d, ...rest } = x; return rest; }), langName } : null}
         listen={!staff && canSpeak() ? { speakingId, run: listen } : null}
+        typingText={typingText}
+        hrHere={hrHere}
       />
       </>
     );
@@ -933,7 +971,9 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 : [t.group_name ? t.subject : null, [T("Kadry"), shortNames(t.members ?? [])].join(", ")].filter(Boolean).join(" · ")
               : staff
                 ? [t?.subject, t ? groupNote(t, T) : null, emp.data ? [emp.data.position?.name, emp.data.department?.name, emp.data.agency?.name].filter(Boolean).join(", ") : null].filter(Boolean).join(" · ")
-                : T("Kadry")}
+                : hrHere
+                  ? `${T("Kadry")} · ${T("dostępne teraz")}`
+                  : T("Kadry")}
           </Text>
         </div>
         )}
@@ -1069,6 +1109,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             </div>
           )}
           <QueuedBubbles items={queued} desktop />
+          {typingText && <TypingBubble text={typingText} />}
           <div ref={bottom} />
         </Stack>
       </ScrollArea>
@@ -1189,6 +1230,10 @@ function MobileChat(props: {
   archive: (on: boolean) => void;
   translate: { exhausted: boolean; tr: TrState; run: (id: number) => void; hide: (id: number) => void; langName: (c: string | null) => string } | null;
   listen: { speakingId: number | null; run: (m: { id: number; body: string; from_staff: boolean }) => void } | null;
+  /** „pisze…” drugiej strony – w nagłówku zamiast podtytułu i jako dymek pod wiadomościami */
+  typingText?: string | null;
+  /** pracownik: ktoś z kadr ma teraz aplikację otwartą */
+  hrHere?: boolean;
 }) {
   const { t, staff, translate: tl, listen } = props;
   const T = useT();
@@ -1223,11 +1268,13 @@ function MobileChat(props: {
           <span className="ui-chat-name" onDoubleClick={props.rename}>
             {staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}
           </span>
-          <span className="ui-chat-sub">
+          <span className="ui-chat-sub" aria-live="polite">
+            {props.typingText ? props.typingText : <>
             {staff
               ? [t?.subject, t?.employee_number ? `nr ${t.employee_number}` : null, t?.is_group ? `${t.members?.length ?? 0} os.` : null].filter(Boolean).join(" · ")
-              : `${t?.group_name ? `${t.subject} · ` : ""}${T("Kadry")}`}
+              : `${t?.group_name ? `${t.subject} · ` : ""}${T("Kadry")}${props.hrHere ? ` · ${T("dostępne teraz")}` : ""}`}
             {t ? ` · ${T(THREAD_STATUS[t.status].label)}` : ""}
+            </>}
           </span>
         </span>
         <UnstyledButton className="ui-chat-btn" onClick={() => setMenu(true)} aria-label={T("Więcej akcji")} disabled={!t}>
@@ -1317,6 +1364,7 @@ function MobileChat(props: {
           </div>
         )}
         <QueuedBubbles items={props.queued} />
+        {props.typingText && <TypingBubble text={props.typingText} phone />}
         <div ref={props.bottomRef} />
       </div>
       {props.speechNote && (

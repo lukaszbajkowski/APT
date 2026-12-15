@@ -24,10 +24,12 @@ EMPLOYEE_PATHS = (
     "/api/i18n/",
     # komunikaty techniczne (przerwa, awaria) – pracownik też musi je widzieć
     "/api/service-notices/current",
+    # rozmowa na żywo: strumień zdarzeń i „pisze…”
+    "/api/live",
 )
 # Zapytania wysyłane przez aplikację samoczynnie w tle (np. sprawdzanie przerwy technicznej co pół minuty):
 # nie są aktywnością użytkownika, więc nie przedłużają sesji – autowylogowanie po bezczynności działa dalej.
-PASSIVE_PATHS = ("/api/service-notices/current",)
+PASSIVE_PATHS = ("/api/service-notices/current", "/api/live")
 
 DbSession = Annotated[Session, Depends(get_db)]
 

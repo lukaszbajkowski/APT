@@ -1,4 +1,4 @@
-"""Rozmowa na żywo: „pisze…” trafia tylko do drugiej strony, kadry bez nazwiska, obecność kadr, uprawnienia."""
+"""Rozmowa na żywo: „pisze…” trafia tylko do drugiej strony, kadry bez nazwiska, obecność, uprawnienia."""
 
 import asyncio
 import json

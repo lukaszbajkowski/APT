@@ -430,13 +430,13 @@ export function SystemStatusPage() {
         title="Stan systemu"
         meta={`Wersja ${s.version} · Migracja ${s.migration ?? "?"}`}
       />
-      <Text
-        className={issues.length ? "ui-facts ui-warn" : "ui-facts ui-ok-text"}
-      >
-        {issues.length
-          ? `Wymaga uwagi: ${issues.join(", ")} – szczegóły niżej.`
-          : "Wszystko działa: kopie zapasowe, dysk i wysyłka są w porządku."}
-      </Text>
+      {issues.length ? (
+        <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
+          {`Wymaga uwagi: ${issues.join(", ")} – szczegóły niżej.`}
+        </Alert>
+      ) : (
+        <Text className="ui-facts ui-ok-text">Wszystko działa: kopie zapasowe, dysk i wysyłka są w porządku.</Text>
+      )}
       {s.unusual.length > 0 && (
         <section className="ui-dsec">
           <SectionHead title="Nietypowa aktywność (24 godz.)" />

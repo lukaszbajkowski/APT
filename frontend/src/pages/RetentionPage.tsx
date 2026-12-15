@@ -55,6 +55,7 @@ function Section({
   warn?: boolean;
   children: ReactNode;
 }) {
+  if (items.length === 0) return null;
   return (
     <section className="ui-dsec">
       <SectionHead title={title} extra={<Text className={items.length && warn ? "ui-warn" : undefined} c={items.length && warn ? undefined : "dimmed"}>{items.length}</Text>} />
@@ -243,7 +244,7 @@ export function RetentionPage() {
             ))}
           </MSection>
         )}
-        {d.missing_date.length > 0 && (
+      {d.missing_date.length > 0 && (
           <MSection title={`Bez daty zwolnienia · ${d.missing_date.length}`}>
             {d.missing_date.map((i) => <ListRow key={i.id} title={i.name} description="Uzupełnij datę zwolnienia w profilu" trailing={<StatusBadge tone="warn">Brak daty</StatusBadge>} to={`/pracownicy/${i.id}`} />)}
           </MSection>
@@ -406,6 +407,12 @@ export function RetentionPage() {
           </Table.Tbody>
         </Table>
       </Section>
+
+      {d.due.length + d.upcoming.length + d.held.length + d.missing_date.length === 0 && (
+        <Paper withBorder radius="md">
+          <CompactEmpty title="Nic nie czeka na usunięcie" text="W ciągu 12 miesięcy nikomu nie kończy się okres przechowywania." />
+        </Paper>
+      )}
 
       {d.missing_date.length > 0 && (
         <Section

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Image, SegmentedControl, Skeleton, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { Button, Image, Paper, SegmentedControl, Stack, Skeleton, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { EmptyState } from "./States";
 import { notifications } from "@mantine/notifications";
 import { IconArrowLeft, IconFileTypeDocx, IconSearch } from "@tabler/icons-react";
 import { useElementSize } from "@mantine/hooks";
@@ -131,6 +132,15 @@ export function TemplatesBrowser({ templates, loading, onAdd }: { templates: Doc
       <div ref={box} className="ui-tpl-single">
         <TemplateDetail key={current.id} t={current} usage={use.get(current.id)} usageLoading={usage.isLoading} onBack={() => setOpenId(null)} page />
       </div>
+    );
+  if (!loading && all.length === 0)
+    return (
+      <Stack gap="lg" ref={box}>
+        <PageTitle title="Szablony dokumentów" meta="0 szablonów" actions={<Button onClick={onAdd}>Dodaj szablon</Button>} />
+        <Paper withBorder radius="md">
+          <EmptyState title="Nie ma jeszcze szablonów" text="Dodaj plik Word ze znacznikami {{ … }} – dokument wypełni się danymi pracownika." />
+        </Paper>
+      </Stack>
     );
   return (
     <div ref={box} className={single ? "ui-tpl-single" : undefined}>

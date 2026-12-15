@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Group, SegmentedControl, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { Alert, Button, Group, Paper, SegmentedControl, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconEdit, IconList, IconMessage, IconPlus, IconSearch, IconSpeakerphone, IconTrash } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
@@ -97,6 +97,22 @@ export function RecipientListsPage() {
     );
   }
 
+  const head = (
+    <PageTitle
+      title="Listy odbiorców"
+      meta={lists.data ? `${all.length} ${all.length === 1 ? "lista" : all.length % 10 >= 2 && all.length % 10 <= 4 && (all.length % 100 < 10 || all.length % 100 >= 20) ? "listy" : "list"}` : undefined}
+      actions={<Button onClick={() => setEditing("new")}>Nowa lista</Button>}
+    />
+  );
+  if (lists.data && all.length === 0 && !inEditor)
+    return (
+      <Stack gap="lg" ref={pageRef}>
+        {head}
+        <Paper withBorder radius="md">
+          <EmptyState title="Nie ma jeszcze list" text="Wybierz kilka osób w „Nowa wiadomość” i „Zapisz jako listę” albo dodaj listę tutaj." />
+        </Paper>
+      </Stack>
+    );
   const single = narrow;
   const showList = !single || (openId === null && !inEditor);
   const showRight = !single || openId !== null || inEditor;
@@ -108,13 +124,7 @@ export function RecipientListsPage() {
         showList={showList}
         showRight={showRight}
         plainDetail
-        head={
-          <PageTitle
-            title="Listy odbiorców"
-            meta={lists.data ? `${all.length} ${all.length === 1 ? "lista" : all.length % 10 >= 2 && all.length % 10 <= 4 && (all.length % 100 < 10 || all.length % 100 >= 20) ? "listy" : "list"}` : undefined}
-            actions={<Button onClick={() => setEditing("new")}>Nowa lista</Button>}
-          />
-        }
+        head={head}
         list={
           <>
             <div className="ui-inbox-tools">

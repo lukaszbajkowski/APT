@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Anchor, Button, Card, Group, SimpleGrid, Stack, Table, Text, Paper } from "@mantine/core";
 import { Select } from "../components/AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconDots, IconDownload, IconMail } from "@tabler/icons-react";
+import { IconAlertTriangle, IconDots, IconDownload, IconInfoCircle, IconMail } from "@tabler/icons-react";
 import { badgeTone, ActionSheet, Chips, CompactEmpty, InfoRow, ListRow, PageHead, PickSheet, Section, StatusBadge, PageTitle } from "../components/Mobile";
 import { useConfirm } from "../lib/confirm";
 
@@ -115,9 +115,9 @@ export function AgencyReportPage() {
         {r && (
           <>
             {staff && !r.recipients.length && (
-              <div className="ui-hint-warn">
+              <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
                 APT nie ma adresu e-mail – zestawienie nie wyjdzie automatycznie. Uzupełnij go w <Link to="/slowniki">Słownikach</Link>.
-              </div>
+              </Alert>
             )}
             <Section title="Podsumowanie">
               <InfoRow label="Osób">{r.people}</InfoRow>
@@ -215,24 +215,23 @@ export function AgencyReportPage() {
         )}
       </Group>
 
-      {staff && agencies.data?.length === 0 && <Alert color="blue">Dodaj APT w Słownikach, żeby przygotować zestawienie.</Alert>}
+      {staff && agencies.data?.length === 0 && <Alert color="gray" icon={<IconInfoCircle size={18} />}>Dodaj APT w Słownikach, żeby przygotować zestawienie.</Alert>}
       {report.isLoading && <Loading />}
       {report.error && <ErrorState error={report.error} onRetry={() => report.refetch()} />}
       {r && (
         <>
-          {staff && (
-            <Text size="sm" c={r.recipients.length ? "dimmed" : "orange"}>
-              {r.recipients.length ? (
-                <>Adres agencji: {r.recipients.join(", ")}</>
-              ) : (
-                <>
-                  APT nie ma adresu e-mail – zestawienie nie zostanie wysłane automatycznie. Uzupełnij go w{" "}
-                  <Anchor component={Link} to="/slowniki" size="sm" underline="always">
-                    Słownikach
-                  </Anchor>
-                  .
-                </>
-              )}
+          {staff && !r.recipients.length && (
+            <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
+              APT nie ma adresu e-mail – zestawienie nie zostanie wysłane automatycznie. Uzupełnij go w{" "}
+              <Anchor component={Link} to="/slowniki" size="sm" underline="always">
+                Słownikach
+              </Anchor>
+              .{r.last_sent_at && ` Za ${r.label} wysłano ${formatDateTime(r.last_sent_at)}.`}
+            </Alert>
+          )}
+          {staff && r.recipients.length > 0 && (
+            <Text size="sm" c="dimmed">
+              Adres agencji: {r.recipients.join(", ")}
               {r.last_sent_at && ` · za ${r.label} wysłano ${formatDateTime(r.last_sent_at)}`}
             </Text>
           )}

@@ -4,7 +4,7 @@ import { Alert, Button, Group, Stack, Text, TextInput, Textarea } from "@mantine
 import { Select } from "../components/AptSelect";
 import { useDebouncedValue } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconLanguage, IconSearch } from "@tabler/icons-react";
+import { IconInfoCircle, IconLanguage, IconSearch } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime } from "../api";
 import { CompactEmpty, FormDialog, ListRow, PageHead, Segments, StatusBadge, PageLoading, PageTitle } from "../components/Mobile";
@@ -90,7 +90,7 @@ export function TranslationsPage() {
         />
       )}
       {names.data && !names.data.enabled && (
-        <Alert color="gray" variant="light">
+        <Alert color="gray" icon={<IconInfoCircle size={18} />}>
           Tłumaczenie automatyczne jest wyłączone (brak klucza Google na serwerze). Działają tylko słownik i Twoje poprawki.
         </Alert>
       )}

@@ -43,8 +43,7 @@ export function PermitsReportPage() {
               <Table.Tr>
                 <Table.Th>Pracownik</Table.Th>
                 <Table.Th>Dokument</Table.Th>
-                <Table.Th>Ważny do</Table.Th>
-                <Table.Th>Stan</Table.Th>
+                <Table.Th ta="right">Ważny do</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -53,16 +52,16 @@ export function PermitsReportPage() {
                   <Table.Td>
                     <Anchor component={Link} to={`/pracownicy/${r.employee_id}`}>
                       {r.employee}
-                    </Anchor>{" "}
-                    <Text span size="xs" c="dimmed">
+                    </Anchor>
+                    <Text size="xs" c="dimmed">
                       nr {r.number}
                     </Text>
                   </Table.Td>
-                  <Table.Td>{r.kind_label}</Table.Td>
-                  <Table.Td>{formatDate(r.valid_until)}</Table.Td>
-                  <Table.Td>
+                  <Table.Td>{cap(r.kind_label)}</Table.Td>
+                  <Table.Td ta="right">
+                    <Text size="sm">{formatDate(r.valid_until)}</Text>
                     <StatusBadge tone={badgeTone(PERMIT_STATE[r.state].color)}>
-                      {r.days_left < 0 ? `po terminie ${-r.days_left} dni` : `za ${r.days_left} dni`}
+                      {r.days_left < 0 ? `Po terminie ${-r.days_left} dni` : `Za ${r.days_left} dni`}
                     </StatusBadge>
                   </Table.Td>
                 </Table.Tr>

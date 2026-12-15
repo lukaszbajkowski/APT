@@ -6,7 +6,12 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api";
 
-export type CallPeer = { employeeId: number; name: string; meta?: string };
+export type CallPeer = {
+  employeeId: number;
+  name: string;
+  meta?: string;
+  threadId?: number;
+};
 export type CallPhase =
   | "idle"
   | "connecting"
@@ -202,7 +207,7 @@ export async function startCall(p: CallPeer) {
     const sdp = await gathered(c);
     const r = await api<{ id: number }>("/live/call", {
       method: "POST",
-      body: { employee_id: p.employeeId, sdp },
+      body: { employee_id: p.employeeId, sdp, thread_id: p.threadId ?? null },
     });
     set({ phase: "outgoing", id: r.id });
     startTone("back");
@@ -307,4 +312,14 @@ export function callDuration(startedAt: number | null, now: number): string {
   const s = Math.max(0, Math.floor((now - startedAt) / 1000));
   const m = Math.floor(s / 60);
   return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Wpis rozmowy głosowej w rozmowie tekstowej („status:sekundy”). */
+export function callText(body: string, staff: boolean): string {
+  const [st, secs] = body.split(":");
+  if (st === "missed")
+    return staff ? "Nieodebrana rozmowa" : "Nieodebrana rozmowa od kadr";
+  if (st === "declined") return "Rozmowa odrzucona";
+  const s = Number(secs) || 0;
+  return `Rozmowa głosowa · ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`}`;
 }

@@ -22,16 +22,18 @@ import {
   IconMicrophoneOff,
   IconPhone,
   IconPhoneEnd,
+  IconPhoneX,
 } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, formatDateTime } from "../api";
+import { api, formatDateTime, shortTime } from "../api";
 import { useIsPhone } from "../lib/device";
 import { ListRow, Section, SectionHead } from "./Mobile";
 import { Modal } from "./AptDrawer";
 import {
   answer,
   callDuration,
+  callText,
   hangup,
   saveNote,
   startCall,
@@ -554,5 +556,80 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
       </div>
       {dialog}
     </section>
+  );
+}
+
+type MyCallRow = {
+  id: number;
+  status: string;
+  started_at: string;
+  seconds: number;
+};
+
+/** Pracownik: ostatnie rozmowy z kadrami pod listą wiadomości (wpisy są też w samych rozmowach). */
+export function MyCalls({
+  mobile,
+  T,
+}: {
+  mobile: boolean;
+  T: (s: string) => string;
+}) {
+  const c = useCall();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["my-calls"],
+    queryFn: () => api<MyCallRow[]>("/live/my-calls"),
+  });
+  useEffect(() => {
+    if (c.phase === "idle")
+      void qc.invalidateQueries({ queryKey: ["my-calls"] });
+  }, [c.phase, qc]);
+  if (!q.data?.length) return null;
+  const rows = q.data.map((r) => {
+    const missed = r.status === "missed";
+    const title = T(callText(`${r.status}:${r.seconds}`, false));
+    return { ...r, missed, title, when: shortTime(r.started_at) };
+  });
+  const icon = (missed: boolean) =>
+    missed ? <IconPhoneX size={18} /> : <IconPhone size={18} />;
+  if (mobile)
+    return (
+      <Section title={T("Ostatnie rozmowy głosowe")}>
+        {rows.map((r) => (
+          <div
+            key={r.id}
+            className="ui-thread"
+            data-missed={r.missed || undefined}
+          >
+            <span className="ui-thread-avatar" aria-hidden>
+              {icon(r.missed)}
+            </span>
+            <span className="ui-row-text">
+              <span className="ui-thread-line">
+                <span className="ui-thread-name">{r.title}</span>
+                <span className="ui-thread-time">{r.when}</span>
+              </span>
+            </span>
+          </div>
+        ))}
+      </Section>
+    );
+  return (
+    <div className="ui-mycalls">
+      <Text component="h2" size="sm" fw={600} m={0} className="ui-mycalls-head">
+        {T("Ostatnie rozmowy głosowe")}
+      </Text>
+      {rows.map((r) => (
+        <div
+          key={r.id}
+          className="ui-mycalls-row"
+          data-missed={r.missed || undefined}
+        >
+          {icon(r.missed)}
+          <span className="ui-mycalls-title">{r.title}</span>
+          <span className="ui-inrow-time">{r.when}</span>
+        </div>
+      ))}
+    </div>
   );
 }

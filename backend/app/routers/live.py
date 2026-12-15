@@ -21,7 +21,7 @@ from app.audit import audit
 from app.config import get_settings
 from app.db import SessionLocal
 from app.deps import Auth, DbSession
-from app.models import Employee, HrThread, Role, User, VoiceCall
+from app.models import Employee, HrMessage, HrThread, Role, User, VoiceCall
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
@@ -101,6 +101,54 @@ def _employee_user(db: Session, employee_id: int) -> User | None:
     )
 
 
+def _thread_for(db: Session, employee_id: int, thread_id: int | None) -> int:
+    """Rozmowa tekstowa na wpis: ta, z której dzwoniono; inaczej ostatnia otwarta z tą osobą; inaczej nowa."""
+    if thread_id is not None:
+        t = db.get(HrThread, thread_id)
+        if t is None or t.employee_id != employee_id or t.is_group:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono wiadomości.")
+        return t.id
+    t = db.scalar(
+        select(HrThread)
+        .where(HrThread.employee_id == employee_id, HrThread.is_group.is_(False), HrThread.status != "done")
+        .order_by(HrThread.updated_at.desc())
+        .limit(1)
+    )
+    if t is None:
+        now = _now()
+        t = HrThread(
+            employee_id=employee_id,
+            subject="Rozmowa z kadrami",
+            status="in_progress",
+            created_at=now,
+            updated_at=now,
+            staff_seen_at=now,
+        )
+        db.add(t)
+        db.flush()
+    return t.id
+
+
+def _log_in_thread(db: Session, vc: VoiceCall, secs: int) -> None:
+    """Wpis „Rozmowa głosowa · …” / „Nieodebrana rozmowa” w rozmowie tekstowej – widzą go obie strony."""
+    t = db.get(HrThread, vc.thread_id) if vc.thread_id else None
+    if t is None:
+        return
+    now = _now()
+    t.messages.append(
+        HrMessage(
+            kind="call",
+            from_staff=True,
+            author_id=vc.staff_user_id,
+            body=f"{vc.status}:{secs}",
+            created_at=now,
+        )
+    )
+    t.updated_at = now
+    t.staff_seen_at = now
+    t.employee_archived_at = None  # wpis wraca rozmowę do skrzynki pracownika
+
+
 def _finish(
     db: Session, call_id: int, status_: str, request: Request | None = None, by: User | None = None
 ) -> None:
@@ -122,7 +170,9 @@ def _finish(
             entity_id=vc.employee_id,
             details={"status": vc.status, "seconds": secs, "staff_user_id": vc.staff_user_id},
         )
+        _log_in_thread(db, vc, secs)
         db.commit()
+        live.changed()
         if vc.status == "missed":
             u = _employee_user(db, vc.employee_id)
             if u:
@@ -170,6 +220,7 @@ def ice(ctx: Auth) -> dict:
 class CallStart(BaseModel):
     employee_id: int
     sdp: str
+    thread_id: int | None = None  # dzwonienie z rozmowy – wpis trafia do niej
 
 
 class CallSdp(BaseModel):
@@ -220,7 +271,11 @@ def call_start(body: CallStart, ctx: Auth, request: Request, db: DbSession) -> C
     if live.busy(u.id) or live.busy(ctx.user.id):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Ta osoba jest teraz w innej rozmowie.")
     vc = VoiceCall(
-        employee_id=body.employee_id, staff_user_id=ctx.user.id, status="ringing", started_at=_now()
+        employee_id=body.employee_id,
+        staff_user_id=ctx.user.id,
+        status="ringing",
+        started_at=_now(),
+        thread_id=_thread_for(db, body.employee_id, body.thread_id),
     )
     db.add(vc)
     db.commit()
@@ -297,3 +352,33 @@ def call_list(employee_id: int, ctx: Auth, db: DbSession) -> list[CallOut]:
         .limit(50)
     )
     return [_out(v) for v in rows]
+
+
+class MyCallOut(BaseModel):
+    id: int
+    status: str
+    started_at: datetime
+    seconds: int
+
+
+@router.get("/my-calls", response_model=list[MyCallOut])
+def my_calls(ctx: Auth, db: DbSession) -> list[MyCallOut]:
+    """Pracownik: ostatnie rozmowy z kadrami (bez nazwisk osób z kadr i bez notatek)."""
+    eid = ctx.user.employee_id
+    if ctx.user.role != Role.employee or eid is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    rows = db.scalars(
+        select(VoiceCall)
+        .where(VoiceCall.employee_id == eid, VoiceCall.status.in_(("completed", "missed", "declined")))
+        .order_by(VoiceCall.started_at.desc())
+        .limit(5)
+    )
+    return [
+        MyCallOut(
+            id=v.id,
+            status=v.status,
+            started_at=v.started_at,
+            seconds=int((v.ended_at - v.answered_at).total_seconds()) if v.answered_at and v.ended_at else 0,
+        )
+        for v in rows
+    ]

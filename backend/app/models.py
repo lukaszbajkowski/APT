@@ -1130,6 +1130,8 @@ class VoiceCall(Base):
         ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
     )
     staff_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # rozmowa tekstowa z wpisem „Rozmowa głosowa · …” (ta, z której dzwoniono, albo ostatnia otwarta)
+    thread_id: Mapped[int | None] = mapped_column(ForeignKey("hr_threads.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(12), default="ringing", nullable=False)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

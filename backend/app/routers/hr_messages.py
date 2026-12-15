@@ -56,7 +56,7 @@ class MessageOut(BaseModel):
     files: list[MsgFileOut] = []
     from_staff: bool
     mine: bool = False
-    kind: Literal["message", "status"] = "message"
+    kind: Literal["message", "status", "call"] = "message"
     author_name: str | None = None
     body: str
     created_at: datetime
@@ -334,8 +334,24 @@ def _archive(db: DbSession, t: HrThread, staff: bool, on: bool, ctx, request: Re
 
 
 def _last(t: HrThread) -> HrMessage:
-    """Ostatnia prawdziwa wiadomość (bez zdarzeń zmiany statusu)."""
-    return next(m for m in reversed(t.messages) if m.kind == "message")
+    """Ostatnia prawdziwa wiadomość albo rozmowa głosowa (bez zdarzeń zmiany statusu)."""
+    return next(m for m in reversed(t.messages) if m.kind in ("message", "call"))
+
+
+def call_label(body: str) -> str:
+    """Wpis rozmowy głosowej („status:sekundy”) jako tekst – podgląd na liście."""
+    st, _, secs = body.partition(":")
+    if st == "missed":
+        return "Nieodebrana rozmowa"
+    if st == "declined":
+        return "Rozmowa odrzucona"
+    s = int(secs or 0)
+    return f"Rozmowa głosowa · {s} s" if s < 60 else f"Rozmowa głosowa · {s // 60} min {s % 60} s"
+
+
+def _counts(m: HrMessage) -> bool:
+    """Liczy się jako nowe: wiadomość albo nieodebrana rozmowa (odebraną się słyszało)."""
+    return m.kind == "message" or (m.kind == "call" and m.body.startswith("missed"))
 
 
 def _change_status(t: HrThread, new: str, user, staff: bool) -> None:
@@ -352,7 +368,7 @@ def _unread(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = 
     """Ostatnia wiadomość jest od drugiej strony i nie była jeszcze otwarta."""
     last = _last(t)
     seen = _seen(t, staff, eid)
-    return _is_other(last, staff, uid) and (seen is None or seen < last.created_at)
+    return _counts(last) and _is_other(last, staff, uid) and (seen is None or seen < last.created_at)
 
 
 def _unread_count(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = None) -> int:
@@ -361,7 +377,7 @@ def _unread_count(t: HrThread, staff: bool, uid: int | None = None, eid: int | N
     return sum(
         1
         for m in t.messages
-        if m.kind == "message" and _is_other(m, staff, uid) and (seen is None or m.created_at > seen)
+        if _counts(m) and _is_other(m, staff, uid) and (seen is None or m.created_at > seen)
     )
 
 
@@ -373,7 +389,7 @@ def _row(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         status=t.status,  # type: ignore[arg-type]
         updated_at=t.updated_at,
         last_from_staff=last.from_staff,
-        preview=(last.body or _files_label(last))[:120],
+        preview=(call_label(last.body) if last.kind == "call" else (last.body or _files_label(last)))[:120],
         unread=_unread(t, staff, uid, eid),
         unread_count=_unread_count(t, staff, uid, eid),
         archived=_archived(t, staff, eid),

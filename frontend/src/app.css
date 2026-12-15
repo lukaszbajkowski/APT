@@ -625,6 +625,7 @@ h1.topbar-title-main { margin: 0; line-height: inherit; }
 .ui-chat-event { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--mantine-color-dimmed); margin: 2px 0; }
 .ui-chat-event::before, .ui-chat-event::after { content: ""; flex: 1; height: 1px; background: var(--apt-line); }
 .ui-chat-event > span { flex: none; max-width: 80%; text-align: center; }
+.ui-chat-event[data-missed] { color: var(--mantine-color-red-text); }
 .ui-chat-msg[data-tight] { margin-bottom: -6px; }
 .ui-form-body { gap: 18px; }
 .ui-form-body > :first-child { margin-top: 0; }
@@ -2756,3 +2757,7 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-call-dock-who { display: flex; align-items: center; gap: var(--s-2); }
 .ui-call-dock-actions { display: flex; gap: var(--s-2); justify-content: space-between; }
 .ui-call-time { font-variant-numeric: tabular-nums; }
+.ui-thread[data-missed] .ui-thread-avatar, .ui-mycalls-row[data-missed] svg, .ui-thread[data-missed] .ui-thread-name, .ui-mycalls-row[data-missed] .ui-mycalls-title { color: var(--mantine-color-red-text); }
+.ui-mycalls { padding: var(--s-4) var(--s-3); border-top: 1px solid var(--apt-line); display: flex; flex-direction: column; gap: var(--s-2); }
+.ui-mycalls-row { display: flex; align-items: center; gap: var(--s-2); font-size: 14px; line-height: 20px; }
+.ui-mycalls-title { flex: 1; min-width: 0; }

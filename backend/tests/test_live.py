@@ -96,6 +96,19 @@ def test_voice_call_flow(me, hr, emp, monkeypatch):  # noqa: F811
     st = {r["id"]: r["status"] for r in hr.get(f"/api/live/calls?employee_id={emp}").json()}
     assert st == {cid: "completed", cid2: "declined", cid3: "missed"}
     assert not live.calls
+    # wpisy w jednej rozmowie tekstowej (nowa „Rozmowa z kadrami”), widoczne u pracownika
+    threads = me.get("/api/me/messages").json()
+    assert [t["subject"] for t in threads] == ["Rozmowa z kadrami"]
+    assert threads[0]["preview"] == "Nieodebrana rozmowa" and threads[0]["unread"]
+    msgs = me.get(f"/api/me/messages/{threads[0]['id']}").json()["messages"]
+    assert [m["body"].split(":")[0] for m in msgs if m["kind"] == "call"] == [
+        "completed",
+        "declined",
+        "missed",
+    ]
+    mine = me.get("/api/live/my-calls").json()
+    assert [r["status"] for r in mine] == ["missed", "declined", "completed"]
+    assert hr.get("/api/live/my-calls").status_code == 403
 
 
 def test_call_needs_account_and_turn_credentials(hr, emp, monkeypatch):  # noqa: F811

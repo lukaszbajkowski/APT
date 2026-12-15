@@ -13,7 +13,8 @@ import { api, errorText, shortTime, type DictionaryItem, type Employee } from ".
 import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
-import { CallButton } from "./VoiceCall";
+import { CallButton, MyCalls } from "./VoiceCall";
+import { callText } from "../lib/call";
 import { sendTyping, useLive, useLiveInterval } from "../lib/live";
 import { useDraft } from "../lib/draft";
 import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
@@ -53,7 +54,7 @@ interface Thread {
   subject: string;
   status: ThreadRow["status"];
   archived: boolean;
-  messages: { id: number; from_staff: boolean; mine?: boolean; files?: MsgFile[]; kind: "message" | "status"; author_name: string | null; body: string; created_at: string }[];
+  messages: { id: number; from_staff: boolean; mine?: boolean; files?: MsgFile[]; kind: "message" | "status" | "call"; author_name: string | null; body: string; created_at: string }[];
   is_group?: boolean;
   members?: { employee_id: number | null; name: string; number: string | null; seen_at?: string | null; me?: boolean; has_photo?: boolean; photo_version?: string | null; place?: string | null }[];
   hr_seen_at?: string | null;
@@ -981,7 +982,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         {t && ready && (
           <Group gap={8} wrap="nowrap" style={{ flex: "none" }} className="ui-chat-in">
             {staff && t.employee_id && t.employee_name && (
-              <CallButton size="xs" peer={{ employeeId: t.employee_id, name: t.employee_name, meta: t.employee_number ?? undefined }} />
+              <CallButton size="xs" peer={{ employeeId: t.employee_id, name: t.employee_name, meta: t.employee_number ?? undefined, threadId: t.id }} />
             )}
             {staff ? (
               t.status !== "done" ? (
@@ -1030,6 +1031,13 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 </div>
               );
             const m = it.m;
+            if (m.kind === "call")
+              return (
+                <Text key={m.id} size="xs" c={m.body.startsWith("missed") ? "red" : "dimmed"} ta="center" py={4}>
+                  {T(callText(m.body, staff))}
+                  {staff && m.author_name ? ` (${m.author_name})` : ""} · {hm(m.created_at)}
+                </Text>
+              );
             if (m.kind === "status") {
               const label = T(THREAD_STATUS[m.body as ThreadRow["status"]]?.label ?? m.body);
               const text = m.body === "done_auto"
@@ -1291,6 +1299,10 @@ function MobileChat(props: {
         {msgs.map((m) => {
           const dl = dayLabel(m.created_at, T);
           const sep = dl !== day ? ((day = dl), <span key={`d${m.id}`} className="ui-chat-day">{dl}</span>) : null;
+          if (m.kind === "call") {
+            const who = staff && m.author_name && m.author_name !== myName ? ` · ${m.author_name}` : "";
+            return [sep, <div key={m.id} className="ui-chat-event" role="note" data-missed={m.body.startsWith("missed") || undefined}><span>{T(callText(m.body, staff))} · {hm(m.created_at)}{who}</span></div>];
+          }
           if (m.kind === "status") {
             const label = T(THREAD_STATUS[m.body as ThreadRow["status"]]?.label ?? m.body);
             const text = m.body === "done_auto"
@@ -2174,6 +2186,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                     })}
                   </div>
                 )}
+                {!staff && sv !== "archive" && <MyCalls mobile T={T} />}
               </div>
             );
           })}
@@ -2317,6 +2330,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                 </UnstyledButton>
               );
             })}
+            {!staff && view !== "archive" && <MyCalls mobile={false} T={T} />}
           </ScrollArea>
         </>
       }

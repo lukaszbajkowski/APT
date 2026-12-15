@@ -153,8 +153,8 @@ export function TodayInbox() {
           value={filter}
           onChange={setFilter}
           data={[
-            { value: "all", label: `Wszystko ${all.length}` },
-            ...GROUPS.filter((g) => counts[g.key]).map((g) => ({ value: g.key, label: `${g.label} ${counts[g.key]}` })),
+            { value: "all", label: `Wszystko · ${all.length}` },
+            ...GROUPS.filter((g) => counts[g.key]).map((g) => ({ value: g.key, label: `${g.label} · ${counts[g.key]}` })),
           ]}
         />
         )}

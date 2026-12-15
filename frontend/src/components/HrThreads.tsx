@@ -2134,7 +2134,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   const deskSeg = view === "archive" ? "archive" : status || "all";
   const deskItems = staff
     ? [
-        { value: "new", label: deskCounts.data?.new ? `${T("Bez odpowiedzi")} ${deskCounts.data.new}` : T("Bez odpowiedzi") },
+        { value: "new", label: deskCounts.data?.new ? `${T("Bez odpowiedzi")} · ${deskCounts.data.new}` : T("Bez odpowiedzi") },
         { value: "in_progress", label: T("W toku") },
         { value: "done", label: T("Zakończone") },
       ]

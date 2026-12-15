@@ -151,7 +151,7 @@ export function TemplateEditDesktop({
           onChange={setTab}
           aria-label="Część szablonu"
           data={[
-            { value: "fields", label: `Pola formularza ${fields.length}` },
+            { value: "fields", label: `Pola formularza · ${fields.length}` },
             { value: "settings", label: "Ustawienia" },
             { value: "tags", label: "Znaczniki w pliku" },
           ]}

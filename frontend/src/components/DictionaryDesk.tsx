@@ -458,7 +458,7 @@ export function DictionaryDesk({ queries }: { queries: Record<DictKind, UseQuery
           value={kind}
           onChange={(v) => void pickKind(v as DictKind)}
           aria-label="Słownik"
-          data={(Object.keys(DICT) as DictKind[]).map((k) => ({ value: k, label: `${DICT[k].title}${queries[k].data ? ` ${queries[k].data!.length}` : ""}` }))}
+          data={(Object.keys(DICT) as DictKind[]).map((k) => ({ value: k, label: `${DICT[k].title}${queries[k].data ? ` · ${queries[k].data!.length}` : ""}` }))}
         />
       </Group>
       {error && <Text className="ui-ef-pending">{error}</Text>}

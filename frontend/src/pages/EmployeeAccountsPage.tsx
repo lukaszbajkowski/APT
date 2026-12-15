@@ -721,7 +721,7 @@ export function EmployeeAccountsPage() {
           data={SEG.map((s) => ({
             value: s.value,
             label:
-              n(s.value) !== undefined ? `${s.label} ${n(s.value)}` : s.label,
+              n(s.value) !== undefined ? `${s.label} · ${n(s.value)}` : s.label,
           }))}
         />
       </WrapRow>

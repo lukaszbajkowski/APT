@@ -313,7 +313,7 @@ export function EmployeeRequestsPage() {
                   value={show}
                   onChange={(x) => setShow(x as "pending" | "all")}
                   data={[
-                    { value: "pending", label: `Oczekujące ${pending}` },
+                    { value: "pending", label: `Oczekujące · ${pending}` },
                     { value: "all", label: "Wszystkie" },
                   ]}
                 />

@@ -206,7 +206,7 @@ export function TemplateEditPage() {
           value={mtab}
           onChange={setMtab}
           items={[
-            { value: "fields", label: `Pola ${fields.length}` },
+            { value: "fields", label: `Pola · ${fields.length}` },
             { value: "settings", label: "Ustawienia" },
             { value: "tags", label: "Znaczniki" },
           ]}

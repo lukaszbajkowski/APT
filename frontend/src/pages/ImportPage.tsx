@@ -426,10 +426,10 @@ export function ImportPage() {
                   value={filter}
                   onChange={setFilter}
                   data={[
-                    { value: "all", label: `Wszystkie ${preview.summary.total}` },
-                    { value: "error", label: `Błędy ${preview.summary.errors}` },
-                    { value: "skip", label: `Pominięte ${preview.summary.skipped}` },
-                    { value: "ok", label: `Do importu ${preview.summary.to_import}` },
+                    { value: "all", label: `Wszystkie · ${preview.summary.total}` },
+                    { value: "error", label: `Błędy · ${preview.summary.errors}` },
+                    { value: "skip", label: `Pominięte · ${preview.summary.skipped}` },
+                    { value: "ok", label: `Do importu · ${preview.summary.to_import}` },
                   ]}
                 />
               </Group>

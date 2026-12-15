@@ -1863,8 +1863,8 @@ export function ChecklistTemplates({ page }: { page?: ChecklistPage } = {}) {
           onChange={(v) => void pickKind(v as Kind)}
           aria-label="Rodzaj checklisty"
           data={[
-            { value: "onboarding", label: `Wdrożenie ${q.data.onboarding.length}` },
-            { value: "offboarding", label: `Odejście ${q.data.offboarding.length}` },
+            { value: "onboarding", label: `Wdrożenie · ${q.data.onboarding.length}` },
+            { value: "offboarding", label: `Odejście · ${q.data.offboarding.length}` },
           ]}
         />
       }

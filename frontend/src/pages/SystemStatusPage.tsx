@@ -658,8 +658,8 @@ function AppErrors({ mobile }: { mobile?: boolean }) {
     e.resolved_at ? "neutral" : e.source === "api" ? "error" : "warn";
   const c = counts.data;
   const items = [
-    { value: "open", label: `Bieżące${c ? ` ${c.open}` : ""}` },
-    { value: "resolved", label: `Rozwiązane${c ? ` ${c.resolved}` : ""}` },
+    { value: "open", label: `Bieżące${c ? ` · ${c.open}` : ""}` },
+    { value: "resolved", label: `Rozwiązane${c ? ` · ${c.resolved}` : ""}` },
   ];
   const empty = done
     ? "Nic nie jest oznaczone jako rozwiązane (archiwum trzyma wpisy 30 dni)."

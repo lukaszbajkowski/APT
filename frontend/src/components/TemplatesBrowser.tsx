@@ -68,10 +68,10 @@ export function TemplatesBrowser({ templates, loading, onAdd }: { templates: Doc
           value={filter}
           onChange={setFilter}
           data={[
-            { value: "all", label: `Wszystkie ${counts.all}` },
-            { value: "used", label: `Używane ${counts.used}` },
-            { value: "pesel", label: `Z PESEL ${counts.pesel}` },
-            ...(counts.off ? [{ value: "off", label: `Wyłączone ${counts.off}` }] : []),
+            { value: "all", label: `Wszystkie · ${counts.all}` },
+            { value: "used", label: `Używane · ${counts.used}` },
+            { value: "pesel", label: `Z PESEL · ${counts.pesel}` },
+            ...(counts.off ? [{ value: "off", label: `Wyłączone · ${counts.off}` }] : []),
           ]}
         />
         )}

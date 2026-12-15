@@ -604,11 +604,11 @@ export function UsersPage() {
             data={[
               {
                 value: "aktywni",
-                label: `Aktywni${activeCount !== undefined ? ` ${activeCount}` : ""}`,
+                label: `Aktywni${activeCount !== undefined ? ` · ${activeCount}` : ""}`,
               },
               {
                 value: "wylaczeni",
-                label: `Wyłączeni${disabledCount !== undefined ? ` ${disabledCount}` : ""}`,
+                label: `Wyłączeni${disabledCount !== undefined ? ` · ${disabledCount}` : ""}`,
               },
             ]}
           />

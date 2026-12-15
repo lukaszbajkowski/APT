@@ -61,6 +61,52 @@ function audioEl(): HTMLAudioElement {
   return audio;
 }
 
+// Dźwięk dzwonienia z syntezatora przeglądarki (bez plików): u pracownika dwa tony co 3 s, u kadr – sygnał
+// oczekiwania. Przeglądarka gra dźwięk tylko po wcześniejszym kliknięciu na stronie – w aplikacji zwykle było.
+let tone: { ctx: AudioContext; timer: number } | null = null;
+function startTone(kind: "ring" | "back") {
+  stopTone();
+  const Ctx =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = new Ctx();
+  void ctx.resume().catch(() => undefined);
+  const beep = (freq: number, at: number, len: number, vol: number) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.02);
+    g.gain.setValueAtTime(vol, at + len - 0.05);
+    g.gain.linearRampToValueAtTime(0, at + len);
+    o.connect(g).connect(ctx.destination);
+    o.start(at);
+    o.stop(at + len);
+  };
+  const play = () => {
+    const t = ctx.currentTime + 0.05;
+    if (kind === "ring") {
+      for (let i = 0; i < 2; i++) {
+        beep(880, t + i * 0.5, 0.2, 0.18);
+        beep(660, t + i * 0.5 + 0.22, 0.2, 0.18);
+      }
+    } else beep(425, t, 1, 0.08);
+  };
+  play();
+  tone = {
+    ctx,
+    timer: window.setInterval(play, kind === "ring" ? 3000 : 4000),
+  };
+}
+function stopTone() {
+  if (!tone) return;
+  window.clearInterval(tone.timer);
+  void tone.ctx.close().catch(() => undefined);
+  tone = null;
+}
+
 function micError(e: unknown): string {
   const n = (e as { name?: string })?.name;
   if (n === "NotAllowedError" || n === "SecurityError")
@@ -122,6 +168,7 @@ function cleanup(ended: State["ended"] = null, error: string | null = null) {
   alive = null;
   if (audio) audio.srcObject = null;
   navigator.vibrate?.(0);
+  stopTone();
   state = { ...IDLE, ended, error };
   subs.forEach((f) => f());
   if (ended || error)
@@ -158,6 +205,7 @@ export async function startCall(p: CallPeer) {
       body: { employee_id: p.employeeId, sdp },
     });
     set({ phase: "outgoing", id: r.id });
+    startTone("back");
   } catch (e) {
     cleanup(null, e instanceof DOMException ? micError(e) : errText(e));
   }
@@ -169,6 +217,7 @@ export async function answer() {
   const id = state.id;
   const o = offer;
   navigator.vibrate?.(0);
+  stopTone();
   set({ phase: "connecting" });
   try {
     const c = await peer();
@@ -227,7 +276,9 @@ export function onCallEvent(ev: {
       peer: { employeeId: 0, name: "Kadry" },
     });
     navigator.vibrate?.([600, 400, 600, 400, 600, 400, 600, 400, 600]);
+    startTone("ring");
   } else if (ev.kind === "answer" && ev.id === state.id && pc && ev.answer) {
+    stopTone();
     void pc.setRemoteDescription({ type: "answer", sdp: ev.answer });
     set({ phase: "active", startedAt: Date.now() });
     startAlive(ev.id);

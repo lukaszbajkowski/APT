@@ -223,20 +223,21 @@ export function RetentionPage() {
           subtitle={`Dane zwolnionych trzymamy ${d.years} lat od końca roku zwolnienia`}
           extra={d.due.length ? { label: "Więcej akcji", icon: <IconDots size={22} stroke={2.4} />, onClick: () => setSheet({ kind: "all" }) } : undefined}
         />
-        <MSection title={`Do usunięcia · ${d.due.length}`}>
-          {d.due.length === 0 ? (
-            <CompactEmpty title="Nic do usunięcia" text="Nikomu nie minął jeszcze okres przechowywania." />
-          ) : (
-            d.due.map((i) => <ListRow key={i.id} title={i.name} description={desc(i)} trailing={<StatusBadge tone="warn">Termin minął</StatusBadge>} onClick={() => setSheet({ kind: "due", item: i })} />)
-          )}
-        </MSection>
-        <MSection title={`Wkrótce · ${d.upcoming.length}`}>
-          {d.upcoming.length === 0 ? (
-            <CompactEmpty title="Brak" text="W ciągu 12 miesięcy nikomu nie kończy się okres przechowywania." />
-          ) : (
-            d.upcoming.map((i) => <ListRow key={i.id} title={i.name} description={desc(i)} trailing={<span className="ui-count-cell">do {formatDate(i.delete_after)}</span>} to={`/pracownicy/${i.id}`} />)
-          )}
-        </MSection>
+        {d.due.length + d.upcoming.length + d.held.length + d.missing_date.length === 0 && (
+          <div className="ui-group">
+            <CompactEmpty title="Nic nie czeka na usunięcie" text="W ciągu 12 miesięcy nikomu nie kończy się okres przechowywania." />
+          </div>
+        )}
+        {d.due.length > 0 && (
+          <MSection title={`Do usunięcia · ${d.due.length}`}>
+            {d.due.map((i) => <ListRow key={i.id} title={i.name} description={desc(i)} trailing={<StatusBadge tone="warn">Termin minął</StatusBadge>} onClick={() => setSheet({ kind: "due", item: i })} />)}
+          </MSection>
+        )}
+        {d.upcoming.length > 0 && (
+          <MSection title={`Wkrótce · ${d.upcoming.length}`}>
+            {d.upcoming.map((i) => <ListRow key={i.id} title={i.name} description={desc(i)} trailing={<span className="ui-count-cell">do {formatDate(i.delete_after)}</span>} to={`/pracownicy/${i.id}`} />)}
+          </MSection>
+        )}
         {d.held.length > 0 && (
           <MSection title={`Wstrzymane · ${d.held.length}`}>
             {d.held.map((i) => (

@@ -540,7 +540,7 @@ function GroupedListPattern() {
             count: "2 konta",
             rows: [
               { key: 1, name: "Anna Nowak", meta: "anna · Widzi: Wszyscy pracownicy", end: <StatusBadge tone="ok">2FA włączone</StatusBadge> },
-              { key: 2, name: "Marta Kowalska", meta: "marta.k · Nie logował się", end: <StatusBadge tone="warn">Brak 2FA</StatusBadge> },
+              { key: 2, name: "Marta Kowalska", meta: "marta.k · Jeszcze bez logowania", end: <StatusBadge tone="warn">Brak 2FA</StatusBadge> },
             ],
           },
           {

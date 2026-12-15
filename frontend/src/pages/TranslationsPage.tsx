@@ -4,7 +4,7 @@ import { Alert, Button, Group, Stack, Text, TextInput, Textarea } from "@mantine
 import { Select } from "../components/AptSelect";
 import { useDebouncedValue } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconInfoCircle, IconLanguage, IconSearch } from "@tabler/icons-react";
+import { IconInfoCircle, IconSearch } from "@tabler/icons-react";
 
 import { api, errorText, formatDateTime } from "../api";
 import { CompactEmpty, FormDialog, ListRow, PageHead, Segments, StatusBadge, PageLoading, PageTitle } from "../components/Mobile";
@@ -137,11 +137,6 @@ export function TranslationsPage() {
           {list.data.items.map((r) => (
             <ListRow
               key={r.source}
-              leading={
-                <span className="ui-row-icon" aria-hidden>
-                  <IconLanguage size={20} />
-                </span>
-              }
               title={<span translate="no">{r.text}</span>}
               description={r.source}
               onClick={() => setEditing(r)}

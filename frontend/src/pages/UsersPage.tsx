@@ -446,7 +446,7 @@ export function UsersPage() {
             seesText(u) ? `Widzi: ${seesText(u)}` : null,
             u.last_login_at
               ? `Ostatnio ${formatDateTime(u.last_login_at)}`
-              : "Nie logował się",
+              : "Jeszcze bez logowania",
           ]
             .filter(Boolean)
             .join(" · "),

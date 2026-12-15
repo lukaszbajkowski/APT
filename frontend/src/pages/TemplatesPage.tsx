@@ -59,7 +59,7 @@ export function TemplatesPage() {
       {templates.error && <ErrorState error={templates.error} onRetry={() => templates.refetch()} />}
       {mobile && templates.data && templates.data.length === 0 && (
         <div className="ui-group">
-          <CompactEmpty title="Brak szablonów" text="Dodaj pierwszy plik Word ze znacznikami {{ … }}." action={{ label: "Dodaj szablon", onClick: openNew }} />
+          <CompactEmpty title="Nie ma jeszcze szablonów" text="Dodaj plik Word ze znacznikami {{ … }} – dokument wypełni się danymi pracownika." />
         </div>
       )}
       {mobile && templates.data && templates.data.length > 0 && (

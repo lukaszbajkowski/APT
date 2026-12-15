@@ -79,7 +79,7 @@ export function AuditPage() {
     const range = dateFrom || dateTo ? `${dateFrom ? dateFrom.split("-").reverse().join(".") : "…"} – ${dateTo ? dateTo.split("-").reverse().join(".") : "…"}` : null;
     return (
       <Stack gap={16}>
-        <PageHead title="Dziennik zdarzeń" subtitle={total !== undefined ? `Znaleziono: ${total}` : undefined} />
+        <PageHead title="Dziennik zdarzeń" subtitle={total !== undefined ? `Znaleziono ${total}` : undefined} />
         <TextInput
           aria-label="Szukaj po loginie"
           placeholder="Login użytkownika"

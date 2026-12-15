@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { notifications } from "@mantine/notifications";
 import { ActionIcon, Autocomplete, Button, Checkbox, CopyButton, Group, Paper, SegmentedControl, Skeleton, Switch, Text, TextInput, Textarea, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
-import { IconArrowDown, IconArrowLeft, IconArrowUp, IconCheck, IconChevronRight, IconCopy, IconGripVertical, IconPlus } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowLeft, IconArrowUp, IconCheck, IconChevronRight, IconCopy, IconGripVertical } from "@tabler/icons-react";
 
 import { DOWNLOAD_FORMAT_LABELS, withAcct, type DocTemplate, type DownloadFormats, type FieldType, type TemplateField } from "../api";
 import { Select } from "./AptSelect";
@@ -131,7 +131,7 @@ export function TemplateEditDesktop({
         actions={
           <>
             {tab === "fields" && fields.length > 0 && side === "edit" && (
-              <Button variant="default" leftSection={<IconPlus size={16} />} onClick={() => setGroupDlg({})}>
+              <Button variant="default" onClick={() => setGroupDlg({})}>
                 Nowa grupa
               </Button>
             )}

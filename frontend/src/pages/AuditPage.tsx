@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Code, Group, Pagination, Stack, Table, Text, TextInput, Paper } from "@mantine/core";
+import { Alert, Group, Pagination, Stack, Table, Text, TextInput, Paper } from "@mantine/core";
 import { Select } from "../components/AptSelect";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconAdjustmentsHorizontal, IconSearch } from "@tabler/icons-react";
@@ -149,6 +149,7 @@ export function AuditPage() {
     <Stack>
       <PageTitle
         title="Dziennik zdarzeń"
+        meta={log.data ? `Znaleziono ${log.data.total}` : undefined}
       />
       <Group align="flex-end">
         <Select
@@ -178,9 +179,6 @@ export function AuditPage() {
 
       {log.data && (
         <>
-          <Text size="sm" c="dimmed">
-            Znaleziono: {log.data.total}
-          </Text>
           <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
           <Table.ScrollContainer minWidth={800}>
             <Table highlightOnHover verticalSpacing={8} className="ui-emp-table">
@@ -206,7 +204,7 @@ export function AuditPage() {
                         {describe(e)}
                       </Text>
                     </Table.Td>
-                    <Table.Td>{e.ip ? <Code>{e.ip}</Code> : "—"}</Table.Td>
+                    <Table.Td>{e.ip ? <Text component="span" ff="monospace" size="sm">{e.ip}</Text> : "—"}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

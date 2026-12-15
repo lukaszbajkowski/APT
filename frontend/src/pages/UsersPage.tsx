@@ -537,7 +537,7 @@ export function UsersPage() {
               : undefined
           }
           actions={
-            <Button leftSection={<IconPlus size={16} />} onClick={openNew}>
+            <Button onClick={openNew}>
               Dodaj użytkownika
             </Button>
           }

@@ -809,7 +809,7 @@ function Types() {
   return (
     <Stack>
       <Group justify="flex-end">
-        <Button leftSection={<IconPlus size={16} />} onClick={() => setModal({ open: true, editing: null })}>
+        <Button onClick={() => setModal({ open: true, editing: null })}>
           Dodaj rodzaj
         </Button>
       </Group>
@@ -869,7 +869,7 @@ export function TrainingsPage() {
           staff && (
           <Menu position="bottom-end" width={290}>
               <Menu.Target>
-                <Button leftSection={<IconPlus size={16} />} rightSection={<IconChevronDown size={14} />}>
+                <Button rightSection={<IconChevronDown size={14} />}>
                   Dodaj szkolenie
                 </Button>
               </Menu.Target>

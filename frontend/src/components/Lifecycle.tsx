@@ -1354,7 +1354,7 @@ function DeskTemplates({
     else if (narrow) setPanelOpen(true);
   };
   const addBtn = (
-    <Button variant="default" leftSection={<IconPlus size={16} />} onClick={addTask}>
+    <Button variant="default" onClick={addTask}>
       Dodaj zadanie
     </Button>
   );

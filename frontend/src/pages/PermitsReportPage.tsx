@@ -21,7 +21,7 @@ export function PermitsReportPage() {
   return (
     <Stack>
       <PageTitle
-        title="Dokumenty pobytowe i zezwolenia"
+        title="Dokumenty pobytowe"
         description={
           <>
             Nieważne i kończące się w ciągu 60 dni (aktywni pracownicy). Przypomnienie e-mail przychodzi w poniedziałki.

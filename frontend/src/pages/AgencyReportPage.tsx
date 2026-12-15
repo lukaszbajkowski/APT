@@ -99,7 +99,7 @@ export function AgencyReportPage() {
     return (
       <Stack gap={16}>
         <PageHead
-          title="Zestawienie dla agencji"
+          title="Zestawienia dla agencji"
           subtitle={[agencyName, monthLabel].filter(Boolean).join(" · ")}
           extra={{ label: "Więcej akcji", icon: <IconDots size={22} stroke={2.4} />, onClick: () => setPick("more") }}
         />
@@ -177,7 +177,7 @@ export function AgencyReportPage() {
   return (
     <Stack>
       <PageTitle
-        title="Zestawienie dla agencji"
+        title="Zestawienia dla agencji"
         description={
           <>
             Osoby, które w danym miesiącu choć jeden dzień pracowały w APT, z okresem zatrudnienia w tym miesiącu.

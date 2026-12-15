@@ -313,12 +313,12 @@ export function EmployeeRequestsPage() {
                   value={show}
                   onChange={(x) => setShow(x as "pending" | "all")}
                   data={[
-                    { value: "pending", label: `Oczekujące (${pending})` },
+                    { value: "pending", label: `Oczekujące ${pending}` },
                     { value: "all", label: "Wszystkie" },
                   ]}
                 />
                 {isAgency && (
-                  <Button leftSection={<IconPlus size={16} />} onClick={() => setNewOpen(true)}>
+                  <Button onClick={() => setNewOpen(true)}>
                     Zgłoś osobę
                   </Button>
                 )}

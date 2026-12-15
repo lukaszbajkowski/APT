@@ -4,10 +4,9 @@
  * pasek zapisu jak w edycji szablonu. Telefon – lista w ramce (przesunięcie: Napisz / Edytuj), szczegóły i edycja
  * na osobnych ekranach, wybór jak „Zaznacz kilka osób”.
  */
-import { PageHelpButton } from "../components/TourCards";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Group, SegmentedControl, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
+import { Alert, Button, Group, SegmentedControl, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconEdit, IconList, IconMessage, IconPlus, IconSearch, IconSpeakerphone, IconTrash } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
@@ -18,7 +17,7 @@ import { useUrlOpen } from "../lib/urlState";
 import { plural } from "../lib/plural";
 import { MasterDetail, useNarrowArea } from "../components/MasterDetail";
 import { EmptyState } from "../components/States";
-import { InfoRow, ListRow, PageHead, RowMenu, Section, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "../components/Mobile";
+import { InfoRow, ListRow, PageHead, PageTitle, RowMenu, Section, SwipeRow, useMobileHeader, useNavHeightVar, type RowAction } from "../components/Mobile";
 import { NameShared, useDeleteList, useRecipientLists, type RecipientList } from "../components/RecipientLists";
 
 type Member = { kind: "person" | "list"; id: number; name: string; number?: string | null };
@@ -110,15 +109,11 @@ export function RecipientListsPage() {
         showRight={showRight}
         plainDetail
         head={
-          <div className="ui-inbox-head">
-            <Title order={1}>Listy odbiorców</Title>
-            <Group gap={8}>
-              <Button onClick={() => setEditing("new")}>Nowa lista</Button>
-              <span className="ui-desktop-only ui-page-help-wrap">
-                <PageHelpButton square />
-              </span>
-            </Group>
-          </div>
+          <PageTitle
+            title="Listy odbiorców"
+            meta={lists.data ? `${all.length} ${all.length === 1 ? "lista" : all.length % 10 >= 2 && all.length % 10 <= 4 && (all.length % 100 < 10 || all.length % 100 >= 20) ? "listy" : "list"}` : undefined}
+            actions={<Button onClick={() => setEditing("new")}>Nowa lista</Button>}
+          />
         }
         list={
           <>

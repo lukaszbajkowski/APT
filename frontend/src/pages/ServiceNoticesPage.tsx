@@ -277,7 +277,7 @@ export function ServiceNoticesPage() {
           title="Komunikaty techniczne"
           description="Prace serwisowe, wdrożenia i awarie. Widzą je zalogowani użytkownicy – pasek na górze aplikacji."
           actions={
-            <Button leftSection={<IconPlus size={16} />} onClick={() => open("new")}>
+            <Button onClick={() => open("new")}>
               Nowy komunikat
             </Button>
           }

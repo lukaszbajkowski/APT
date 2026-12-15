@@ -15,7 +15,6 @@ import {
   IconCircleCheck,
   IconClockShield,
   IconSearch,
-  IconUserPlus,
 } from "@tabler/icons-react";
 
 import { api, formatDateTime, type BackupStatus, type Dashboard } from "../api";
@@ -603,7 +602,7 @@ export function HomePage() {
               />
             </form>
             {staff && (
-              <Button component={Link} to="/pracownicy/nowy" size="md" leftSection={<IconUserPlus size={18} />} className="ui-desktop-only">
+              <Button component={Link} to="/pracownicy/nowy" size="md" className="ui-desktop-only">
                 Dodaj pracownika
               </Button>
             )}

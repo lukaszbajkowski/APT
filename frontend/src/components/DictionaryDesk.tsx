@@ -435,7 +435,7 @@ export function DictionaryDesk({ queries }: { queries: Record<DictKind, UseQuery
         meta={q.data ? `${cfg.title} · ${q.data.length}` : undefined}
         actions={
           <>
-            <Button variant="default" leftSection={<IconPlus size={16} />} onClick={add}>
+            <Button variant="default" onClick={add}>
               Dodaj {cfg.noun}
             </Button>
             <Menu position="bottom-end">

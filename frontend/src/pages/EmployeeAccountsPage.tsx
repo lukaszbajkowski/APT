@@ -701,7 +701,7 @@ export function EmployeeAccountsPage() {
         title="Konta pracowników"
         meta={meta2}
         actions={
-          <Button leftSection={<IconPlus size={16} />} onClick={openPick}>
+          <Button onClick={openPick}>
             Zaproś pracowników
           </Button>
         }

@@ -139,7 +139,7 @@ services:
       - --max-port=49200
       - --use-auth-secret
       - --static-auth-secret=${APT_TURN_SECRET:-}
-      - --realm=${APT_DOMAIN:-localhost}
+      - --realm=aptid
       - --fingerprint
       - --no-cli
       - --no-tls

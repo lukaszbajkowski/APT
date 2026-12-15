@@ -21,7 +21,7 @@ import {
   IconMicrophone,
   IconMicrophoneOff,
   IconPhone,
-  IconPhoneOff,
+  IconPhoneEnd,
 } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -122,7 +122,7 @@ export function CallScreen({ staff }: { staff: boolean }) {
       transitionProps={{ duration: 0 }}
     >
       <div className="ui-call-screen">
-        <div className="ui-call-who">
+        <div className="ui-call-who" tabIndex={-1} data-autofocus>
           <div className="ui-call-avatar" aria-hidden>
             {staff ? initials(name) : "K"}
           </div>
@@ -143,7 +143,7 @@ export function CallScreen({ staff }: { staff: boolean }) {
                 tone="end"
                 onClick={() => void hangup()}
               >
-                <IconPhoneOff size={28} />
+                <IconPhoneEnd size={28} />
               </RoundButton>
               <RoundButton
                 label="Odbierz"
@@ -171,7 +171,7 @@ export function CallScreen({ staff }: { staff: boolean }) {
                 tone="end"
                 onClick={() => void hangup()}
               >
-                <IconPhoneOff size={28} />
+                <IconPhoneEnd size={28} />
               </RoundButton>
             </>
           )}
@@ -271,7 +271,7 @@ export function CallDock({ rail }: { rail: boolean }) {
         color="red"
         size="xs"
         h={36}
-        leftSection={<IconPhoneOff size={16} />}
+        leftSection={<IconPhoneEnd size={16} />}
         onClick={() => void hangup()}
       >
         Rozłącz
@@ -285,7 +285,7 @@ export function CallDock({ rail }: { rail: boolean }) {
           onClick={() => void hangup()}
           aria-label={`Rozłącz – ${c.peer!.name}`}
         >
-          <IconPhoneOff size={18} />
+          <IconPhoneEnd size={18} />
         </ActionIcon>
       </Tooltip>
     );

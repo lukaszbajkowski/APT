@@ -2734,7 +2734,12 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 .ui-typing-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
 
 /* Rozmowa głosowa (makieta „Rozmowa głosowa”, wersja F) */
-.ui-call-screen { min-height: calc(100dvh - 2 * var(--s-5)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: var(--s-7) var(--s-5) var(--s-7); text-align: center; }
+.ui-call-screen { min-height: calc(100dvh - 2 * var(--s-5)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: var(--s-6); padding: max(var(--s-7), env(safe-area-inset-top)) var(--s-5) max(var(--s-7), env(safe-area-inset-bottom)); text-align: center; }
+.ui-call-who:focus { outline: none; }
+@media (max-height: 500px) { .ui-call-screen { justify-content: center; padding-top: var(--s-4); padding-bottom: var(--s-4); } .ui-call-screen .ui-call-avatar:not(.ui-call-avatar-sm) { width: 64px; height: 64px; font-size: 18px; line-height: 24px; margin-bottom: var(--s-2); } }
+.ui-call-btn[data-pulse] { animation: ui-call-pulse 1.6s ease-out infinite; }
+@keyframes ui-call-pulse { 0% { box-shadow: 0 0 0 0 var(--mantine-primary-color-light); } 100% { box-shadow: 0 0 0 16px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ui-call-btn[data-pulse] { animation: none; } }
 .ui-call-who { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
 .ui-call-avatar { width: 96px; height: 96px; border-radius: 50%; background: var(--apt-subtle); color: var(--mantine-color-text); display: grid; place-items: center; font-size: 26px; line-height: 32px; font-weight: 600; margin-bottom: var(--s-4); border: 0; font-family: inherit; }
 .ui-call-avatar-sm { width: 40px; height: 40px; font-size: 13px; line-height: 18px; margin: 0; flex: none; }

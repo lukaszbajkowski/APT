@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { DemoFillPrompt } from "../components/Demo";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Anchor, Button, Checkbox, Group, Modal, SegmentedControl, SimpleGrid, Stack, Table, Text, Textarea, TextInput, Paper } from "@mantine/core";
+import { Alert, Anchor, Button, Checkbox, Group, Modal, SegmentedControl, SimpleGrid, Stack, Table, Text, Textarea, TextInput, Paper, VisuallyHidden } from "@mantine/core";
 import { Select } from "../components/AptSelect";
 import { notifications } from "@mantine/notifications";
 import { IconPlus } from "@tabler/icons-react";
@@ -369,7 +369,7 @@ export function EmployeeRequestsPage() {
                   <Table.Th>Start pracy</Table.Th>
                   <Table.Th>Zgłoszono</Table.Th>
                   <Table.Th>Status</Table.Th>
-                  <Table.Th />
+                  <Table.Th><VisuallyHidden>Akcje</VisuallyHidden></Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>

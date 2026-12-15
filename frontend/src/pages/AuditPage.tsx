@@ -7,12 +7,82 @@ import { IconAdjustmentsHorizontal, IconSearch } from "@tabler/icons-react";
 import { Chips, CompactEmpty, FilterSheet, ListRow, Pager, PageHead, PageTitle } from "../components/Mobile";
 import { ErrorState } from "../components/States";
 
-import { ACTION_LABELS, api, ApiError, formatDateTime, type AuditEntry, type Page } from "../api";
+import { ACTION_LABELS, api, ApiError, formatDate, formatDateTime, type AuditEntry, type Page } from "../api";
 import { Loading } from "../components/States";
 import { DateField } from "../components/DateField";
 import { useIsPhone } from "../lib/device";
 
 const PAGE_SIZE = 50;
+
+const ENTITY: Record<string, string> = {
+  employee: "pracownik",
+  user: "konto",
+  training_type: "szkolenie",
+  template: "szablon",
+  service_notice: "komunikat techniczny",
+  broadcast: "komunikat",
+  report: "raport",
+  position: "stanowisko",
+  import: "import",
+  employee_request: "zgłoszenie",
+  country: "kraj",
+  checklist: "checklista",
+  agency: "APT",
+  site_info: "dane firmy",
+  document: "dokument",
+  card: "karta",
+};
+
+const KEY: Record<string, string> = {
+  number: "nr",
+  name: "nazwa",
+  kind: "rodzaj",
+  thread: "rozmowa",
+  format: "format",
+  template: "szablon",
+  source: "źródło",
+  reason: "powód",
+  method: "sposób",
+  count: "liczba",
+  sent: "wysłano",
+  agency: "APT",
+  username: "login",
+  role: "rola",
+  list: "lista",
+  document: "dokument",
+  target: "do",
+  shared: "wspólna",
+  report: "raport",
+  lang: "język",
+  files: "pliki",
+  fields: "pola",
+  chars: "znaki",
+  subject: "temat",
+  status: "stan",
+  size: "rozmiar",
+  version: "wersja",
+  timezone: "strefa",
+  unread: "nieprzeczytane",
+  via: "przez",
+};
+
+const VALUE: Record<string, string> = { link: "link", email: "e-mail", sms: "SMS", qr: "kod QR" };
+
+/** Szczegóły wpisu po polsku: znane klucze ze słownika, wartości tak / nie, daty jak w aplikacji, reszta bez zmian. */
+function detailText(k: string, v: unknown): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (k === "days") return `${String(v)} dni`;
+  if (k === "notified") return v ? "z powiadomieniem" : "bez powiadomienia";
+  if (k === "channel") return VALUE[String(v)] ?? String(v);
+  if (k === "valid_until" || k === "termination_date") return `${k === "valid_until" ? "ważny do" : "zwolnienie"} ${formatDate(String(v))}`;
+  const val = typeof v === "boolean" ? (v ? "tak" : "nie") : typeof v === "object" ? JSON.stringify(v) : String(v);
+  return KEY[k] ? `${KEY[k]} ${val}` : `${k}: ${val}`;
+}
+
+function entityText(e: AuditEntry): string | null {
+  if (!e.entity_type) return null;
+  return `${ENTITY[e.entity_type] ?? e.entity_type} nr ${e.entity_id}`;
+}
 
 function describe(e: AuditEntry): string {
   const d = e.details ?? {};
@@ -35,8 +105,9 @@ function describe(e: AuditEntry): string {
     default:
       return e.details
         ? Object.entries(e.details)
-            .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
-            .join(", ")
+            .map(([k, v]) => detailText(k, v))
+            .filter(Boolean)
+            .join(" · ")
         : "";
   }
 }
@@ -111,7 +182,7 @@ export function AuditPage() {
                   <ListRow
                     key={e.id}
                     title={ACTION_LABELS[e.action] ?? e.action}
-                    description={[formatDateTime(e.ts), e.username ?? "—", e.entity_type ? `${e.entity_type} #${e.entity_id}` : null, extra || null].filter(Boolean).join(" · ")}
+                    description={[formatDateTime(e.ts), e.username ?? "—", entityText(e), extra || null].filter(Boolean).join(" · ")}
                   />
                 );
               })}
@@ -198,7 +269,7 @@ export function AuditPage() {
                     <Table.Td style={{ whiteSpace: "nowrap" }}>{formatDateTime(e.ts)}</Table.Td>
                     <Table.Td>{e.username ?? "—"}</Table.Td>
                     <Table.Td>{ACTION_LABELS[e.action] ?? e.action}</Table.Td>
-                    <Table.Td>{e.entity_type ? `${e.entity_type} #${e.entity_id}` : "—"}</Table.Td>
+                    <Table.Td>{entityText(e) ?? "—"}</Table.Td>
                     <Table.Td maw={360}>
                       <Text size="xs" lineClamp={2}>
                         {describe(e)}

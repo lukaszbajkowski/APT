@@ -1,0 +1,558 @@
+/**
+ * Rozmowa głosowa – widoki (makieta „Rozmowa głosowa”, wersja F):
+ * - CallScreen: pełny ekran – pracownik (dzwonienie, rozmowa) i kadry na telefonie;
+ * - CallDock: blok w menu bocznym kadr nad kontem (menu rozwinięte i zwinięte do ikon);
+ * - CallButton: „Zadzwoń” na karcie pracownika i w rozmowie;
+ * - CallHost: komunikaty (błąd mikrofonu, nieodebrana) – raz w układzie aplikacji.
+ */
+import { useEffect, useState } from "react";
+import {
+  ActionIcon,
+  Anchor,
+  Button,
+  Popover,
+  Stack,
+  Text,
+  Textarea,
+  Tooltip,
+} from "@mantine/core";
+import { notifications } from "@mantine/notifications";
+import {
+  IconMicrophone,
+  IconMicrophoneOff,
+  IconPhone,
+  IconPhoneOff,
+} from "@tabler/icons-react";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, formatDateTime } from "../api";
+import { useIsPhone } from "../lib/device";
+import { ListRow, Section, SectionHead } from "./Mobile";
+import { Modal } from "./AptDrawer";
+import {
+  answer,
+  callDuration,
+  hangup,
+  saveNote,
+  startCall,
+  toggleMute,
+  useCall,
+  type CallPeer,
+} from "../lib/call";
+
+function useNow(on: boolean) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [on]);
+  return now;
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+function statusText(
+  phase: string,
+  startedAt: number | null,
+  now: number,
+  staff: boolean,
+): string {
+  if (phase === "connecting") return "Łączenie…";
+  if (phase === "outgoing") return "Dzwonię…";
+  if (phase === "incoming") return staff ? "Dzwoni" : "Dzwonią do Ciebie";
+  return `W rozmowie · ${callDuration(startedAt, now)}`;
+}
+
+function RoundButton({
+  label,
+  onClick,
+  tone,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  tone: "ok" | "end" | "plain";
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="ui-call-act">
+      <button
+        type="button"
+        className="ui-call-btn"
+        data-tone={tone}
+        onClick={onClick}
+        aria-label={label}
+      >
+        {children}
+      </button>
+      <span aria-hidden>{label}</span>
+    </div>
+  );
+}
+
+/** Pełny ekran rozmowy (pracownik; kadry na telefonie). */
+export function CallScreen({ staff }: { staff: boolean }) {
+  const c = useCall();
+  const now = useNow(c.phase === "active");
+  const open = c.phase !== "idle";
+  const name = staff ? (c.peer?.name ?? "") : "Kadry";
+  const title =
+    c.phase === "incoming"
+      ? "Kadry dzwonią"
+      : staff
+        ? name
+        : "Rozmowa z kadrami";
+  return (
+    <Modal
+      opened={open}
+      onClose={() => undefined}
+      fullScreen
+      withCloseButton={false}
+      closeOnEscape={false}
+      closeOnClickOutside={false}
+      aria-label={title}
+      transitionProps={{ duration: 0 }}
+    >
+      <div className="ui-call-screen">
+        <div className="ui-call-who">
+          <div className="ui-call-avatar" aria-hidden>
+            {staff ? initials(name) : "K"}
+          </div>
+          <Text component="h2" size="xl" fw={600} m={0}>
+            {title}
+          </Text>
+          <Text c="dimmed" aria-live="polite">
+            {c.phase === "incoming"
+              ? "Rozmowa głosowa w aplikacji"
+              : statusText(c.phase, c.startedAt, now, staff)}
+          </Text>
+        </div>
+        <div className="ui-call-actions">
+          {c.phase === "incoming" ? (
+            <>
+              <RoundButton
+                label="Odrzuć"
+                tone="end"
+                onClick={() => void hangup()}
+              >
+                <IconPhoneOff size={28} />
+              </RoundButton>
+              <RoundButton
+                label="Odbierz"
+                tone="ok"
+                onClick={() => void answer()}
+              >
+                <IconPhone size={28} />
+              </RoundButton>
+            </>
+          ) : (
+            <>
+              <RoundButton
+                label={c.muted ? "Włącz mikrofon" : "Wycisz"}
+                tone="plain"
+                onClick={toggleMute}
+              >
+                {c.muted ? (
+                  <IconMicrophoneOff size={26} />
+                ) : (
+                  <IconMicrophone size={26} />
+                )}
+              </RoundButton>
+              <RoundButton
+                label="Rozłącz"
+                tone="end"
+                onClick={() => void hangup()}
+              >
+                <IconPhoneOff size={28} />
+              </RoundButton>
+            </>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function NoteDialog({
+  id,
+  opened,
+  onClose,
+}: {
+  id: number | null;
+  opened: boolean;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal opened={opened} onClose={onClose} title="Notatka z rozmowy">
+      <Stack gap="md">
+        <Textarea
+          label="Notatka"
+          description="Widzą ją tylko kadry, na karcie pracownika."
+          autosize
+          minRows={4}
+          maxLength={2000}
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+          data-autofocus
+        />
+        <Button
+          loading={busy}
+          onClick={() => {
+            if (!id) return;
+            setBusy(true);
+            saveNote(id, text)
+              .then(() => {
+                notifications.show({
+                  color: "green",
+                  message: "Notatka zapisana.",
+                });
+                onClose();
+              })
+              .catch((e: Error) =>
+                notifications.show({ color: "red", message: e.message }),
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          Zapisz notatkę
+        </Button>
+      </Stack>
+    </Modal>
+  );
+}
+
+/** Blok rozmowy w menu bocznym kadr (komputer i tablet). */
+export function CallDock({ rail }: { rail: boolean }) {
+  const c = useCall();
+  const now = useNow(c.phase === "active");
+  const [note, setNote] = useState<number | null>(null);
+  const live =
+    c.phase === "connecting" || c.phase === "outgoing" || c.phase === "active";
+  const noteDialog = (
+    <NoteDialog
+      id={note}
+      opened={note !== null}
+      onClose={() => setNote(null)}
+    />
+  );
+  if (!live || !c.peer) return noteDialog;
+  const status = statusText(c.phase, c.startedAt, now, true);
+  const card = `/pracownicy/${c.peer.employeeId}`;
+  const mute = (
+    <Tooltip label={c.muted ? "Włącz mikrofon" : "Wycisz"} withArrow>
+      <ActionIcon
+        variant="default"
+        size={36}
+        onClick={toggleMute}
+        aria-label={c.muted ? "Włącz mikrofon" : "Wycisz"}
+        aria-pressed={c.muted}
+      >
+        {c.muted ? (
+          <IconMicrophoneOff size={18} />
+        ) : (
+          <IconMicrophone size={18} />
+        )}
+      </ActionIcon>
+    </Tooltip>
+  );
+  const end = (label: boolean) =>
+    label ? (
+      <Button
+        color="red"
+        size="xs"
+        h={36}
+        leftSection={<IconPhoneOff size={16} />}
+        onClick={() => void hangup()}
+      >
+        Rozłącz
+      </Button>
+    ) : (
+      <Tooltip label="Rozłącz" withArrow position="right">
+        <ActionIcon
+          color="red"
+          variant="filled"
+          size={36}
+          onClick={() => void hangup()}
+          aria-label={`Rozłącz – ${c.peer!.name}`}
+        >
+          <IconPhoneOff size={18} />
+        </ActionIcon>
+      </Tooltip>
+    );
+  if (rail)
+    return (
+      <div
+        className="ui-call-dock"
+        data-rail
+        role="region"
+        aria-label={`Rozmowa głosowa – ${c.peer.name}`}
+      >
+        <Popover position="right-end" withArrow shadow="md">
+          <Popover.Target>
+            <button
+              type="button"
+              className="ui-call-avatar ui-call-avatar-sm"
+              data-live
+              aria-label={`${c.peer.name} – szczegóły rozmowy`}
+            >
+              {initials(c.peer.name)}
+            </button>
+          </Popover.Target>
+          <Popover.Dropdown>
+            <Stack gap={4}>
+              <Text size="sm" fw={600}>
+                {c.peer.name}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {status}
+              </Text>
+              <Anchor component={Link} to={card} size="sm">
+                Karta pracownika
+              </Anchor>
+              {c.id && (
+                <Anchor
+                  component="button"
+                  type="button"
+                  size="sm"
+                  onClick={() => setNote(c.id)}
+                >
+                  Notatka z rozmowy
+                </Anchor>
+              )}
+            </Stack>
+          </Popover.Dropdown>
+        </Popover>
+        <Text size="xs" className="ui-call-time">
+          {c.phase === "active" ? callDuration(c.startedAt, now) : "…"}
+        </Text>
+        {mute}
+        {end(false)}
+        {noteDialog}
+      </div>
+    );
+  return (
+    <div
+      className="ui-call-dock"
+      role="region"
+      aria-label={`Rozmowa głosowa – ${c.peer.name}`}
+    >
+      <div className="ui-call-dock-who">
+        <span
+          className="ui-call-avatar ui-call-avatar-sm"
+          data-live
+          aria-hidden
+        >
+          {initials(c.peer.name)}
+        </span>
+        <div style={{ minWidth: 0 }}>
+          <Text size="sm" fw={600} truncate>
+            {c.peer.name}
+          </Text>
+          <Text size="xs" c="dimmed" aria-live="polite">
+            {status}
+          </Text>
+        </div>
+      </div>
+      <Text size="xs">
+        <Anchor component={Link} to={card} size="xs">
+          Karta
+        </Anchor>
+        {c.id && (
+          <>
+            {" · "}
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              onClick={() => setNote(c.id)}
+            >
+              Notatka
+            </Anchor>
+          </>
+        )}
+      </Text>
+      <div className="ui-call-dock-actions">
+        {mute}
+        {end(true)}
+      </div>
+      {noteDialog}
+    </div>
+  );
+}
+
+/** „Zadzwoń” – kadry, na karcie pracownika i w rozmowie. */
+export function CallButton({
+  peer,
+  size,
+  fullWidth,
+}: {
+  peer: CallPeer;
+  size?: string;
+  fullWidth?: boolean;
+}) {
+  const c = useCall();
+  return (
+    <Button
+      variant="default"
+      size={size}
+      fullWidth={fullWidth}
+      leftSection={<IconPhone size={16} />}
+      disabled={c.phase !== "idle"}
+      onClick={() => void startCall(peer)}
+    >
+      Zadzwoń
+    </Button>
+  );
+}
+
+/** Komunikaty po rozmowie – raz w układzie aplikacji. */
+export function CallHost() {
+  const c = useCall();
+  useEffect(() => {
+    if (c.error) notifications.show({ color: "red", message: c.error });
+  }, [c.error]);
+  useEffect(() => {
+    if (!c.ended) return;
+    const msg = {
+      missed: "Nikt nie odebrał.",
+      declined: "Rozmowa odrzucona.",
+      failed: "Połączenie przerwane.",
+    }[c.ended.status];
+    if (msg) notifications.show({ message: msg });
+  }, [c.ended]);
+  return null;
+}
+
+type CallRow = {
+  id: number;
+  status: string;
+  started_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+  staff_name: string | null;
+  note: string | null;
+};
+
+function rowTitle(r: CallRow): string {
+  if (r.status === "missed") return "Nieodebrana";
+  if (r.status === "declined") return "Odrzucona";
+  if (r.status === "ringing" || r.status === "active") return "W trakcie";
+  if (!r.answered_at || !r.ended_at) return "Rozmowa";
+  const s = Math.max(
+    0,
+    Math.round((Date.parse(r.ended_at) - Date.parse(r.answered_at)) / 1000),
+  );
+  return s < 60
+    ? `Rozmowa · ${s} s`
+    : `Rozmowa · ${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
+/** Rozmowy głosowe na karcie pracownika (tylko kadry). Bez rozmów – sekcji nie ma. */
+export function CallsCard({ employeeId }: { employeeId: number }) {
+  const mobile = useIsPhone();
+  const c = useCall();
+  const [edit, setEdit] = useState<CallRow | null>(null);
+  const [text, setText] = useState("");
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["voice-calls", employeeId],
+    queryFn: () => api<CallRow[]>(`/live/calls?employee_id=${employeeId}`),
+  });
+  useEffect(() => {
+    if (c.phase === "idle")
+      void qc.invalidateQueries({ queryKey: ["voice-calls", employeeId] });
+  }, [c.phase, qc, employeeId]);
+  const save = useMutation({
+    mutationFn: () => saveNote(edit!.id, text),
+    onSuccess: () => {
+      setEdit(null);
+      void qc.invalidateQueries({ queryKey: ["voice-calls", employeeId] });
+    },
+    onError: (e: Error) =>
+      notifications.show({ color: "red", message: e.message }),
+  });
+  if (!q.data?.length) return null;
+  const open = (r: CallRow) => {
+    setText(r.note ?? "");
+    setEdit(r);
+  };
+  const dialog = (
+    <Modal
+      opened={!!edit}
+      onClose={() => setEdit(null)}
+      title="Notatka z rozmowy"
+    >
+      <Stack gap="md">
+        <Textarea
+          label="Notatka"
+          description="Widzą ją tylko kadry."
+          autosize
+          minRows={4}
+          maxLength={2000}
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+          data-autofocus
+        />
+        <Button loading={save.isPending} onClick={() => save.mutate()}>
+          Zapisz notatkę
+        </Button>
+      </Stack>
+    </Modal>
+  );
+  const meta = (r: CallRow) =>
+    [formatDateTime(r.started_at), r.staff_name].filter(Boolean).join(" · ");
+  if (mobile)
+    return (
+      <Section title="Rozmowy">
+        {q.data.map((r) => (
+          <ListRow
+            key={r.id}
+            title={rowTitle(r)}
+            description={[meta(r), r.note].filter(Boolean).join(" · ")}
+            onClick={() => open(r)}
+          />
+        ))}
+        {dialog}
+      </Section>
+    );
+  return (
+    <section className="ui-dsec">
+      <SectionHead title="Rozmowy" />
+      <div className="ui-dlist">
+        {q.data.map((r) => (
+          <div key={r.id} className="ui-drow">
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="ui-drow-title">{rowTitle(r)}</div>
+              <div className="ui-drow-meta">{meta(r)}</div>
+              {r.note && (
+                <Text size="sm" mt={4}>
+                  {r.note}
+                </Text>
+              )}
+            </div>
+            <Anchor
+              component="button"
+              type="button"
+              size="sm"
+              fw={600}
+              onClick={() => open(r)}
+            >
+              {r.note ? "Zmień notatkę" : "Dodaj notatkę"}
+            </Anchor>
+          </div>
+        ))}
+      </div>
+      {dialog}
+    </section>
+  );
+}

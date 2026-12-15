@@ -48,6 +48,9 @@ services:
       APT_SIGN_LINK_HOURS: ${APT_SIGN_LINK_HOURS:-72}
       # tryb demo: domena piaskownicy – administrator widzi „Otwórz tryb demo” (pusta = wyłączony)
       APT_DEMO_DOMAIN: ${APT_DEMO_DOMAIN:-}
+      # rozmowy głosowe: adresy serwera TURN i wspólny sekret (puste = bez TURN, połączenie bezpośrednie)
+      APT_TURN_URLS: ${APT_TURN_URLS:-}
+      APT_TURN_SECRET: ${APT_TURN_SECRET:-}
     volumes:
       - appdata:/app/data
     # sieć demo: piaskownica sprawdza tu jednorazową przepustkę administratora (tylko API, bez bazy)
@@ -120,6 +123,33 @@ services:
     volumes:
       - demodata:/app/data
     networks: [demo]
+
+  # Rozmowy głosowe: serwer TURN (coturn) – przekazuje dźwięk, gdy strony nie połączą się bezpośrednio
+  # (np. telefon w sieci komórkowej). Włącza COMPOSE_PROFILES=rozmowy (obok innych, po przecinku), APT_TURN_SECRET
+  # i APT_TURN_URLS w .env. Porty w zaporze: 3478 UDP i TCP oraz 49160–49200 UDP. Bez nagrywania – tylko przekaz.
+  turn:
+    image: coturn/coturn:4.6.3
+    profiles: ["rozmowy"]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${APT_TURN_SECRET:-}
+      - --realm=${APT_DOMAIN:-localhost}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --log-file=stdout
 
 volumes:
   pgdata:

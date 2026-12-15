@@ -63,6 +63,7 @@ import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
 import { SheetHandle } from "./Mobile";
+import { CallDock, CallHost, CallScreen } from "./VoiceCall";
 import { Tour, startTour } from "./Tour";
 import { PageHelpButton, PageTourHint, TourCards } from "./TourCards";
 import { ExercisePanel } from "./DemoTraining";
@@ -461,6 +462,8 @@ function AppLayoutInner() {
         </AppShell.Header>
       )}
 
+      <CallHost />
+      {(hasRole("employee") || mobile) && <CallScreen staff={!hasRole("employee")} />}
       <AppShell.Navbar p={rail ? 8 : "sm"} className="ui-nav" data-rail={rail || undefined}>
         {rail ? (
           <>
@@ -475,6 +478,7 @@ function AppLayoutInner() {
               <RailList items={items} path={location.pathname} />
             </AppShell.Section>
             <AppShell.Section pt={8} className="ui-rail-foot">
+              {!hasRole("employee") && <CallDock rail />}
               <AccountMenu compact rail navPref={navPref} />
               {!tight && (
                 <Tooltip label="Rozwiń menu" position="right" withArrow>
@@ -506,6 +510,7 @@ function AppLayoutInner() {
           {navList()}
         </AppShell.Section>
         <AppShell.Section pt="xs" style={{ borderTop: "1px solid var(--apt-line)" }}>
+          {!hasRole("employee") && <CallDock rail={false} />}
           <Group gap={4} wrap="nowrap" align="center">
             <Box style={{ flex: 1, minWidth: 0 }}>
               <AccountMenu navPref={navPref} />

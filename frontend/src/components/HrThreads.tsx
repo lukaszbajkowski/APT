@@ -13,6 +13,7 @@ import { api, errorText, shortTime, type DictionaryItem, type Employee } from ".
 import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
+import { CallButton } from "./VoiceCall";
 import { sendTyping, useLive, useLiveInterval } from "../lib/live";
 import { useDraft } from "../lib/draft";
 import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
@@ -979,6 +980,9 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         )}
         {t && ready && (
           <Group gap={8} wrap="nowrap" style={{ flex: "none" }} className="ui-chat-in">
+            {staff && t.employee_id && t.employee_name && (
+              <CallButton size="xs" peer={{ employeeId: t.employee_id, name: t.employee_name, meta: t.employee_number ?? undefined }} />
+            )}
             {staff ? (
               t.status !== "done" ? (
                 <Button size="xs" variant="default" loading={setStatus.isPending} onClick={() => setStatus.mutate("done")}>

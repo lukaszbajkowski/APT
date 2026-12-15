@@ -1,9 +1,21 @@
-import { AsYouType, getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
+import {
+  AsYouType,
+  getCountries,
+  getCountryCallingCode,
+  parsePhoneNumberFromString,
+  type CountryCode,
+} from "libphonenumber-js";
 import { dateTimeText, shortTimeText } from "./lib/time";
 // Cienka warstwa nad fetch: ciasteczko sesji idzie automatycznie,
 // token CSRF dodajemy do każdego żądania zmieniającego dane.
 
-export type Role = "admin" | "hr" | "manager" | "viewer" | "agency" | "employee";
+export type Role =
+  | "admin"
+  | "hr"
+  | "manager"
+  | "viewer"
+  | "agency"
+  | "employee";
 
 export interface Scope {
   agency_id: number | null;
@@ -120,7 +132,13 @@ export interface DuplicateRef {
   termination_date?: string | null;
 }
 
-export type FieldType = "text" | "textarea" | "date" | "select" | "checkbox" | "number";
+export type FieldType =
+  | "text"
+  | "textarea"
+  | "date"
+  | "select"
+  | "checkbox"
+  | "number";
 
 export interface TemplateField {
   key: string;
@@ -263,7 +281,12 @@ export class ApiError extends Error {
   code?: string;
   data?: Record<string, unknown>;
 
-  constructor(status: number, message: string, code?: string, data?: Record<string, unknown>) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    data?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
@@ -322,7 +345,11 @@ function errorMessage(
   if (typeof detail === "string") return { message: detail };
   if (detail && typeof detail === "object" && "message" in detail) {
     const d = detail as { message: string; code?: string };
-    return { message: d.message, code: d.code, data: detail as Record<string, unknown> };
+    return {
+      message: d.message,
+      code: d.code,
+      data: detail as Record<string, unknown>,
+    };
   }
   if (Array.isArray(detail)) {
     const items = detail as { msg?: string; loc?: unknown[] }[];
@@ -332,10 +359,13 @@ function errorMessage(
     const fields: Record<string, string> = {};
     for (const it of items) {
       const key = it.loc?.[it.loc.length - 1];
-      if (typeof key === "string" && it.msg && !(key in fields)) fields[key] = it.msg.replace(/^Value error, /, "");
+      if (typeof key === "string" && it.msg && !(key in fields))
+        fields[key] = it.msg.replace(/^Value error, /, "");
     }
     return {
-      message: msg ? `Niepoprawne dane: ${msg}` : "Niepoprawne dane w formularzu.",
+      message: msg
+        ? `Niepoprawne dane: ${msg}`
+        : "Niepoprawne dane w formularzu.",
       data: { fields },
     };
   }
@@ -401,7 +431,10 @@ const DOWN_STATUSES = new Set([502, 503, 504]);
 /** Czy serwer odpowiada (bez logowania, bez CSRF). */
 export async function probeServer(): Promise<boolean> {
   try {
-    const res = await fetch("/api/health", { cache: "no-store", credentials: "same-origin" });
+    const res = await fetch("/api/health", {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
     return res.ok;
   } catch {
     return false;
@@ -417,7 +450,10 @@ async function request(input: string, init: RequestInit): Promise<Response> {
   } catch {
     // przy działającym internecie sprawdzamy, czy to serwer – a nie chwilowa utrata zasięgu
     if (navigator.onLine && !(await probeServer())) setServerDown(true);
-    throw new ApiError(0, "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie – nic nie zostało zmienione.");
+    throw new ApiError(
+      0,
+      "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie – nic nie zostało zmienione.",
+    );
   } finally {
     done();
   }
@@ -430,7 +466,8 @@ export async function api<T>(
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
   if (accountId !== null) headers["X-APT-Account"] = String(accountId);
-  if (linkAccess && path.startsWith("/data-link/")) headers["X-Link-Access"] = linkAccess;
+  if (linkAccess && path.startsWith("/data-link/"))
+    headers["X-Link-Access"] = linkAccess;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
@@ -438,16 +475,27 @@ export async function api<T>(
     method,
     headers,
     credentials: "same-origin",
-    body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+    body:
+      options.form ??
+      (options.body !== undefined ? JSON.stringify(options.body) : undefined),
   });
 
   if (res.status === 204) return undefined as T;
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const { message, code, data: extra } = errorMessage(data?.detail, res.status);
-    if (res.status === 401 && path !== "/auth/login" && onUnauthorized) onUnauthorized();
-    if (res.status === 403 && code === "mfa_setup_required" && window.location.pathname !== MFA_PATH) {
+    const {
+      message,
+      code,
+      data: extra,
+    } = errorMessage(data?.detail, res.status);
+    if (res.status === 401 && path !== "/auth/login" && onUnauthorized)
+      onUnauthorized();
+    if (
+      res.status === 403 &&
+      code === "mfa_setup_required" &&
+      window.location.pathname !== MFA_PATH
+    ) {
       window.location.assign(MFA_PATH);
     }
     throw new ApiError(res.status, message, code, extra);
@@ -457,14 +505,31 @@ export async function api<T>(
 
 /** POST zwracający plik (np. PDF) – zapisuje go na dysku użytkownika. */
 /** Zgłoszenie błędu przeglądarki do „Stan systemu → Błędy” – po cichu: bez wylogowania przy 401 i bez powiadomień. */
-export function reportClientError(body: { kind: string; message: string; path: string }): void {
+export function reportClientError(body: {
+  kind: string;
+  message: string;
+  path: string;
+}): void {
   if (!csrfToken) return; // niezalogowany – serwer i tak by odrzucił
-  const headers: Record<string, string> = { "Content-Type": "application/json", "X-CSRF-Token": csrfToken };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-CSRF-Token": csrfToken,
+  };
   if (accountId !== null) headers["X-APT-Account"] = String(accountId);
-  fetch("/api/client-errors", { method: "POST", headers, credentials: "same-origin", body: JSON.stringify(body), keepalive: true }).catch(() => undefined);
+  fetch("/api/client-errors", {
+    method: "POST",
+    headers,
+    credentials: "same-origin",
+    body: JSON.stringify(body),
+    keepalive: true,
+  }).catch(() => undefined);
 }
 
-export async function apiDownload(path: string, body: unknown, fallbackName: string): Promise<void> {
+export async function apiDownload(
+  path: string,
+  body: unknown,
+  fallbackName: string,
+): Promise<void> {
   const headers: Record<string, string> = {};
   if (accountId !== null) headers["X-APT-Account"] = String(accountId);
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -477,7 +542,11 @@ export async function apiDownload(path: string, body: unknown, fallbackName: str
   });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    const { message, code, data: extra } = errorMessage(data?.detail, res.status);
+    const {
+      message,
+      code,
+      data: extra,
+    } = errorMessage(data?.detail, res.status);
     if (res.status === 401 && onUnauthorized) onUnauthorized();
     throw new ApiError(res.status, message, code, extra);
   }
@@ -595,6 +664,7 @@ export const ACTION_LABELS: Record<string, string> = {
   hr_thread_started_by_staff: "Rozmowa rozpoczęta przez kadry",
   signature_removed: "Usunięcie podpisu",
   employee_purged: "Trwałe usunięcie danych pracownika (retencja)",
+  voice_call: "Rozmowa głosowa w aplikacji",
   retention_purge: "Usunięcie danych po okresie przechowywania",
   retention_hold_set: "Wstrzymanie usunięcia danych",
   retention_hold_cleared: "Zniesienie wstrzymania usunięcia",
@@ -604,7 +674,8 @@ export const ACTION_LABELS: Record<string, string> = {
   passkey_renamed: "Zmiana nazwy klucza dostępu",
   passkey_reauth_failed: "Nieudane potwierdzenie przed dodaniem klucza",
   employee_account_invited: "Zaproszenie do konta pracownika",
-  employee_account_invite_cancelled: "Anulowanie zaproszenia do konta pracownika",
+  employee_account_invite_cancelled:
+    "Anulowanie zaproszenia do konta pracownika",
   employee_device_link: "Link „dodaj urządzenie” dla pracownika",
   employee_device_added: "Pracownik dodał klucz na nowym urządzeniu",
   employee_account_activated: "Aktywacja konta pracownika",
@@ -676,7 +747,19 @@ export const FIELD_LABELS: Record<string, string> = {
   notes: "uwagi",
 };
 
-const MAIN_COUNTRY: Record<string, CountryCode> = { "1": "US", "7": "RU", "44": "GB", "47": "NO", "61": "AU", "212": "MA", "262": "RE", "290": "SH", "358": "FI", "590": "GP", "599": "CW" };
+const MAIN_COUNTRY: Record<string, CountryCode> = {
+  "1": "US",
+  "7": "RU",
+  "44": "GB",
+  "47": "NO",
+  "61": "AU",
+  "212": "MA",
+  "262": "RE",
+  "290": "SH",
+  "358": "FI",
+  "590": "GP",
+  "599": "CW",
+};
 
 /** Numer jak na serwerze: „+…”/„00…” → kierunkowy z numeru, bez kierunkowego → Polska. */
 function phoneE164(value: string): string {
@@ -714,7 +797,11 @@ export function phoneCountry(value: string | null | undefined): string | null {
   // Kierunkowy wspólny dla kilku krajów, a numer jeszcze niepełny – flaga głównego kraju.
   const cc = t.getCallingCode();
   if (!cc) return null;
-  return MAIN_COUNTRY[cc] ?? getCountries().find((c) => getCountryCallingCode(c) === cc) ?? null;
+  return (
+    MAIN_COUNTRY[cc] ??
+    getCountries().find((c) => getCountryCallingCode(c) === cc) ??
+    null
+  );
 }
 
 export function formatDate(value: string | null): string {
@@ -789,7 +876,15 @@ export interface TrainingType {
   in_use: number;
 }
 
-export type TrainingStatus = "valid" | "expiring" | "expired" | "none" | "completed" | "planned" | "in_progress" | "overdue";
+export type TrainingStatus =
+  | "valid"
+  | "expiring"
+  | "expired"
+  | "none"
+  | "completed"
+  | "planned"
+  | "in_progress"
+  | "overdue";
 
 export interface Training {
   id: number;
@@ -832,7 +927,10 @@ export interface ExpiringTraining {
   status: TrainingStatus;
 }
 
-export const TRAINING_STATUS: Record<TrainingStatus, { label: string; color: string }> = {
+export const TRAINING_STATUS: Record<
+  TrainingStatus,
+  { label: string; color: string }
+> = {
   valid: { label: "Ważne", color: "teal" },
   expiring: { label: "Kończy się", color: "orange" },
   expired: { label: "Wygasło", color: "red" },

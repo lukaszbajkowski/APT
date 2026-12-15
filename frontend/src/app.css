@@ -2732,3 +2732,22 @@ h1.ui-present-title{font-size:26px;line-height:32px;font-weight:700;margin:var(-
 @keyframes ui-typing { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ui-typing i { animation: none; opacity: 0.6; } }
 .ui-typing-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+
+/* Rozmowa głosowa (makieta „Rozmowa głosowa”, wersja F) */
+.ui-call-screen { min-height: calc(100dvh - 2 * var(--s-5)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: var(--s-7) var(--s-5) var(--s-7); text-align: center; }
+.ui-call-who { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
+.ui-call-avatar { width: 96px; height: 96px; border-radius: 50%; background: var(--apt-subtle); color: var(--mantine-color-text); display: grid; place-items: center; font-size: 26px; line-height: 32px; font-weight: 600; margin-bottom: var(--s-4); border: 0; font-family: inherit; }
+.ui-call-avatar-sm { width: 40px; height: 40px; font-size: 13px; line-height: 18px; margin: 0; flex: none; }
+.ui-call-avatar[data-live] { box-shadow: 0 0 0 2px var(--mantine-color-red-filled); }
+button.ui-call-avatar { cursor: pointer; }
+.ui-call-actions { display: flex; gap: var(--s-7); justify-content: center; }
+.ui-call-act { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); font-size: 13px; line-height: 18px; }
+.ui-call-btn { width: 64px; height: 64px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--apt-subtle); color: var(--mantine-color-text); }
+.ui-call-btn[data-tone="ok"] { background: var(--mantine-primary-color-filled); color: var(--mantine-primary-color-contrast); }
+.ui-call-btn[data-tone="end"] { background: var(--mantine-color-red-filled); color: var(--mantine-color-white); }
+.ui-call-btn:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 3px; }
+.ui-call-dock { margin-bottom: var(--s-3); padding: var(--s-3); border: 1px solid var(--apt-line); border-radius: 12px; background: var(--mantine-color-body); display: flex; flex-direction: column; gap: var(--s-3); }
+.ui-call-dock[data-rail] { width: 48px; padding: var(--s-3) 0; align-items: center; gap: var(--s-2); margin: 0 auto var(--s-2); }
+.ui-call-dock-who { display: flex; align-items: center; gap: var(--s-2); }
+.ui-call-dock-actions { display: flex; gap: var(--s-2); justify-content: space-between; }
+.ui-call-time { font-variant-numeric: tabular-nums; }

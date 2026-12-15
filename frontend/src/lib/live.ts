@@ -6,6 +6,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { api, withAcct } from "../api";
+import { onCallEvent } from "./call";
 
 type Typing = { staff: boolean; name: string | null; until: number };
 type State = { connected: boolean; staffOnline: boolean; typing: Record<number, Typing> };
@@ -33,13 +34,14 @@ export function useLiveConnection(enabled: boolean, qc: QueryClient, key: string
     es.onopen = () => set({ connected: true });
     es.onerror = () => set({ connected: false }); // przeglądarka sama łączy się ponownie
     es.onmessage = (e) => {
-      let ev: { t: string; staff?: boolean; thread?: number; name?: string | null };
+      let ev: { t: string; staff?: boolean; thread?: number; name?: string | null; kind?: string; id?: number };
       try {
         ev = JSON.parse(e.data);
       } catch {
         return;
       }
-      if (ev.t === "msg") {
+      if (ev.t === "call") onCallEvent(ev);
+      else if (ev.t === "msg") {
         qc.invalidateQueries({ predicate: (q) => MSG_KEYS.has(String(q.queryKey[0])) });
         set({ typing: {} }); // wiadomość wysłana – „pisze…” znika
       } else if (ev.t === "presence") set({ staffOnline: !!ev.staff });

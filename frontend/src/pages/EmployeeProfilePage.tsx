@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CallButton, CallsCard } from "../components/VoiceCall";
+import { startCall } from "../lib/call";
 import {
   ActionIcon,
   Alert,
@@ -28,6 +30,7 @@ import {
   IconUserCheck,
   IconTrash,
   IconMessage,
+  IconPhone,
   IconAlertTriangle,
   IconChevronRight,
 } from "@tabler/icons-react";
@@ -157,6 +160,11 @@ export function EmployeeProfilePage() {
   const { hasRole } = useAuth();
   const staff = hasRole("admin", "hr");
   const canEdit = hasRole("admin", "hr", "manager");
+  const callAccount = useQuery({
+    queryKey: ["account", Number(id)],
+    queryFn: () => api<{ exists: boolean; active: boolean }>(`/employees/${id}/account`),
+    enabled: staff && !!id,
+  });
   const isAgency = hasRole("agency");
   const [editPart, setEditPart] = useState<"dane" | "zatrudnienie" | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
@@ -384,6 +392,8 @@ export function EmployeeProfilePage() {
       {canEdit && <PrintCardsModal ids={[e.id]} opened={printOpen} onClose={() => setPrintOpen(false)} />}
     </>
   );
+  const callPeer = { employeeId: e.id, name: `${e.last_name} ${e.first_name}`, meta: e.number_display };
+  const canCall = staff && e.status === "active" && !!callAccount.data?.exists && !!callAccount.data?.active;
   const sex = e.sex === "K" ? "kobieta" : e.sex === "M" ? "mężczyzna" : "—";
 
   if (mobile) {
@@ -394,6 +404,8 @@ export function EmployeeProfilePage() {
         icon: <IconMessage size={20} />,
         onClick: () => navigate(`/wiadomosci?do=${e.id}&nazwa=${encodeURIComponent(`${e.last_name} ${e.first_name} (${e.number})`)}`),
       });
+    if (canCall)
+      moreActions.push({ label: "Zadzwoń", description: "Rozmowa głosowa w aplikacji.", icon: <IconPhone size={20} />, onClick: () => void startCall(callPeer) });
     if (staff && e.status === "active")
       moreActions.push({ label: "Przenieś do archiwum", description: "Zwolnienie – utworzy checklistę odejścia.", icon: <IconArchive size={20} />, onClick: () => setTerminateOpen(true) });
     if (staff && e.status !== "active") {
@@ -594,6 +606,7 @@ export function EmployeeProfilePage() {
                   <>
             <Stack gap="lg">
               <TimelineCard employee={e} />
+              {staff && <CallsCard employeeId={e.id} />}
               {historyCard}
             </Stack>
                   </>
@@ -663,6 +676,7 @@ export function EmployeeProfilePage() {
               Napisz
             </Button>
           )}
+          {canCall && <CallButton peer={callPeer} />}
           {canEdit && (
             <Button variant="default" onClick={() => setPrintOpen(true)}>
               Drukuj kartę
@@ -708,6 +722,7 @@ export function EmployeeProfilePage() {
           {hasRole("admin", "hr") && <PermitsCard employee={e} />}
           {!isAgency && <MentorProgramsCard employee={e} />}
           {!isAgency && <TimelineCard employee={e} />}
+          {staff && <CallsCard employeeId={e.id} />}
         </div>
         <aside className="ui-detail-side">
           <section className="ui-dsec">

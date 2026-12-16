@@ -2044,6 +2044,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   const [openId, setOpenId] = useUrlOpen();
   const [composing, setComposing] = useState(!!preset || !!presetList);
   const [q, setQ] = useState("");
+  const msgTab = useAuth().me?.prefs?.msg_tab;
   const [status, setStatus] = useState("");
   const [view, setView] = useUrlTab("widok", ["active", "archive"] as const, "active");
   const [, setUrl] = useSearchParams();
@@ -2118,7 +2119,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
   });
   // komputer: na start „Nowe”, a gdy nowych nie ma – „W toku” (bez osobnego „Wszystkie”)
   useEffect(() => {
-    if (staff && !mobile && view === "active" && status === "" && deskCounts.data) setStatus(deskCounts.data.new ? "new" : "in_progress");
+    if (staff && !mobile && view === "active" && status === "" && deskCounts.data) setStatus(msgTab ?? (deskCounts.data.new ? "new" : "in_progress"));
   }, [staff, mobile, view, status, deskCounts.data]);
   const oldestNew = [...(newRows.data ?? [])].sort((x, y) => (x.updated_at < y.updated_at ? -1 : 1))[0];
   // wąski obszar na komputerze (< 880 px, ten sam próg co Checklisty): lista albo rozmowa, nie obie ściśnięte

@@ -323,6 +323,8 @@ class PrefsIn(BaseModel):
 
     # pasek u dołu (komputer): wielkość, powiększanie, przezroczystość 0–100, podpisy, ikony na pasku
     density: Literal["comfortable", "compact"] | None = None
+    # Wiadomości (kadry): zakładka po wejściu; brak = automatycznie
+    msg_tab: Literal["new", "in_progress", "done"] | None = None
     dock_size: int | None = Field(default=None, ge=0, le=100)
     dock_mag: int | None = Field(default=None, ge=0, le=100)
     dock_alpha: int | None = Field(default=None, ge=0, le=100)

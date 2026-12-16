@@ -289,3 +289,5 @@ def test_prefs_density(client, make_user):
     r = client.patch("/api/auth/prefs", json={"density": "compact"})
     assert r.status_code == 200 and r.json()["density"] == "compact"
     assert client.patch("/api/auth/prefs", json={"density": "tiny"}).status_code == 422
+    assert client.patch("/api/auth/prefs", json={"msg_tab": "in_progress"}).json()["msg_tab"] == "in_progress"
+    assert client.patch("/api/auth/prefs", json={"msg_tab": "archive"}).status_code == 422

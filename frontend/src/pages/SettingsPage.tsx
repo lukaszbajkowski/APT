@@ -118,6 +118,40 @@ export function SettingsPage() {
       />
     ),
   });
+  if (!phone && me && hasRole("admin", "hr"))
+    sections.push({
+      key: "msgtab",
+      title: t("Wiadomości – zakładka na start"),
+      desc: t(
+        "Która zakładka otwiera się po wejściu do Wiadomości. „Automatycznie” – „Bez odpowiedzi”, gdy coś czeka, inaczej „W toku”.",
+      ),
+      body: (
+        <Select
+          size={size}
+          aria-label={t("Zakładka na start")}
+          allowDeselect={false}
+          value={me.prefs?.msg_tab ?? "auto"}
+          data={[
+            { value: "auto", label: t("Automatycznie") },
+            { value: "new", label: t("Bez odpowiedzi") },
+            { value: "in_progress", label: t("W toku") },
+            { value: "done", label: t("Zakończone") },
+          ]}
+          onChange={(v) => {
+            const next =
+              v && v !== "auto" ? (v as "new" | "in_progress" | "done") : null;
+            setMe({
+              ...me,
+              prefs: { ...me.prefs, msg_tab: next ?? undefined },
+            });
+            void api("/auth/prefs", {
+              method: "PATCH",
+              body: { msg_tab: next },
+            }).catch(() => undefined);
+          }}
+        />
+      ),
+    });
   if (!phone && me)
     sections.push({
       key: "density",

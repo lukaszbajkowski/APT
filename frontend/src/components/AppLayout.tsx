@@ -1,12 +1,13 @@
-import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LanguagePicker, useLang, useT } from "../lib/i18n";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { ActionIcon, AppShell, Avatar, Badge, Box, Group, Menu, NavLink, ScrollArea, SegmentedControl, Select, Stack, Text, Tooltip, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from "@mantine/core";
+import { ActionIcon, AppShell, Avatar, Badge, Box, Group, Menu, NavLink, ScrollArea, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconAddressBook,
   IconBook,
   IconLayoutSidebarLeftCollapse,
+  IconSettings,
   IconLayoutSidebarLeftExpand,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
@@ -22,7 +23,6 @@ import { IconAddressBook,
   IconChevronRight,
   IconClipboardCheck,
   IconClockShield,
-  IconDeviceDesktop,
   IconFileSpreadsheet,
   IconFileText,
   IconFingerprint,
@@ -36,7 +36,6 @@ import { IconAddressBook,
   IconLogout,
   IconMenu2,
   IconMessage,
-  IconMoon,
   IconScan,
   IconSchool,
   IconUsers,
@@ -49,7 +48,6 @@ import { IconAddressBook,
   IconShieldLock,
   IconSignature,
   IconSpeakerphone,
-  IconSun,
   IconSwitchHorizontal,
   IconTargetArrow,
   IconUserCircle,
@@ -73,7 +71,7 @@ import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
 import { api, MFA_PATH, ROLE_LABELS } from "../api";
-import { markStartShown, startScreensFor } from "../lib/startScreen";
+import { markStartShown } from "../lib/startScreen";
 import { useResponsiveTables } from "../lib/responsiveTables";
 import { useDocTitle } from "../lib/docTitle";
 import { MobileHeaderProvider, useEdgeSwipeBack, useMobileHeaderValue, useNavHeightVar } from "./Mobile";
@@ -122,6 +120,8 @@ const ROUTE_TITLES: Record<string, string> = {
   "/demo/uczestnicy": "Uczestnicy",
   "/demo/wysylki": "Co by wyszło",
   "/dzis": "Dziś",
+  "/ustawienia": "Ustawienia",
+  "/moje-konto/ustawienia": "Ustawienia",
   "/cwiczenia": "Ćwiczenia",
   "/komunikaty-techniczne": "Komunikaty techniczne",
   "/tlumaczenia": "Tłumaczenia",
@@ -263,6 +263,11 @@ function useNavScroll() {
     },
   });
 }
+
+export type NavPref = { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: "left" | "right"; onSide: (v: "left" | "right") => void };
+const NavPrefContext = createContext<NavPref | undefined>(undefined);
+/** Ustawienia menu bocznego (tryb, strona) – dla ekranu „Ustawienia”; na telefonie brak. */
+export const useNavPref = () => useContext(NavPrefContext);
 
 export function AppLayout() {
   // po wyświetleniu aplikacji pozostałe ekrany doczytują się w tle
@@ -647,7 +652,9 @@ function AppLayoutInner() {
           <ScreenErrorBoundary>
             {/* ekran wczytuje się przy pierwszym wejściu – menu zostaje, w miejscu treści szkielet */}
             <Suspense fallback={<Loading />}>
-              <Outlet />
+              <NavPrefContext.Provider value={navPref}>
+                <Outlet />
+              </NavPrefContext.Provider>
             </Suspense>
           </ScreenErrorBoundary>
         </Box>
@@ -800,17 +807,15 @@ function CountBadge({ n }: { n: number }) {
 function AccountMenu({
   compact,
   rail,
-  navPref,
 }: {
   compact?: boolean;
   rail?: boolean;
   /** komputer: menu boczne – automatycznie (ikony poniżej 1440 px), zawsze pełne albo zawsze ikony */
   navPref?: { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: "left" | "right"; onSide: (v: "left" | "right") => void };
 }): ReactNode {
-  const { me, setMe, logout, hasRole, accounts, switchAccount, addAccount } = useAuth();
+  const { me, logout, hasRole, accounts, switchAccount, addAccount } = useAuth();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
   const t = useT();
   const initials = (me?.user.full_name ?? "?")
     .split(" ")
@@ -876,76 +881,9 @@ function AccountMenu({
         </Menu.Item>
         <Menu.Divider />
         <SimulationMenu onDone={() => setOpen(false)} />
-        {!hasRole("employee") && me && (
-          <>
-            <Menu.Label>{t("Ekran startowy")}</Menu.Label>
-            <Box px="xs" pb="xs">
-              <Select
-                size="xs"
-                aria-label={t("Ekran startowy")}
-                allowDeselect={false}
-                comboboxProps={{ withinPortal: false }}
-                value={me.prefs?.start && startScreensFor(me.user.role).some((s) => s.to === me.prefs?.start) ? me.prefs.start : "/"}
-                data={startScreensFor(me.user.role).map((s) => ({ value: s.to, label: t(s.label) }))}
-                onChange={(v) => {
-                  if (!v) return;
-                  setMe({ ...me, prefs: { ...me.prefs, start: v } });
-                  void api("/auth/prefs", { method: "PATCH", body: { start: v === "/" ? null : v } }).catch(() => undefined);
-                }}
-              />
-              <Text size="xs" c="dimmed" mt={4}>
-                {t("Otwiera się po wejściu do aplikacji.")}
-              </Text>
-            </Box>
-          </>
-        )}
-        <Menu.Label>{t("Motyw")}</Menu.Label>
-        <Box px="xs" pb="xs">
-          <SegmentedControl
-            fullWidth
-            size="xs"
-            value={colorScheme}
-            onChange={(v) => setColorScheme(v as MantineColorScheme)}
-            data={[
-              { value: "light", label: <Group gap={4} justify="center" wrap="nowrap"><IconSun size={14} /> {t("Jasny")}</Group> },
-              { value: "dark", label: <Group gap={4} justify="center" wrap="nowrap"><IconMoon size={14} /> {t("Ciemny")}</Group> },
-              { value: "auto", label: <Group gap={4} justify="center" wrap="nowrap"><IconDeviceDesktop size={14} /> {t("System")}</Group> },
-            ]}
-          />
-        </Box>
-        {navPref && (
-          <>
-            <Menu.Label>{t("Menu boczne")}</Menu.Label>
-            <Box px="xs" pb="xs">
-              <SegmentedControl
-                fullWidth
-                size="xs"
-                value={navPref.value}
-                onChange={(v) => navPref.onChange(v as "auto" | "rail" | "full")}
-                data={[
-                  { value: "auto", label: t("Automatycznie") },
-                  { value: "full", label: t("Pełne") },
-                  { value: "rail", label: t("Ikony") },
-                ]}
-              />
-              <Text size="xs" c="dimmed" mt={4}>
-                {t("Automatycznie: ikony, gdy okno jest wąskie. W bardzo wąskim oknie zawsze ikony.")}
-              </Text>
-              <SegmentedControl
-                mt="xs"
-                fullWidth
-                size="xs"
-                aria-label={t("Strona menu")}
-                value={navPref.side}
-                onChange={(v) => navPref.onSide(v as "left" | "right")}
-                data={[
-                  { value: "left", label: t("Po lewej") },
-                  { value: "right", label: t("Po prawej") },
-                ]}
-              />
-            </Box>
-          </>
-        )}
+        <Menu.Item leftSection={<IconSettings size={16} />} onClick={() => navigate(hasRole("employee") ? "/moje-konto/ustawienia" : "/ustawienia")}>
+          {t("Ustawienia")}
+        </Menu.Item>
         <Menu.Divider />
         {hasRole("employee") && (
           <>

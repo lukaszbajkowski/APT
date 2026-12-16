@@ -1,5 +1,6 @@
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { takeStartRedirect } from "./lib/startScreen";
+import { SettingsPage } from "./pages/SettingsPage";
 import { Suspense, useState, type ReactNode } from "react";
 import { page, warmRoute } from "./lib/pages";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -192,6 +193,8 @@ export function App() {
           <Route path="moje-konto/dane" element={<MyDataPage />} />
         </Route>
         <Route path="moje-konto/klucze" element={<MyAccountPage />} />
+        <Route path="ustawienia" element={<SettingsPage />} />
+        <Route path="moje-konto/ustawienia" element={<SettingsPage />} />
         <Route path="pracownicy" element={<EmployeesPage />} />
         <Route
           path="pracownicy/nowy"

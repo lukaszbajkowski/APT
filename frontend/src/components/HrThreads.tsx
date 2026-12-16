@@ -962,7 +962,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         ) : (
         <>
         {t?.is_group && (
-          <span className="ui-thread-avatar ui-gi-head" aria-hidden {...(iconDialog ? { onDoubleClick: () => setIconing(true), title: "Kliknij dwukrotnie, aby zmienić ikonę", style: { cursor: "pointer" } } : {})}>
+          <span className="ui-thread-avatar ui-gi-head" aria-hidden {...(iconDialog ? { onMouseDown: (e: React.MouseEvent) => e.detail > 1 && e.preventDefault(), onDoubleClick: () => setIconing(true), title: "Kliknij dwukrotnie, aby zmienić ikonę", style: { cursor: "pointer" } } : {})}>
             <GroupMark t={t} base={base} size={18} />
           </span>
         )}
@@ -972,7 +972,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
               {t.employee_name}
             </Anchor>
           ) : (
-            <Text fw={600} {...(renameDialog ? { onDoubleClick: () => setRenaming(true), title: "Kliknij dwukrotnie, aby zmienić nazwę grupy", style: { cursor: "text" } } : {})}>
+            <Text fw={600} {...(renameDialog ? { onMouseDown: (e: React.MouseEvent) => e.detail > 1 && e.preventDefault(), onDoubleClick: () => setRenaming(true), title: "Kliknij dwukrotnie, aby zmienić nazwę grupy", style: { cursor: "text" } } : {})}>
               {staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}
             </Text>
           )}
@@ -1290,12 +1290,12 @@ function MobileChat(props: {
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
         {t?.is_group && (
-          <span className="ui-thread-avatar ui-gi-head" aria-hidden onDoubleClick={props.setIcon}>
+          <span className="ui-thread-avatar ui-gi-head" aria-hidden onMouseDown={(e) => e.detail > 1 && e.preventDefault()} onDoubleClick={props.setIcon}>
             <GroupMark t={t} base={props.base} size={18} />
           </span>
         )}
         <span className={t ? "ui-chat-title ui-chat-in" : "ui-chat-title"}>
-          <span className="ui-chat-name" onDoubleClick={props.rename}>
+          <span className="ui-chat-name" onMouseDown={(e) => props.rename && e.detail > 1 && e.preventDefault()} onDoubleClick={props.rename}>
             {staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}
           </span>
           <span className="ui-chat-sub" aria-live="polite">

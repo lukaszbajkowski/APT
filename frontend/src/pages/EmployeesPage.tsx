@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { rangeToggle, SelectionBar } from "../components/SelectionBar";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SavedFilters, describeQuery, useSavedFilters } from "../components/SavedFilters";
@@ -26,6 +26,7 @@ const TrainingModal = lazy(() => loadTraining().then((m) => ({ default: m.Traini
 import { EmptyState, ErrorState } from "../components/States";
 import { ActionSheet, Chips, ListRow, PageHead, PickSheet, RowMenu, Segments, SheetHandle, StatusBadge as Status, PageTitle, SwipeRow, type RowAction } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
+import { EMP_COLS, empCols, SPLIT_COLS, type EmpCol } from "../lib/empCols";
 
 const PAGE_SIZE = 50;
 
@@ -41,12 +42,17 @@ const MISSING = [
 ];
 
 export function EmployeesPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, me } = useAuth();
   const staff = hasRole("admin", "hr");
   const mobile = useIsPhone();
   // węższe okno: kolumna „Wymaga uwagi” skrócona (pierwszy powód i liczba, pełna lista w dymku)
   const narrowList = useMediaQuery("(max-width: 80em)", false, { getInitialValueInEffect: false });
   const canPrint = hasRole("admin", "hr", "manager");
+  // kolumny tabeli (komputer) – wybór i kolejność z „Ustawień”
+  const cols = empCols(me?.prefs?.emp_cols, canPrint);
+  const firstSplit = cols.find((c) => SPLIT_COLS.includes(c));
+  const combo = (e: Employee) =>
+    (["position", "department", "agency"] as const).filter((k) => cols.includes(k)).map((k) => e[k]?.name).filter((x): x is string => !!x);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const anySelected = selected.size > 0;
   useEffect(() => {
@@ -687,7 +693,7 @@ export function EmployeesPage() {
         <SavedFilters params={params} onApply={(p) => setParams(p, { replace: true })} />
       </div>
 
-      {list.isLoading && <EmployeeTableSkeleton staff={staff} />}
+      {list.isLoading && <EmployeeTableSkeleton staff={staff} cols={cols} />}
       {list.error && <ErrorState error={list.error} onRetry={() => list.refetch()} />}
 
       {list.data && list.data.items.length === 0 && (
@@ -772,13 +778,20 @@ export function EmployeesPage() {
                   </Table.Th>
                 )}
                 {sortHeader("name", "Nazwisko i imię")}
-                {sortHeader("number", "Nr", "col-nr")}
-                <Table.Th className="col-split">Agencja</Table.Th>
-                <Table.Th className="col-split">Wydział</Table.Th>
-                <Table.Th className="col-split">Stanowisko</Table.Th>
-                <Table.Th className="col-combo">Przydział</Table.Th>
-                {sortHeader("hire_date", "Zatrudniony", "col-hire")}
-                {canPrint && <Table.Th>Wymaga uwagi</Table.Th>}
+                {cols.map((c) =>
+                  c === "number" ? (
+                    <Fragment key={c}>{sortHeader("number", "Nr", "col-nr")}</Fragment>
+                  ) : c === "hire" ? (
+                    <Fragment key={c}>{sortHeader("hire_date", "Zatrudniony", "col-hire")}</Fragment>
+                  ) : c === "attention" ? (
+                    <Table.Th key={c}>Wymaga uwagi</Table.Th>
+                  ) : (
+                    <Fragment key={c}>
+                      <Table.Th className="col-split">{EMP_COLS.find((x) => x.key === c)!.label}</Table.Th>
+                      {c === firstSplit && <Table.Th className="col-combo">Przydział</Table.Th>}
+                    </Fragment>
+                  ),
+                )}
                 {status !== "active" && <Table.Th>Status</Table.Th>}
               </Table.Tr>
             </Table.Thead>
@@ -830,22 +843,29 @@ export function EmployeesPage() {
                       </div>
                     </Group>
                   </Table.Td>
-                  <Table.Td className="ui-mono col-nr">{e.number_display}</Table.Td>
-                  <Table.Td className="col-split">{e.agency?.name ?? "—"}</Table.Td>
-                  <Table.Td className="col-split">{e.department?.name ?? "—"}</Table.Td>
-                  <Table.Td className="col-split">{e.position?.name ?? "—"}</Table.Td>
-                  {/* węższy ekran: przydział w jednej kolumnie (stanowisko, a pod nim wydział i agencja) */}
-                  <Table.Td className="col-combo">
-                    <div>{e.position?.name ?? "—"}</div>
-                    <Text size="xs" c="dimmed">
-                      {[e.department?.name, e.agency?.name].filter(Boolean).join(" · ") || null}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td className="col-hire">{formatDate(e.hire_date)}</Table.Td>
-                  {canPrint && (
-                    <Table.Td className="ui-warn ui-emp-att">
-                      <AttentionCell reasons={attention.data?.[e.id] ?? []} compact={!!narrowList} />
-                    </Table.Td>
+                  {cols.map((c) =>
+                    c === "number" ? (
+                      <Table.Td key={c} className="ui-mono col-nr">{e.number_display}</Table.Td>
+                    ) : c === "hire" ? (
+                      <Table.Td key={c} className="col-hire">{formatDate(e.hire_date)}</Table.Td>
+                    ) : c === "attention" ? (
+                      <Table.Td key={c} className="ui-warn ui-emp-att">
+                        <AttentionCell reasons={attention.data?.[e.id] ?? []} compact={!!narrowList} />
+                      </Table.Td>
+                    ) : (
+                      <Fragment key={c}>
+                        <Table.Td className="col-split">{(c === "agency" ? e.agency : c === "department" ? e.department : e.position)?.name ?? "—"}</Table.Td>
+                        {/* węższy ekran: przydział w jednej kolumnie (z wybranych: stanowisko, wydział, agencja) */}
+                        {c === firstSplit && (
+                          <Table.Td className="col-combo">
+                            <div>{combo(e)[0] ?? "—"}</div>
+                            <Text size="xs" c="dimmed">
+                              {combo(e).slice(1).join(" · ") || null}
+                            </Text>
+                          </Table.Td>
+                        )}
+                      </Fragment>
+                    ),
                   )}
                   {status !== "active" && (
                     <Table.Td>
@@ -988,14 +1008,16 @@ function EmployeeRowsSkeleton({ staff }: { staff: boolean }) {
 }
 
 /** Szkielet tabeli na komputerze – ramka, wiersz nagłówka i wiersze o wysokości gotowych (zdjęcie 36 dla kadr, 28 dla pozostałych). */
-function EmployeeTableSkeleton({ staff }: { staff: boolean }) {
+function EmployeeTableSkeleton({ staff, cols }: { staff: boolean; cols: EmpCol[] }) {
+  // tyle kolumn, ile w gotowej tabeli (nazwisko + wybrane); szerokości przybliżone
+  const px: Record<EmpCol, number> = { number: 48, agency: 60, department: 60, position: 80, hire: 70, attention: 90 };
   const w = staff ? 36 : 28;
   return (
     <Paper withBorder radius="md" style={{ overflow: "hidden" }} aria-busy="true" aria-label="Ładowanie listy pracowników">
       <Table verticalSpacing={8} className="ui-emp-table">
         <Table.Thead>
           <Table.Tr>
-            {[30, 6, 10, 10, 14, 10, 16].map((p, i) => (
+            {[30, ...cols.map((c) => px[c] / 6)].map((p, i) => (
               <Table.Th key={`h${i}`}>
                 <Skeleton height={12} width={`${p * 3}%`} />
               </Table.Th>
@@ -1014,9 +1036,9 @@ function EmployeeTableSkeleton({ staff }: { staff: boolean }) {
                   </div>
                 </Group>
               </Table.Td>
-              {[48, 60, 60, 80, 70, 90].map((px, j) => (
+              {cols.map((c, j) => (
                 <Table.Td key={`c${j}`}>
-                  <Skeleton height={12} width={px} />
+                  <Skeleton height={12} width={px[c]} />
                 </Table.Td>
               ))}
             </Table.Tr>

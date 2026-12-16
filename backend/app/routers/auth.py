@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
@@ -294,6 +294,17 @@ class PrefsIn(BaseModel):
 
     model_config = {"extra": "forbid"}
     start: Literal["/", "/pracownicy", "/wiadomosci", "/zadania"] | None = None
+    # kolumny tabeli Pracownicy (komputer) – widoczne, w tej kolejności; nazwisko zawsze pierwsze
+    emp_cols: list[Literal["number", "agency", "department", "position", "hire", "attention"]] | None = Field(
+        default=None, max_length=6
+    )
+
+    @field_validator("emp_cols")
+    @classmethod
+    def _unique(cls, v: list[str] | None) -> list[str] | None:
+        if v is not None and len(set(v)) != len(v):
+            raise ValueError("Kolumny nie mogą się powtarzać.")
+        return v
 
 
 @router.patch("/prefs", response_model=dict)

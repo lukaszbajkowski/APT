@@ -234,3 +234,13 @@ def test_prefs_start_screen(client, make_user):
     login(client, "ola")
     assert client.get("/api/auth/me").json()["prefs"] == {"start": "/zadania"}
     assert client.patch("/api/auth/prefs", json={"start": None}).json() == {}
+
+
+def test_prefs_employee_columns(client, make_user):
+    make_user("ola", Role.hr)
+    login(client, "ola")
+    cols = ["position", "agency", "hire"]
+    assert client.patch("/api/auth/prefs", json={"emp_cols": cols}).json()["emp_cols"] == cols
+    assert client.patch("/api/auth/prefs", json={"emp_cols": ["agency", "agency"]}).status_code == 422
+    assert client.patch("/api/auth/prefs", json={"emp_cols": ["pesel"]}).status_code == 422
+    assert client.get("/api/auth/me").json()["prefs"]["emp_cols"] == cols

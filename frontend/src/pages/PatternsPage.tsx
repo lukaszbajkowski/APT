@@ -6,6 +6,7 @@ import { notifications } from "@mantine/notifications";
 import { IconCheck, IconChevronDown, IconChevronLeft, IconDownload, IconFileTypePdf, IconX, IconEye, IconFileText, IconMessage, IconPencil, IconPlus, IconPrinter, IconSignature } from "@tabler/icons-react";
 
 import { ReadInfo, Receipt } from "../components/HrThreads";
+import { GROUP_ICONS } from "../components/GroupIcon";
 import { ActionSheet, CompactEmpty, DangerAction, DangerZone, InfoRow, ListRow, Section, SheetHandle, StatusBadge, PageTitle, SwipeRow, useSheetResize, type RowAction } from "../components/Mobile";
 
 /** Wzornik: wszystkie wspólne klocki w jednym miejscu – do sprawdzenia na telefonie (jasny i ciemny motyw). */
@@ -22,6 +23,7 @@ export function PatternsPage() {
       <MessagingPatterns />
 
       <PickListPattern />
+      <IconGridPattern />
       <GroupedListPattern />
 
       <SimpleGrid cols={2} spacing="sm">
@@ -517,6 +519,29 @@ function PickListPattern() {
             )),
           ])}
         </div>
+      </div>
+    </Stack>
+  );
+}
+
+function IconGridPattern() {
+  const [on, setOn] = useState("helmet");
+  return (
+    <Stack gap="sm">
+      <Title order={3}>Siatka ikon</Title>
+      <Text size="sm" c="dimmed">
+        Wybór jednej ikony (np. „Ikona rozmowy”). Nad siatką pole „Szukaj: …” bez etykiety. 6 równych kolumn, odstęp 12 px w pionie
+        i w poziomie, kółka z jasnym tłem, wybrane – obwódka w orzechu. Przy szukaniu podpisy grup jak w arkuszu („Polecane”,
+        „Z katalogu · 5”), brak wyników – CompactEmpty, wczytywanie – szare kółka. Komputer: w oknie formularza, odstępy okna 16 px,
+        bez linii i własnego przewijania. Telefon: w arkuszu, wcięcia jak wiersze arkusza, siatka przewija się w arkuszu.
+        Szerokość jak w oknie formularza.
+      </Text>
+      <div className="ui-gi-grid" role="radiogroup" aria-label="Przykład siatki ikon" style={{ maxWidth: 392 }}>
+        {GROUP_ICONS.slice(0, 12).map(({ key, Icon, label }) => (
+          <UnstyledButton key={key} className="ui-gi" role="radio" aria-checked={on === key} aria-label={label} title={label} onClick={() => setOn(key)}>
+            <Icon size={22} />
+          </UnstyledButton>
+        ))}
       </div>
     </Stack>
   );

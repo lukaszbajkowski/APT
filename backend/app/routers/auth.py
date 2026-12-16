@@ -322,6 +322,7 @@ class PrefsIn(BaseModel):
     emp_phones: list[Literal["pl", "abroad"]] | None = Field(default=None, max_length=2)
 
     # pasek u dołu (komputer): wielkość, powiększanie, przezroczystość 0–100, podpisy, ikony na pasku
+    density: Literal["comfortable", "compact"] | None = None
     dock_size: int | None = Field(default=None, ge=0, le=100)
     dock_mag: int | None = Field(default=None, ge=0, le=100)
     dock_alpha: int | None = Field(default=None, ge=0, le=100)

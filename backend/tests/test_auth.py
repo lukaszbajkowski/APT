@@ -281,3 +281,11 @@ def test_prefs_dock(client, make_user):
     assert client.patch("/api/auth/prefs", json={"dock_size": 101}).status_code == 422
     assert client.patch("/api/auth/prefs", json={"dock_items": ["/", "/"]}).status_code == 422
     assert client.patch("/api/auth/prefs", json={"dock_items": ["javascript:x"]}).status_code == 422
+
+
+def test_prefs_density(client, make_user):
+    make_user("ewa", Role.hr)
+    login(client, "ewa")
+    r = client.patch("/api/auth/prefs", json={"density": "compact"})
+    assert r.status_code == 200 and r.json()["density"] == "compact"
+    assert client.patch("/api/auth/prefs", json={"density": "tiny"}).status_code == 422

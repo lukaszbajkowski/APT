@@ -23,6 +23,7 @@ export function ColumnsEditor<K extends string>({
   extra,
   groups: groupNames,
   ariaLabel,
+  meta,
 }: {
   on: K[];
   hidden: K[];
@@ -32,6 +33,8 @@ export function ColumnsEditor<K extends string>({
   /** nazwy dwóch grup (domyślnie „Widoczne” / „Ukryte”) */
   groups?: [string, string];
   ariaLabel?: string;
+  /** szary opis pod nazwą (np. sekcja menu) – jak w Checklistach */
+  meta?: (k: K) => string | undefined;
 }) {
   const t = useT();
   const [list, setList] = useState<Item<K>[]>([...on, SPLIT, ...hidden]);
@@ -363,6 +366,7 @@ export function ColumnsEditor<K extends string>({
                   </span>
                   <span className="ui-cl-text">
                     <span className="ui-cl-name">{label(k)}</span>
+                    {meta?.(k) && <span className="ui-cl-meta">{meta(k)}</span>}
                   </span>
                 </button>
               </div>

@@ -118,6 +118,37 @@ export function SettingsPage() {
       />
     ),
   });
+  if (!phone && me)
+    sections.push({
+      key: "density",
+      title: t("Gęstość list"),
+      desc: t(
+        "„Zwarta” – niższe wiersze, na ekranie mieści się więcej osób. Na telefonie zawsze wygodna.",
+      ),
+      body: (
+        <SegmentedControl
+          fullWidth
+          size={size}
+          aria-label={t("Gęstość list")}
+          value={me.prefs?.density ?? "comfortable"}
+          onChange={(v) => {
+            const next = v === "compact" ? "compact" : null;
+            setMe({
+              ...me,
+              prefs: { ...me.prefs, density: next ?? undefined },
+            });
+            void api("/auth/prefs", {
+              method: "PATCH",
+              body: { density: next },
+            }).catch(() => undefined);
+          }}
+          data={[
+            { value: "comfortable", label: t("Wygodna") },
+            { value: "compact", label: t("Zwarta") },
+          ]}
+        />
+      ),
+    });
   if (nav)
     sections.push({
       key: "nav",
@@ -269,6 +300,7 @@ export function SettingsPage() {
             label={(k) => t(items.find((i) => i.to === k)!.label)}
             groups={[t("Na pasku"), t("W „Więcej”")]}
             ariaLabel={t("Ikony na pasku")}
+            meta={(k) => t(items.find((i) => i.to === k)?.group ?? "Główne")}
             onChange={(next) => {
               local({ dock_items: next });
               store({ dock_items: next });

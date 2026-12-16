@@ -344,6 +344,16 @@ function AppLayoutInner() {
     };
   }, [side, mobile]);
   const dock = side === "dock" && !mobile;
+  // gęstość list (komputer, tablet; telefon zawsze wygodny)
+  const compact = me?.prefs?.density === "compact" && !mobile;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (compact) root.dataset.density = "compact";
+    else delete root.dataset.density;
+    return () => {
+      delete root.dataset.density;
+    };
+  }, [compact]);
   const chooseSide = (next: NavSide) => {
     setSide(next);
     if (me) setMe({ ...me, nav_side: next });

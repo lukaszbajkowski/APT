@@ -2848,3 +2848,8 @@ button.ui-call-avatar { cursor: pointer; }
 :where(:root[data-nav-side="dock"]:not([data-device="phone"])) .ui-ex-panel { bottom: calc(var(--s-5) + var(--dock-space)); max-height: calc(100dvh - 2 * var(--s-6) - var(--dock-space)); }
 :where(:root[data-nav-side="dock"]:not([data-device="phone"])) .ui-langask { bottom: calc(var(--s-4) + var(--dock-space)); }
 :where(:root[data-nav-side="dock"]:not([data-device="phone"])) .mantine-Notifications-root[data-position="bottom-center"] { bottom: calc(var(--s-4) + var(--dock-space)) !important; }
+
+/* gęstość list „Zwarta” (Ustawienia; komputer, tablet): mniejsze odstępy w wierszach, tekst i przyciski bez zmian */
+:where(:root[data-density="compact"]:not([data-device="phone"])) .mantine-Table-tbody .mantine-Table-td { padding-block: 2px; }
+:where(:root[data-density="compact"]:not([data-device="phone"])) .ui-case { padding-block: var(--s-1); }
+:where(:root[data-density="compact"]:not([data-device="phone"])) :is(.ui-cl-row .ui-cl-pick, .ui-up-row) { padding-block: var(--s-1); }

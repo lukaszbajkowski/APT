@@ -45,6 +45,7 @@ export function EmployeesPage() {
   const { hasRole, me } = useAuth();
   const staff = hasRole("admin", "hr");
   const mobile = useIsPhone();
+  const compactRows = !mobile && me?.prefs?.density === "compact";
   // węższe okno: kolumna „Wymaga uwagi” skrócona (pierwszy powód i liczba, pełna lista w dymku)
   const narrowList = useMediaQuery("(max-width: 80em)", false, { getInitialValueInEffect: false });
   const canPrint = hasRole("admin", "hr", "manager");
@@ -694,7 +695,7 @@ export function EmployeesPage() {
         <SavedFilters params={params} onApply={(p) => setParams(p, { replace: true })} />
       </div>
 
-      {list.isLoading && <EmployeeTableSkeleton staff={staff} cols={cols} />}
+      {list.isLoading && <EmployeeTableSkeleton staff={staff} cols={cols} compact={compactRows} />}
       {list.error && <ErrorState error={list.error} onRetry={() => list.refetch()} />}
 
       {list.data && list.data.items.length === 0 && (
@@ -823,8 +824,8 @@ export function EmployeesPage() {
                   <Table.Td>
                     <Group gap={12} wrap="nowrap">
                       {/* kadry i admin: większe zdjęcie, pod nazwiskiem telefon z flagą (kierownik i agencja – bez zmian) */}
-                      <span style={{ width: staff ? 36 : 28, flex: "none" }}>
-                        <EmployeePhoto employee={e} width={staff ? 36 : 28} />
+                      <span style={{ width: compactRows ? 24 : staff ? 36 : 28, flex: "none" }}>
+                        <EmployeePhoto employee={e} width={compactRows ? 24 : staff ? 36 : 28} />
                       </span>
                       <div style={{ minWidth: 0 }}>
                         <Link
@@ -854,7 +855,7 @@ export function EmployeesPage() {
                       <Table.Td key={c} className="col-hire">{formatDate(e.hire_date)}</Table.Td>
                     ) : c === "attention" ? (
                       <Table.Td key={c} className="ui-warn ui-emp-att">
-                        <AttentionCell reasons={attention.data?.[e.id] ?? []} compact={!!narrowList} />
+                        <AttentionCell reasons={attention.data?.[e.id] ?? []} compact={!!narrowList || compactRows} />
                       </Table.Td>
                     ) : (
                       <Fragment key={c}>
@@ -1012,10 +1013,10 @@ function EmployeeRowsSkeleton({ staff }: { staff: boolean }) {
 }
 
 /** Szkielet tabeli na komputerze – ramka, wiersz nagłówka i wiersze o wysokości gotowych (zdjęcie 36 dla kadr, 28 dla pozostałych). */
-function EmployeeTableSkeleton({ staff, cols }: { staff: boolean; cols: EmpCol[] }) {
+function EmployeeTableSkeleton({ staff, cols, compact }: { staff: boolean; cols: EmpCol[]; compact?: boolean }) {
   // tyle kolumn, ile w gotowej tabeli (nazwisko + wybrane); szerokości przybliżone
   const px: Record<EmpCol, number> = { number: 48, agency: 60, department: 60, position: 80, hire: 70, attention: 90 };
-  const w = staff ? 36 : 28;
+  const w = compact ? 24 : staff ? 36 : 28;
   return (
     <Paper withBorder radius="md" style={{ overflow: "hidden" }} aria-busy="true" aria-label="Ładowanie listy pracowników">
       <Table verticalSpacing={8} className="ui-emp-table">
@@ -1036,7 +1037,7 @@ function EmployeeTableSkeleton({ staff, cols }: { staff: boolean; cols: EmpCol[]
                   <Skeleton width={w} height={Math.round((w * 4) / 3)} radius={6} style={{ flex: "none" }} />
                   <div style={{ flex: 1 }}>
                     <Skeleton height={14} width={`${75 - (i % 3) * 12}%`} />
-                    {staff && <Skeleton height={10} width="45%" mt={6} />}
+                    {staff && !compact && <Skeleton height={10} width="45%" mt={6} />}
                   </div>
                 </Group>
               </Table.Td>

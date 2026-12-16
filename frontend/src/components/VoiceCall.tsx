@@ -267,7 +267,7 @@ function NoteDialog({
   );
 }
 
-/** Po zakończonej (odebranej) rozmowie dzwoniący dostaje okno notatki – można wyłączyć w Ustawieniach. */
+/** Po zakończonej rozmowie (także nieodebranej lub odrzuconej) dzwoniący dostaje okno notatki – można wyłączyć w Ustawieniach. */
 export function CallNotePrompt() {
   const c = useCall();
   const on = useAuth().me?.prefs?.call_note ?? true;
@@ -277,7 +277,12 @@ export function CallNotePrompt() {
     if (c.id) last.current = c.id;
   }, [c.id]);
   useEffect(() => {
-    if (c.ended?.status === "completed" && last.current && on)
+    if (
+      c.ended &&
+      ["completed", "missed", "declined"].includes(c.ended.status) &&
+      last.current &&
+      on
+    )
       setNote(last.current);
     if (c.ended) last.current = null;
   }, [c.ended, on]);
@@ -356,7 +361,11 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
       onClick: () => void,
       extra?: Record<string, unknown>,
     ) => (
-      <Tooltip label={label} position="top" classNames={{ tooltip: "ui-dock-tt" }}>
+      <Tooltip
+        label={label}
+        position="top"
+        classNames={{ tooltip: "ui-dock-tt" }}
+      >
         <ActionIcon
           radius="xl"
           className="ui-call-cap-btn"
@@ -393,7 +402,11 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
           </Text>
         </div>
         <span className="ui-call-cap-sep" aria-hidden />
-        <Tooltip label="Karta pracownika" position="top" classNames={{ tooltip: "ui-dock-tt" }}>
+        <Tooltip
+          label="Karta pracownika"
+          position="top"
+          classNames={{ tooltip: "ui-dock-tt" }}
+        >
           <ActionIcon
             component={Link}
             to={card}
@@ -420,7 +433,11 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
           toggleMute,
           { "aria-pressed": c.muted },
         )}
-        <Tooltip label="Rozłącz" position="top" classNames={{ tooltip: "ui-dock-tt" }}>
+        <Tooltip
+          label="Rozłącz"
+          position="top"
+          classNames={{ tooltip: "ui-dock-tt" }}
+        >
           <ActionIcon
             radius="xl"
             color="red"

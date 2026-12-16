@@ -238,7 +238,7 @@ export function SettingsPage() {
           }}
           label={t("Okno notatki po rozmowie")}
           description={t(
-            "Po odebranej rozmowie od razu otwiera się okno, w którym zapiszesz notatkę.",
+            "Po każdej rozmowie – także nieodebranej – od razu otwiera się okno, w którym zapiszesz notatkę.",
           )}
         />
       ),

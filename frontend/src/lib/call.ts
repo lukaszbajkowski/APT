@@ -356,7 +356,13 @@ export async function hangup() {
     ? Math.round((Date.now() - state.startedAt) / 1000)
     : 0;
   const was = state.phase;
-  cleanup(was === "active" ? { status: "completed", seconds: secs } : null);
+  cleanup(
+    was === "active"
+      ? { status: "completed", seconds: secs }
+      : was === "outgoing" && id
+        ? { status: "missed", seconds: 0 } // dzwoniący rozłączył się przed odebraniem
+        : null,
+  );
   if (id)
     await api(`/live/call/${id}/end`, { method: "POST" }).catch(
       () => undefined,

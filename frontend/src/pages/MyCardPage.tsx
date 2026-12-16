@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton, Stack } from "@mantine/core";
+import { Button, Skeleton, Stack } from "@mantine/core";
+import { Modal } from "../components/AptDrawer";
 import qrcode from "qrcode-generator";
 import { api, withAcct } from "../api";
-import { PageHead, PageTitle } from "../components/Mobile";
+import { PageTitle } from "../components/Mobile";
 import type { MyEmployee } from "../components/MyDataCards";
 import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
@@ -124,9 +125,68 @@ export function MyCardPage() {
     };
   }, [key, win]);
 
+  const [zoom, setZoom] = useState<"code" | "card" | null>(null);
+  // telefon: cała karta i kod na jednym ekranie – wysokość od miejsca pod paskiem górnym do dolnego menu
+  const [fit, setFit] = useState<number | null>(null);
+  const [cardZoom, setCardZoom] = useState(1);
+  const fitRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!phone) {
+      setFit(null);
+      setCardZoom(1);
+      return;
+    }
+    const on = () => {
+      const el = fitRef.current;
+      const cardEl = cardRef.current;
+      if (!el) return;
+      const tab = document.querySelector(".tabbar")?.getBoundingClientRect().height ?? 0;
+      const pad = parseFloat(getComputedStyle(el.parentElement ?? el).paddingBottom) || 0;
+      const h = Math.floor(window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - tab - pad - 12);
+      setFit(h);
+      // to, co zostało pod spodem (marginesy układu, bezpieczny obszar) – odejmij, żeby strona się nie przewijała
+      requestAnimationFrame(() => {
+        const over = document.documentElement.scrollHeight - window.innerHeight;
+        if (over > 0) setFit(h - over);
+      });
+      // karta mniejsza, gdy razem z kodem (min. 180 px) nie mieści się na ekranie – w poziomie obok kodu
+      if (cardEl) {
+        const natural = cardEl.offsetHeight / cardZoom;
+        const landscape = window.innerWidth > window.innerHeight;
+        const room = landscape ? h : h - 180 - 12;
+        setCardZoom(Math.min(1, Math.max(0.5, room / natural)));
+      }
+    };
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, [phone, cardZoom, mine.data, keyQ.data]);
+  // powiększona karta: na pionowym telefonie obrócona, żeby zajęła cały ekran
+  const bigRef = useRef<HTMLSpanElement>(null);
+  const [big, setBig] = useState({ rotate: false, scale: 1 });
+  useLayoutEffect(() => {
+    if (zoom !== "card") return;
+    const el = bigRef.current;
+    if (!el) return;
+    const w = el.offsetWidth, h = el.offsetHeight, vw = window.innerWidth * 0.92, vh = window.innerHeight * 0.8;
+    const rotate = vh > vw && w > h;
+    const scale = rotate ? Math.min(vh / w, vw / h) : Math.min(vw / w, vh / h);
+    if (rotate !== big.rotate || Math.abs(scale - big.scale) > 0.01) setBig({ rotate, scale });
+  });
+  // powiększony kod: ekran nie gaśnie (Wake Lock), tło białe na całym ekranie
+  useEffect(() => {
+    if (zoom !== "code" || !("wakeLock" in navigator)) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    (navigator as unknown as { wakeLock: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock
+      .request("screen")
+      .then((l) => (lock = l))
+      .catch(() => undefined);
+    return () => void lock?.release().catch(() => undefined);
+  }, [zoom]);
   const d = mine.data ?? (mine.isError ? stored : null);
   const loading = (mine.isLoading && !d) || (keyQ.isLoading && !key);
-  const head = phone ? <PageHead title={t("Moja karta")} /> : <PageTitle title={t("Moja karta")} description={t("Pokaż kod przy skanerze kart.")} />;
+  const head = phone ? null : <PageTitle title={t("Moja karta")} description={t("Pokaż kod przy skanerze kart.")} />;
 
   if (loading || !d)
     if (!loading && !d)
@@ -151,44 +211,83 @@ export function MyCardPage() {
       <span className={mono ? "ui-vcard-v ui-mono" : "ui-vcard-v"}>{value || "—"}</span>
     </div>
   );
+  const card = (
+    <>
+      <span className="ui-vcard-head">
+        <span className="ui-vcard-kind">{t("Karta pracownika")}</span>
+        <span className="ui-vcard-agency">{d.agency ?? ""}</span>
+      </span>
+      <span className="ui-vcard-body">
+        <span className="ui-vcard-photo">
+          {d.has_photo ? <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt="" /> : <span aria-hidden>{d.first_name[0]}{d.last_name[0]}</span>}
+        </span>
+        <span className="ui-vcard-fields">
+          {field(t("Nazwisko"), d.last_name)}
+          {field(t("Imię"), d.first_name)}
+          {field(t("Stanowisko"), d.position)}
+          {field(t("Wydział"), d.department)}
+          {field(t("Nr karty"), d.number, true)}
+        </span>
+      </span>
+    </>
+  );
+  const countdown = key && (
+    <>
+      <div className="ui-vcard-bar" aria-hidden>
+        <i style={{ width: `${(left / key.window) * 100}%` }} />
+      </div>
+      <span className="ui-vcard-left" aria-live="off">
+        {t("Nowy kod za {s} s", { s: left })}
+      </span>
+    </>
+  );
 
   return (
-    <Stack gap="md" className="ui-vcard-page">
-      {head}
-      <section className="ui-vcard" aria-label={t("Karta pracownika")}>
-        <div className="ui-vcard-head">
-          <span className="ui-vcard-kind">{t("Karta pracownika")}</span>
-          <span className="ui-vcard-agency">{d.agency ?? ""}</span>
-        </div>
-        <div className="ui-vcard-body">
-          <div className="ui-vcard-photo">
-            {d.has_photo ? <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt="" /> : <span aria-hidden>{d.first_name[0]}{d.last_name[0]}</span>}
-          </div>
-          <div className="ui-vcard-fields">
-            {field(t("Nazwisko"), d.last_name)}
-            {field(t("Imię"), d.first_name)}
-            {field(t("Stanowisko"), d.position)}
-            {field(t("Wydział"), d.department)}
-            {field(t("Nr karty"), d.number, true)}
-          </div>
-        </div>
-      </section>
+    <div className="ui-vcard-page" ref={fitRef} style={fit ? { height: fit } : undefined}>
+      {!phone && head}
+      <button type="button" ref={cardRef} className="ui-vcard" style={cardZoom < 1 ? { zoom: cardZoom } : undefined} aria-label={t("Powiększ kartę")} onClick={() => setZoom("card")}>
+        {card}
+      </button>
       <section className="ui-vcard-code" aria-label={t("Kod do skanera")}>
         {key && code ? (
           <>
-            <QrSvg value={code} />
-            <div className="ui-vcard-bar" aria-hidden>
-              <i style={{ width: `${(left / key.window) * 100}%` }} />
-            </div>
-            <span className="ui-vcard-left" aria-live="off">
-              {t("Nowy kod za {s} s · pokaż go przy skanerze", { s: left })}
-            </span>
+            <button type="button" className="ui-vcard-qrbox" aria-label={t("Powiększ kod")} onClick={() => setZoom("code")}>
+              <QrSvg value={code} />
+            </button>
+            {countdown}
+            <span className="ui-vcard-left ui-vcard-hint">{t("Dotknij kodu, żeby go powiększyć")}</span>
           </>
         ) : (
           <span className="ui-vcard-left">{t("Nie udało się wczytać kodu. Połącz się z internetem i otwórz kartę jeszcze raz.")}</span>
         )}
       </section>
-      <p className="ui-vcard-note">{t("Kod zmienia się co minutę, więc stare zrzuty ekranu nie zadziałają. Karta działa także bez zasięgu.")}</p>
-    </Stack>
+      {!phone && <p className="ui-vcard-note">{t("Kod zmienia się co minutę, więc stare zrzuty ekranu nie zadziałają. Karta działa także bez zasięgu.")}</p>}
+      <Modal
+        opened={zoom !== null}
+        onClose={() => setZoom(null)}
+        fullScreen
+        aria-label={zoom === "code" ? t("Kod do skanera") : t("Karta pracownika")}
+        withCloseButton={false}
+        transitionProps={{ duration: 0 }}
+        classNames={{ content: zoom === "code" ? "ui-vcard-zoom ui-vcard-zoom-code" : "ui-vcard-zoom", body: "ui-vcard-zoom-body" }}
+      >
+        {zoom === "code" && code && (
+          <button type="button" className="ui-vcard-zoom-tap" aria-label={t("Zamknij")} onClick={() => setZoom(null)}>
+            <QrSvg value={code} />
+            {countdown}
+          </button>
+        )}
+        {zoom === "card" && (
+          <button type="button" className="ui-vcard-zoom-tap" aria-label={t("Zamknij")} onClick={() => setZoom(null)}>
+            <span className="ui-vcard ui-vcard-big" style={{ transform: `rotate(${big.rotate ? 90 : 0}deg) scale(${big.scale})` }} ref={bigRef}>
+              {card}
+            </span>
+          </button>
+        )}
+        <Button variant="default" className="ui-vcard-zoom-close" onClick={() => setZoom(null)}>
+          {t("Zamknij")}
+        </Button>
+      </Modal>
+    </div>
   );
 }

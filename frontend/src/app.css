@@ -2883,7 +2883,35 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-dock-tt { padding: var(--s-1) var(--s-3); border-radius: 8px; border: 1px solid var(--apt-line); background: var(--apt-surface); color: var(--mantine-color-text); box-shadow: 0 4px 12px rgb(40 30 20 / 0.15); font-size: 13px; line-height: 18px; }
 
 /* Karta w aplikacji (ekran pracownika „Moja karta”) – wygląd jak legitymacja */
-.ui-vcard-page { max-width: 560px; }
+.ui-vcard-page { max-width: 560px; display: flex; flex-direction: column; gap: var(--s-4); }
+button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; cursor: zoom-in; }
+.ui-vcard-head, .ui-vcard-body { width: 100%; }
+.ui-vcard-qrbox { all: unset; box-sizing: border-box; cursor: zoom-in; display: flex; justify-content: center; width: 100%; border-radius: var(--s-2); }
+.ui-vcard-qrbox:focus-visible, button.ui-vcard:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+/* telefon: wszystko na jednym ekranie – kod zajmuje miejsce, które zostaje pod kartą */
+:where(:root[data-device="phone"]) .ui-vcard-page { gap: var(--s-3); overflow: hidden; }
+:where(:root[data-device="phone"]) .ui-vcard { flex: none; padding: var(--s-3); gap: var(--s-2); }
+:where(:root[data-device="phone"]) .ui-vcard-photo { width: 76px; }
+:where(:root[data-device="phone"]) .ui-vcard-code { flex: 1 1 0; min-height: 0; padding: var(--s-3); gap: var(--s-2); }
+:where(:root[data-device="phone"]) .ui-vcard-qrbox { flex: 1 1 0; min-height: 0; }
+:where(:root[data-device="phone"]) .ui-vcard-qrbox .ui-vcard-qr { width: auto; height: 100%; max-width: 100%; max-height: 260px; }
+/* niski ekran: bez podpowiedzi pod kodem – liczy się kod */
+@media (max-height: 560px) { :where(:root[data-device="phone"]) .ui-vcard-hint { display: none; } }
+@media (orientation: landscape) {
+  :where(:root[data-device="phone"]) .ui-vcard-page { flex-direction: row; max-width: none; }
+  :where(:root[data-device="phone"]) .ui-vcard { flex: 1 1 0; align-self: flex-start; min-width: 0; }
+  :where(:root[data-device="phone"]) .ui-vcard-code { flex: 0 0 auto; width: min(44%, 300px); }
+}
+/* powiększenie: kod na białym, na cały ekran; karta obrócona na pionowym telefonie */
+.ui-vcard-zoom { background: var(--mantine-color-body); }
+.ui-vcard-zoom-code { background: #fff; color: var(--mantine-color-orzech-9); }
+.ui-vcard-zoom-body { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-4); padding: var(--s-4); box-sizing: border-box; }
+.ui-vcard-zoom-tap { all: unset; box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-3); cursor: zoom-out; }
+.ui-vcard-zoom-code .ui-vcard-qr { width: min(92vw, 70dvh); border-radius: 0; }
+.ui-vcard-zoom-code .ui-vcard-bar { width: min(92vw, 70dvh); }
+.ui-vcard-zoom-code .ui-vcard-left { color: var(--mantine-color-orzech-7); }
+.ui-vcard-big { width: 358px; flex: none; transform-origin: center; }
+.ui-vcard-zoom-close { flex: none; }
 .ui-vcard { border: 1px solid var(--mantine-color-default-border); border-radius: var(--s-4); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3);
   background-color: var(--mantine-color-body);
   background-image: repeating-radial-gradient(circle at 85% 20%, transparent 0 10px, color-mix(in srgb, var(--mantine-primary-color-filled) 7%, transparent) 10px 11px); }
@@ -2897,7 +2925,7 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-vcard-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2) var(--s-3); align-content: start; }
 .ui-vcard-f { display: flex; flex-direction: column; min-width: 0; }
 .ui-vcard-k { font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed); }
-.ui-vcard-v { font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
+.ui-vcard-v { font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
 .ui-vcard-v.ui-mono { font-size: 15px; }
 .ui-vcard-code { border: 1px solid var(--mantine-color-default-border); border-radius: var(--s-3); background: var(--mantine-color-body); padding: var(--s-4); display: flex; flex-direction: column; align-items: center; gap: var(--s-3); }
 /* kod zawsze na białym, z marginesem – aparat nie czyta kodu na ciemnym tle */

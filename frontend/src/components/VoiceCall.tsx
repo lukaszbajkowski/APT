@@ -478,6 +478,7 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
   const c = useCall();
   const [edit, setEdit] = useState<CallRow | null>(null);
   const [text, setText] = useState("");
+  const [showOld, setShowOld] = useState(false);
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["voice-calls", employeeId],
@@ -524,12 +525,23 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
       </Stack>
     </Modal>
   );
+  // więcej niż 3 rozmowy: starsze niż tydzień zwinięte pod „Pokaż starsze”
+  const weekAgo = Date.now() - 7 * 86400000;
+  const all = q.data;
+  const shown = showOld || all.length <= 3 ? all : all.filter((r, i) => i < 3 || Date.parse(r.started_at) >= weekAgo);
+  const older = all.length - shown.length;
+  const more =
+    older > 0 ? (
+      <Anchor component="button" type="button" size="sm" fw={600} onClick={() => setShowOld(true)} style={{ alignSelf: "flex-start" }}>
+        {`Pokaż starsze rozmowy (${older})`}
+      </Anchor>
+    ) : null;
   const meta = (r: CallRow) =>
     [formatDateTime(r.started_at), r.staff_name].filter(Boolean).join(" · ");
   if (mobile)
     return (
       <Section title="Rozmowy">
-        {q.data.map((r) => (
+        {shown.map((r) => (
           <ListRow
             key={r.id}
             title={rowTitle(r)}
@@ -537,6 +549,7 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
             onClick={() => open(r)}
           />
         ))}
+        {more}
         {dialog}
       </Section>
     );
@@ -544,7 +557,7 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
     <section className="ui-dsec">
       <SectionHead title="Rozmowy" />
       <div className="ui-dlist">
-        {q.data.map((r) => (
+        {shown.map((r) => (
           <div key={r.id} className="ui-drow">
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="ui-drow-title">{rowTitle(r)}</div>
@@ -567,6 +580,7 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
           </div>
         ))}
       </div>
+      {more && <div style={{ marginTop: "var(--s-2)" }}>{more}</div>}
       {dialog}
     </section>
   );

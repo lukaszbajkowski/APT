@@ -632,6 +632,7 @@ h1.topbar-title-main { margin: 0; line-height: inherit; }
 .ui-callbubble[data-missed] .ui-callbubble-ic, .ui-callbubble[data-missed] .ui-callbubble-title { color: var(--mantine-color-red-text); }
 .ui-callbubble-title { display: block; font-size: 15px; line-height: 22px; font-weight: 600; }
 .ui-callbubble-sub { display: block; font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed); }
+.ui-callbubble-note { display: block; margin-top: var(--s-1); font-size: 15px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui-chat-msg[data-tight] { margin-bottom: -6px; }
 .ui-form-body { gap: 18px; }
 .ui-form-body > :first-child { margin-top: 0; }

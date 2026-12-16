@@ -58,7 +58,7 @@ interface Thread {
   subject: string;
   status: ThreadRow["status"];
   archived: boolean;
-  messages: { id: number; from_staff: boolean; mine?: boolean; files?: MsgFile[]; kind: "message" | "status" | "call"; author_name: string | null; body: string; created_at: string }[];
+  messages: { id: number; from_staff: boolean; mine?: boolean; files?: MsgFile[]; kind: "message" | "status" | "call"; author_name: string | null; body: string; note?: string | null; created_at: string }[];
   is_group?: boolean;
   members?: { employee_id: number | null; name: string; number: string | null; seen_at?: string | null; me?: boolean; has_photo?: boolean; photo_version?: string | null; place?: string | null }[];
   hr_seen_at?: string | null;
@@ -2398,7 +2398,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
 }
 
 // wpis rozmowy głosowej w wątku – dymek jak w komunikatorach: kółko z ikoną, rodzaj rozmowy, czas trwania i godzina
-function CallBubble({ m, staff, T, who }: { m: { body: string; created_at: string; from_staff: boolean }; staff: boolean; T: (s: string) => string; who?: string | null }) {
+function CallBubble({ m, staff, T, who }: { m: { body: string; created_at: string; from_staff: boolean; note?: string | null }; staff: boolean; T: (s: string) => string; who?: string | null }) {
   const [st, secs] = m.body.split(":");
   const missed = st === "missed";
   const s = Number(secs) || 0;
@@ -2413,6 +2413,7 @@ function CallBubble({ m, staff, T, who }: { m: { body: string; created_at: strin
       <span className="ui-row-text">
         <span className="ui-callbubble-title">{T(title)}</span>
         <span className="ui-callbubble-sub">{sub}</span>
+        {staff && m.note && <span className="ui-callbubble-note">{m.note}</span>}
       </span>
     </div>
   );

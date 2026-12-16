@@ -106,6 +106,10 @@ def test_voice_call_flow(me, hr, emp, monkeypatch):  # noqa: F811
         "declined",
         "missed",
     ]
+    # notatka widoczna w wątku tylko u kadr
+    assert all(m["note"] is None for m in msgs)
+    staff_msgs = hr.get(f"/api/hr-messages/{threads[0]['id']}").json()["messages"]
+    assert [m["note"] for m in staff_msgs if m["kind"] == "call"] == ["Ustalono termin", None, None]
     mine = me.get("/api/live/my-calls").json()
     assert [r["status"] for r in mine] == ["missed", "declined", "completed"]
     assert hr.get("/api/live/my-calls").status_code == 403

@@ -140,7 +140,7 @@ def _log_in_thread(db: Session, vc: VoiceCall, secs: int) -> None:
             kind="call",
             from_staff=True,
             author_id=vc.staff_user_id,
-            body=f"{vc.status}:{secs}",
+            body=f"{vc.status}:{secs}:{vc.id}",
             created_at=now,
         )
     )

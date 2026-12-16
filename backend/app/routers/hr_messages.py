@@ -14,13 +14,14 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, s
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
+from sqlalchemy.orm import object_session
 
 from app import live, mailer, message_files, photos, storage
 from app.audit import audit
 from app.config import get_settings
 from app.deps import Auth, DbSession, StaffAuth, utcnow
 from app.emails import Email
-from app.models import Employee, HrMessage, HrMessageFile, HrThread, HrThreadMember, Role
+from app.models import Employee, HrMessage, HrMessageFile, HrThread, HrThreadMember, Role, VoiceCall
 from app.routers.employees import format_number
 
 SUBJECTS = [
@@ -61,6 +62,8 @@ class MessageOut(BaseModel):
     kind: Literal["message", "status", "call"] = "message"
     author_name: str | None = None
     body: str
+    # notatka kadr z rozmowy głosowej – tylko dla kadr
+    note: str | None = None
     created_at: datetime
 
 
@@ -188,6 +191,33 @@ def _photo_version(t: HrThread) -> str | None:
 
 
 def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = None) -> ThreadOut:
+    # notatki kadr do rozmów głosowych z tego wątku: wpis „status:sekundy:id”; starsze wpisy (bez id)
+    # dopasowane po czasie zakończenia rozmowy w tym wątku
+    notes: dict[int, str] = {}
+    sess = object_session(t)
+    calls = [m for m in t.messages if m.kind == "call"]
+    if staff and calls and sess is not None:
+        rows = sess.execute(
+            select(VoiceCall.id, VoiceCall.ended_at, VoiceCall.note).where(
+                VoiceCall.thread_id == t.id, VoiceCall.note.is_not(None)
+            )
+        ).all()
+        by_id = {r.id: r.note for r in rows}
+        for m in calls:
+            parts = m.body.split(":")
+            if len(parts) == 3 and parts[2].isdigit():
+                n = by_id.get(int(parts[2]))
+            else:
+                n = next(
+                    (
+                        r.note
+                        for r in rows
+                        if r.ended_at and abs((r.ended_at - m.created_at).total_seconds()) < 5
+                    ),
+                    None,
+                )
+            if n:
+                notes[m.id] = n
     others_seen = (
         [m.seen_at for m in t.members if m.employee_id != eid]
         if t.is_group
@@ -233,6 +263,7 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
                 kind=m.kind,  # type: ignore[arg-type]
                 author_name=_author_name(m, staff, t),
                 body=m.body,
+                note=notes.get(m.id),
                 created_at=m.created_at,
                 files=[
                     MsgFileOut(
@@ -355,7 +386,8 @@ def _last(t: HrThread) -> HrMessage:
 
 def call_label(body: str) -> str:
     """Wpis rozmowy głosowej („status:sekundy”) jako tekst – podgląd na liście."""
-    st, _, secs = body.partition(":")
+    st, _, rest = body.partition(":")
+    secs = rest.partition(":")[0]
     if st == "missed":
         return "Nieodebrana rozmowa"
     if st == "declined":

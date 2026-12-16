@@ -141,6 +141,10 @@ które zasady wymagają, zrób sam od razu, zamiast wypisywać je jako „nieobe
 - **Szyfrowanie rozmów głosowych** (zrobione 12.2026): kod rozmowy z odcisków kluczy DTLS obu stron (`securityCode` w
   `lib/call.ts`) – porównany na głos wykrywa podstawione klucze; TURN po TLS jako profil `rozmowy-tls` w `docker-compose.yml`
   (port 5349, certyfikat z Caddy, ustawienia w `.env.example`).
+- **Karta w portfelu telefonu** (12.2026): „Dodaj do Portfela Google” – Google Wallet obsługuje kod zmieniany co chwilę
+  (rotating barcode, TOTP), więc pasuje do „Moja karta”; potrzebne konto wydawcy Google Pay & Wallet i klucz konta usługi
+  (właściciel wpisuje sam w `.env`), skaner musi przyjmować format TOTP, Google dopisać w informacji RODO. Apple Wallet –
+  tylko kod stały (bez zmiany co minutę), płatne konto Apple Developer i certyfikat; najpierw decyzja, czy stały kod wystarczy.
 - **Słownik dla kolejnych języków** (be, ka, hi…) – tylko z tłumaczeniem sprawdzonym przez osobę znającą język.
 - Z listy „przed startem”: pilot na jednej agencji – plan i lista kontrolna w `docs/08-pilot.md`. Test obciążenia podglądu PDF zrobiony (11.2026,
   `backend/scripts/pdf_load.py`, jeden proces uvicorn): pdfium (po kolei) to tylko ~20 ms na stronę; czas zjadały znak

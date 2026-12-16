@@ -66,6 +66,7 @@ class MeOut(BaseModel):
     demo_home_url: str | None = None
     # oprowadzenie po aplikacji – pokaż przy wejściu
     tour_pending: bool = False
+    seen_hints: list[str] = Field(default_factory=list)
 
 
 class ScopesIn(BaseModel):

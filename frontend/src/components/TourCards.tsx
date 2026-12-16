@@ -28,6 +28,7 @@ import {
   useTourVersion,
   closeTour,
   markPageSeen,
+  setServerSeen,
   pageSeen,
   pageHasTour,
   pageTourCount,
@@ -382,6 +383,7 @@ export function PageTourHint() {
   const { pathname } = useLocation();
   const mode = useTourMode();
   useTourTick();
+  useEffect(() => setServerSeen(me?.seen_hints), [me?.seen_hints]);
   const n = pageTourCount(pathname, phone);
   if (
     inPreview ||

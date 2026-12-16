@@ -197,3 +197,16 @@ def test_audit_log_is_append_only(client, make_user):
     with pytest.raises(DBAPIError):
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM audit_log"))
+
+
+def test_hint_seen_kept_on_account_per_device_type(client, make_user):
+    make_user("ola", Role.hr)
+    login(client, "ola")
+    assert client.get("/api/auth/me").json()["seen_hints"] == []
+    for key in ["phone:/zadania", "phone:/zadania", "desktop:/zadania"]:
+        assert client.post("/api/auth/hint-seen", json={"key": key}).status_code == 204
+    assert client.post("/api/auth/hint-seen", json={"key": "tablet:/x"}).status_code == 422
+    # nowa przeglądarka = nowe logowanie, a podpowiedzi zostają zamknięte
+    client.cookies.clear()
+    login(client, "ola")
+    assert client.get("/api/auth/me").json()["seen_hints"] == ["phone:/zadania", "desktop:/zadania"]

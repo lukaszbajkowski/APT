@@ -60,6 +60,7 @@ def _me(user: User, sess: UserSession) -> MeOut:
         else None,
         demo_home_url=(get_settings().demo_home_url or None) if get_settings().demo else None,
         tour_pending=sess.user.tour_done_at is None,
+        seen_hints=list(sess.user.seen_hints or []),
     )
 
 
@@ -258,6 +259,20 @@ def set_tour(body: TourIn, ctx: AuthPwChange, db: DbSession) -> None:
     """Oprowadzenie skończone albo pominięte (done) – albo do pokazania ponownie (not done)."""
     ctx.session.user.tour_done_at = utcnow() if body.done else None
     db.commit()
+
+
+class HintIn(BaseModel):
+    key: str = Field(min_length=3, max_length=120, pattern=r"^(phone|desktop):/")
+
+
+@router.post("/hint-seen", status_code=status.HTTP_204_NO_CONTENT)
+def hint_seen(body: HintIn, ctx: AuthPwChange, db: DbSession) -> None:
+    """„Pierwszy raz tutaj?” zamknięte na tym rodzaju urządzenia – nie wraca w innej przeglądarce."""
+    u = ctx.session.user
+    keys = list(u.seen_hints or [])
+    if body.key not in keys and len(keys) < 300:
+        u.seen_hints = [*keys, body.key]
+        db.commit()
 
 
 @router.get("/me", response_model=MeOut)

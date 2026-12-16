@@ -824,7 +824,9 @@ if (import.meta.env.DEV)
 /** Ile kroków ma instruktaż tego ekranu na tym urządzeniu (0 – brak „?” i podpowiedzi). */
 /** Czy ekran ma opisane oprowadzanie – bez czekania na treść (przycisk „?” stoi od razu, razem z nagłówkiem). */
 export function pageHasTour(path: string, phone: boolean) {
-  return (ABOUT[aboutKey(path)]?.parts ?? []).some((x) => !x.only || (x.only === "phone") === phone);
+  return (ABOUT[aboutKey(path)]?.parts ?? []).some(
+    (x) => !x.only || (x.only === "phone") === phone,
+  );
 }
 export function pageTourCount(path: string, phone: boolean) {
   return (ABOUT[aboutKey(path)]?.parts ?? []).filter(
@@ -832,18 +834,34 @@ export function pageTourCount(path: string, phone: boolean) {
   ).length;
 }
 const seenKey = (path: string) => `apt-tour-seen:${aboutKey(path)}`;
+// zapamiętane na koncie (serwer), osobno dla telefonu i komputera – nie wraca po zmianie przeglądarki
+const hintKey = (path: string) =>
+  `${isPhoneNow() ? "phone" : "desktop"}:${aboutKey(path)}`;
+let serverSeen = new Set<string>();
+export function setServerSeen(keys: string[] | undefined) {
+  serverSeen = new Set(keys ?? []);
+  emit();
+}
 export function pageSeen(path: string) {
+  if (serverSeen.has(hintKey(path))) return true;
   try {
     return localStorage.getItem(seenKey(path)) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 export function markPageSeen(path: string) {
+  const key = hintKey(path);
+  if (!serverSeen.has(key)) {
+    serverSeen.add(key);
+    void api("/auth/hint-seen", { method: "POST", body: { key } }).catch(
+      () => undefined,
+    );
+  }
   try {
     localStorage.setItem(seenKey(path), "1");
   } catch {
-    /* bez pamięci – podpowiedź wróci przy następnej wizycie */
+    /* zapamiętane na koncie */
   }
   emit();
 }

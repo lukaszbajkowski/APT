@@ -117,6 +117,9 @@ class User(TimestampMixin, Base):
     )
     # oprowadzenie po aplikacji obejrzane lub pominięte (puste = pokaż przy wejściu)
     tour_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # „Pierwszy raz tutaj?” zamknięte – klucze „telefon:/ekran” / „komputer:/ekran”, wspólne dla wszystkich
+    # przeglądarek na danym rodzaju urządzenia
+    seen_hints: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
     # konto testowe: administrator może je trwale usunąć (zwykłe konta tylko się wyłącza)
     is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 

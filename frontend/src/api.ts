@@ -60,6 +60,8 @@ export interface Me {
   demo_url?: string | null;
   demo_home_url?: string | null;
   tour_pending?: boolean;
+  /** „Pierwszy raz tutaj?” zamknięte – „phone:/ekran” / „desktop:/ekran” */
+  seen_hints?: string[];
 }
 
 export interface DictionaryItem {

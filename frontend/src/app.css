@@ -2779,12 +2779,11 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-thread-avatar:has(.ui-group-photo) { background: none; overflow: hidden; }
 .ui-gi-head { width: 36px; height: 36px; }
 .ui-inrow-gi { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; margin-right: var(--s-1); border-radius: 50%; overflow: hidden; vertical-align: -4px; color: var(--mantine-primary-color-text); }
-.ui-gi-grid { display: grid; grid-template-columns: repeat(auto-fill, 48px); justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-1); }
-.ui-gi { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--apt-subtle); color: var(--mantine-primary-color-text); }
+.ui-gi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-3); padding: 2px; }
+.ui-gi { width: 100%; aspect-ratio: 1; min-height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--apt-subtle); color: var(--mantine-primary-color-text); }
 .ui-gi:hover { background: var(--apt-line); }
 .ui-gi[aria-checked="true"] { box-shadow: 0 0 0 2px var(--mantine-primary-color-filled); }
 .ui-gi:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
-.ui-gi-scroll { height: 304px; overflow-y: auto; scrollbar-gutter: stable; margin-top: var(--s-3); border-block: 1px solid var(--apt-line); }
-:where(:root[data-device="phone"]) .ui-gi-scroll { height: 40dvh; }
-.ui-gi-scroll .ui-sheet-group { padding: var(--s-3) var(--s-1) 0; }
-:where(:root[data-device="phone"]) .ui-gi-scroll { margin-top: 0; padding-inline: var(--s-2); }
+.ui-gi-scroll { display: flex; flex-direction: column; gap: var(--s-2); min-height: 320px; }
+.ui-gi-scroll .ui-sheet-group { padding: var(--s-2) 0 0; }
+:where(:root[data-device="phone"]) .ui-gi-scroll { height: 40dvh; min-height: 0; overflow-y: auto; padding: var(--s-1) var(--s-2) var(--s-3); }

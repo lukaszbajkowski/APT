@@ -7,6 +7,7 @@ import {
   Alert,
   Anchor,
   Skeleton,
+  Stack,
   Text,
   TextInput,
   UnstyledButton,
@@ -345,8 +346,8 @@ export function GroupIconDialog<T extends GroupLike>({
   const grid = (
     <>
       <TextInput
-        mx={phone ? "xs" : undefined}
-        mb={phone ? "xs" : undefined}
+        mx={phone ? 8 : undefined}
+        mb={phone ? 8 : undefined}
         size={phone ? "md" : "sm"}
         aria-label="Szukaj ikony"
         placeholder="Szukaj: np. kask, meat"
@@ -499,37 +500,39 @@ export function GroupIconDialog<T extends GroupLike>({
         loading: setIcon.isPending,
       }}
     >
-      {error && <Alert color="red">{error}</Alert>}
-      {grid}
-      {input}
-      <Text size="sm" c="dimmed">
-        Możesz też{" "}
-        <Anchor
-          component="button"
-          type="button"
-          fz="sm"
-          disabled={busy}
-          onClick={() => file.current?.click()}
-        >
-          wybrać zdjęcie
-        </Anchor>
-        {(t.icon || t.photo_version) && (
-          <>
-            {" "}
-            albo{" "}
-            <Anchor
-              component="button"
-              type="button"
-              fz="sm"
-              disabled={busy}
-              onClick={() => setIcon.mutate(null)}
-            >
-              przywrócić domyślną
-            </Anchor>
-          </>
-        )}
-        .
-      </Text>
+      <Stack gap="md">
+        {error && <Alert color="red">{error}</Alert>}
+        {grid}
+        {input}
+        <Text size="sm" c="dimmed">
+          Możesz też{" "}
+          <Anchor
+            component="button"
+            type="button"
+            fz="sm"
+            disabled={busy}
+            onClick={() => file.current?.click()}
+          >
+            wybrać zdjęcie
+          </Anchor>
+          {(t.icon || t.photo_version) && (
+            <>
+              {" "}
+              albo{" "}
+              <Anchor
+                component="button"
+                type="button"
+                fz="sm"
+                disabled={busy}
+                onClick={() => setIcon.mutate(null)}
+              >
+                przywrócić domyślną
+              </Anchor>
+            </>
+          )}
+          .
+        </Text>
+      </Stack>
     </FormDialog>
   );
 }

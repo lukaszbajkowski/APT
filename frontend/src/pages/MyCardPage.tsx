@@ -141,13 +141,18 @@ export function MyCardPage() {
       const el = fitRef.current;
       const cardEl = cardRef.current;
       if (!el) return;
-      const tab = document.querySelector(".tabbar")?.getBoundingClientRect().height ?? 0;
+      const root = document.getElementById("root");
+      const locked = !!document.documentElement.dataset.lock;
+      const tab = (document.querySelector(".tabbar") as HTMLElement | null)?.offsetHeight ?? 0;
       const pad = parseFloat(getComputedStyle(el.parentElement ?? el).paddingBottom) || 0;
-      const h = Math.floor(window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - tab - pad - 12);
+      let top = 0;
+      for (let n: HTMLElement | null = el; n && n !== root; n = n.offsetParent as HTMLElement | null) top += n.offsetTop;
+      const viewH = locked ? window.innerWidth : window.innerHeight;
+      const h = Math.floor(viewH - top - tab - pad - 12);
       setFit(h);
       // to, co zostało pod spodem (marginesy układu, bezpieczny obszar) – odejmij, żeby strona się nie przewijała
       requestAnimationFrame(() => {
-        const over = document.documentElement.scrollHeight - window.innerHeight;
+        const over = locked && root ? root.scrollHeight - root.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
         if (over > 0) setFit(h - over);
       });
       // karta mniejsza, gdy razem z kodem (min. 180 px) nie mieści się na ekranie – w poziomie obok kodu
@@ -159,9 +164,6 @@ export function MyCardPage() {
       }
     };
     on();
-    // tam, gdzie przeglądarka pozwala (Android, aplikacja na ekranie głównym) – blokada obrotu w pionie
-    const so = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-    so?.lock?.("portrait").catch(() => undefined);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, [phone, cardZoom, mine.data, keyQ.data]);
@@ -172,7 +174,9 @@ export function MyCardPage() {
     if (zoom !== "card") return;
     const el = bigRef.current;
     if (!el) return;
-    const w = el.offsetWidth, h = el.offsetHeight, vw = window.innerWidth * 0.92, vh = window.innerHeight * 0.8;
+    const locked = !!document.documentElement.dataset.lock;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const vw = (locked ? window.innerHeight : window.innerWidth) * 0.92, vh = (locked ? window.innerWidth : window.innerHeight) * 0.8;
     const rotate = vh > vw && w > h;
     const scale = rotate ? Math.min(vh / w, vw / h) : Math.min(vw / w, vh / h);
     if (rotate !== big.rotate || Math.abs(scale - big.scale) > 0.01) setBig({ rotate, scale });
@@ -187,6 +191,34 @@ export function MyCardPage() {
       .catch(() => undefined);
     return () => void lock?.release().catch(() => undefined);
   }, [zoom]);
+  // telefon: ekran nie reaguje na obrót – w poziomie aplikacja obraca się z powrotem o kąt ekranu
+  const [lock, setLock] = useState(0);
+  useEffect(() => {
+    if (!phone) return;
+    const on = () => {
+      const legacy = (window as unknown as { orientation?: number }).orientation;
+      const angle = screen.orientation?.angle ?? (typeof legacy === "number" ? (legacy + 360) % 360 : 0);
+      setLock(angle === 90 ? -90 : angle === 270 ? 90 : 0);
+    };
+    on();
+    screen.orientation?.addEventListener?.("change", on);
+    window.addEventListener("orientationchange", on);
+    window.addEventListener("resize", on);
+    return () => {
+      screen.orientation?.removeEventListener?.("change", on);
+      window.removeEventListener("orientationchange", on);
+      window.removeEventListener("resize", on);
+    };
+  }, [phone]);
+  useLayoutEffect(() => {
+    const r = document.documentElement;
+    if (lock) r.dataset.lock = String(lock);
+    else delete r.dataset.lock;
+    window.dispatchEvent(new Event("resize"));
+    return () => {
+      delete r.dataset.lock;
+    };
+  }, [lock]);
   const d = mine.data ?? (mine.isError ? stored : null);
   const loading = (mine.isLoading && !d) || (keyQ.isLoading && !key);
   const head = phone ? null : <PageTitle title={t("Moja karta")} description={t("Pokaż kod przy skanerze kart.")} />;
@@ -269,6 +301,7 @@ export function MyCardPage() {
         opened={zoom !== null}
         onClose={() => setZoom(null)}
         fullScreen
+        portalProps={{ target: "#root" }}
         aria-label={zoom === "code" ? t("Kod do skanera") : t("Karta pracownika")}
         withCloseButton={false}
         transitionProps={{ duration: 0 }}

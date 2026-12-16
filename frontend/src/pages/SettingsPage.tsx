@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import {
-  ActionIcon,
   Anchor,
   Group,
   SegmentedControl,
@@ -10,14 +9,7 @@ import {
   useMantineColorScheme,
   type MantineColorScheme,
 } from "@mantine/core";
-import {
-  IconCheck,
-  IconChevronDown,
-  IconChevronUp,
-  IconDeviceDesktop,
-  IconMoon,
-  IconSun,
-} from "@tabler/icons-react";
+import { IconDeviceDesktop, IconMoon, IconSun } from "@tabler/icons-react";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useNavPref } from "../components/AppLayout";
@@ -26,6 +18,7 @@ import { useIsPhone } from "../lib/device";
 import { useT } from "../lib/i18n";
 import { startScreensFor } from "../lib/startScreen";
 import { EMP_COLS, empCols, type EmpCol } from "../lib/empCols";
+import { ColumnsEditor } from "../components/ColumnsEditor";
 
 /** Ustawienia wyglądu i wygody – zapamiętane na koncie (ekran startowy, strona menu) albo w przeglądarce (motyw, tryb menu). */
 export function SettingsPage() {
@@ -153,21 +146,15 @@ export function SettingsPage() {
     const attention = hasRole("admin", "hr", "manager");
     const all = EMP_COLS.filter((c) => attention || c.key !== "attention");
     const on = empCols(me.prefs?.emp_cols, attention);
-    const hidden: EmpCol[] = all.map((c) => c.key).filter((k) => !on.includes(k));
+    const hidden: EmpCol[] = all
+      .map((c) => c.key)
+      .filter((k) => !on.includes(k));
     const save = (next: EmpCol[] | null) => {
       setMe({ ...me, prefs: { ...me.prefs, emp_cols: next ?? undefined } });
       void api("/auth/prefs", {
         method: "PATCH",
         body: { emp_cols: next },
       }).catch(() => undefined);
-    };
-    const move = (k: EmpCol, d: -1 | 1) => {
-      const i = on.indexOf(k);
-      const j = i + d;
-      if (i < 0 || j < 0 || j >= on.length) return;
-      const next = [...on];
-      [next[i], next[j]] = [next[j], next[i]];
-      save(next);
     };
     sections.push({
       key: "cols",
@@ -177,87 +164,12 @@ export function SettingsPage() {
       ),
       body: (
         <>
-          <div className="ui-cl-paper">
-            <div
-              className="ui-cl-list"
-              role="group"
-              aria-label={t("Kolumny tabeli Pracownicy")}
-            >
-              {(
-                [
-                  [t("Widoczne"), on],
-                  [t("Ukryte"), hidden],
-                ] as const
-              )
-                .filter(([, keys]) => keys.length > 0)
-                .flatMap(([g, keys]) => [
-                  <div key={`g:${g}`} className="ui-cl-glabel">
-                    {g}
-                    <small>{keys.length}</small>
-                  </div>,
-                  ...keys.map((k, i) => {
-                    const label = t(all.find((c) => c.key === k)!.label);
-                    const vis = on.includes(k);
-                    return (
-                      <div
-                        key={k}
-                        className="ui-cl-row"
-                        data-glast={i === keys.length - 1 || undefined}
-                        style={{
-                          gridTemplateColumns: "minmax(0,1fr) auto",
-                          alignItems: "center",
-                        }}
-                      >
-                        <button
-                          type="button"
-                          className="ui-cl-pick"
-                          role="checkbox"
-                          aria-checked={vis}
-                          onClick={() =>
-                            save(vis ? on.filter((x) => x !== k) : [...on, k])
-                          }
-                        >
-                          <span
-                            className="ui-cl-cb"
-                            data-on={vis || undefined}
-                            aria-hidden
-                          >
-                            {vis && <IconCheck size={14} stroke={3} />}
-                          </span>
-                          <span className="ui-cl-text">
-                            <span className="ui-cl-name">{label}</span>
-                          </span>
-                        </button>
-                        {vis && (
-                          <Group gap={4} wrap="nowrap" pr="sm">
-                            <ActionIcon
-                              variant="subtle"
-                              color="gray"
-                              size={36}
-                              aria-label={t("{name} – wyżej", { name: label })}
-                              disabled={i === 0}
-                              onClick={() => move(k, -1)}
-                            >
-                              <IconChevronUp size={18} />
-                            </ActionIcon>
-                            <ActionIcon
-                              variant="subtle"
-                              color="gray"
-                              size={36}
-                              aria-label={t("{name} – niżej", { name: label })}
-                              disabled={i === keys.length - 1}
-                              onClick={() => move(k, 1)}
-                            >
-                              <IconChevronDown size={18} />
-                            </ActionIcon>
-                          </Group>
-                        )}
-                      </div>
-                    );
-                  }),
-                ])}
-            </div>
-          </div>
+          <ColumnsEditor
+            on={on}
+            hidden={hidden}
+            label={(k) => t(all.find((c) => c.key === k)!.label)}
+            onChange={save}
+          />
           {me.prefs?.emp_cols && (
             <Anchor
               component="button"

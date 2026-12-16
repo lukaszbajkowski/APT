@@ -269,6 +269,7 @@ export function onCallEvent(ev: {
   offer?: string;
   answer?: string;
   status?: string;
+  thread_id?: number | null;
 }) {
   if (!ev.id) return;
   if (ev.kind === "ring") {
@@ -294,6 +295,8 @@ export function onCallEvent(ev: {
   ) {
     cleanup(); // odebrane na innym urządzeniu
   } else if (ev.kind === "end" && ev.id === state.id) {
+    // pracownik po rozmowie (albo odrzuceniu) trafia do wątku, w którym jest wpis o rozmowie
+    if (ev.thread_id && ev.status !== "missed") afterCall?.(ev.thread_id);
     const secs = state.startedAt
       ? Math.round((Date.now() - state.startedAt) / 1000)
       : 0;
@@ -306,6 +309,12 @@ if (typeof window !== "undefined")
     if (state.phase === "active" || state.phase === "outgoing")
       e.preventDefault();
   });
+
+let afterCall: ((threadId: number) => void) | null = null;
+/** Pracownik: co zrobić po rozmowie – AppLayout przekazuje przejście do wątku. */
+export function setAfterCall(fn: ((threadId: number) => void) | null) {
+  afterCall = fn;
+}
 
 export function callDuration(startedAt: number | null, now: number): string {
   if (!startedAt) return "0:00";

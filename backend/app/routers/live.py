@@ -184,7 +184,7 @@ def _finish(
                     "/moje-konto/wiadomosci",
                 )
     if c:
-        ev = {"t": "call", "kind": "end", "id": call_id, "status": vc.status}
+        ev = {"t": "call", "kind": "end", "id": call_id, "status": vc.status, "thread_id": vc.thread_id}
         live.to_user(c.caller, ev)
         live.to_user(c.callee, ev)
 

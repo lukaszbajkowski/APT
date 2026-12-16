@@ -26,7 +26,8 @@ import {
   IconPhoneIncoming,
   IconArrowDownLeft,
 } from "@tabler/icons-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, formatDateTime, shortTime } from "../api";
 import { useIsPhone } from "../lib/device";
@@ -37,6 +38,7 @@ import {
   callDuration,
   hangup,
   saveNote,
+  setAfterCall,
   startCall,
   toggleMute,
   useCall,
@@ -421,6 +423,15 @@ export function CallButton({
 /** Komunikaty po rozmowie – raz w układzie aplikacji. */
 export function CallHost() {
   const c = useCall();
+  const navigate = useNavigate();
+  const { hasRole } = useAuth();
+  const employee = hasRole("employee");
+  // pracownik po rozmowie wraca do wątku, w którym zapisała się rozmowa
+  useEffect(() => {
+    if (!employee) return;
+    setAfterCall((id) => navigate(`/moje-konto/wiadomosci?id=${id}`));
+    return () => setAfterCall(null);
+  }, [employee, navigate]);
   useEffect(() => {
     if (c.error) notifications.show({ color: "red", message: c.error });
   }, [c.error]);

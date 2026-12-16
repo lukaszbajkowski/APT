@@ -118,6 +118,34 @@ export function SettingsPage() {
       />
     ),
   });
+  if (me)
+    sections.push({
+      key: "motion",
+      title: t("Ruch"),
+      desc: t(
+        "„Ograniczony” – bez animacji, przejść i powiększania ikon na pasku, także gdy system tego nie wymaga.",
+      ),
+      body: (
+        <SegmentedControl
+          fullWidth
+          size={size}
+          aria-label={t("Ruch")}
+          value={me.prefs?.motion ?? "system"}
+          onChange={(v) => {
+            const next = v === "reduce" ? "reduce" : null;
+            setMe({ ...me, prefs: { ...me.prefs, motion: next ?? undefined } });
+            void api("/auth/prefs", {
+              method: "PATCH",
+              body: { motion: next },
+            }).catch(() => undefined);
+          }}
+          data={[
+            { value: "system", label: t("Jak w systemie") },
+            { value: "reduce", label: t("Ograniczony") },
+          ]}
+        />
+      ),
+    });
   if (!phone && me && hasRole("admin", "hr"))
     sections.push({
       key: "msgtab",

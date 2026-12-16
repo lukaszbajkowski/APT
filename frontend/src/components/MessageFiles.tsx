@@ -21,6 +21,7 @@ import { AttachmentViewer, prefetchAttachment, type AttachmentMode } from "./Att
 
 import { withAcct } from "../api";
 import { translateText, useT } from "../lib/i18n";
+import { reducedMotion } from "../lib/motion";
 
 /** Plik w wiadomości (z serwera). */
 export interface MsgFile {
@@ -339,7 +340,7 @@ export function PendingFiles({ pending, busy }: { pending: Pending; /** trwa wys
   // usunięta miniatura najpierw się zwija, potem znika
   const [going, setGoing] = useState<File[]>([]);
   const drop = (f: File) => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return pending.remove(f);
+    if (reducedMotion()) return pending.remove(f);
     setGoing((g) => [...g, f]);
     setTimeout(() => {
       pending.remove(f);

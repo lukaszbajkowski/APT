@@ -325,6 +325,8 @@ class PrefsIn(BaseModel):
     density: Literal["comfortable", "compact"] | None = None
     # Wiadomości (kadry): zakładka po wejściu; brak = automatycznie
     msg_tab: Literal["new", "in_progress", "done"] | None = None
+    # „Ogranicz ruch” ręcznie; brak = jak w systemie
+    motion: Literal["reduce"] | None = None
     dock_size: int | None = Field(default=None, ge=0, le=100)
     dock_mag: int | None = Field(default=None, ge=0, le=100)
     dock_alpha: int | None = Field(default=None, ge=0, le=100)

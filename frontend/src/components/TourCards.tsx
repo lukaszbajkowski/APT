@@ -36,6 +36,7 @@ import {
   tourSections,
   useTourMode,
 } from "./Tour";
+import { reducedMotion } from "../lib/motion";
 
 // szkic ekranu na karcie: rysowany, w barwach aplikacji – ostry w obu motywach, bez prawdziwych danych
 type Kind =
@@ -166,7 +167,7 @@ export function TourCards({ role, paths }: { role: string; paths: string[] }) {
   const view = useRef<HTMLDivElement>(null);
   const reduce =
     typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    reducedMotion();
   const open = mode === "cards";
   useEffect(() => {
     if (open) setI(0);

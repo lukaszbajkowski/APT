@@ -31,6 +31,7 @@ import { IconCheck, IconChecks, IconClock, IconChevronRight, IconDots, IconChevr
 import { useIsPhone } from "../lib/device";
 import { plural } from "../lib/plural";
 import { MicHelp, type MicHelpState } from "./MicHelp";
+import { reducedMotion } from "../lib/motion";
 
 export interface ThreadRow {
   id: number;
@@ -662,7 +663,7 @@ function RecLine({ s }: { s: RecUi }) {
   // usunięcie: kosz drga, nagranie zwija się w lewo i znika
   const [gone, setGone] = useState(false);
   const discard = () => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return s.discard();
+    if (reducedMotion()) return s.discard();
     setGone(true);
     setTimeout(s.discard, 240);
   };

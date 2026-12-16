@@ -2853,3 +2853,6 @@ button.ui-call-avatar { cursor: pointer; }
 :where(:root[data-density="compact"]:not([data-device="phone"])) .mantine-Table-tbody .mantine-Table-td { padding-block: 2px; }
 :where(:root[data-density="compact"]:not([data-device="phone"])) .ui-case { padding-block: var(--s-1); }
 :where(:root[data-density="compact"]:not([data-device="phone"])) :is(.ui-cl-row .ui-cl-pick, .ui-up-row) { padding-block: var(--s-1); }
+
+/* „Ogranicz ruch” wybrane ręcznie (Ustawienia → „Ruch”): bez animacji i przejść, jak przy ustawieniu systemu */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

@@ -1,7 +1,7 @@
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { takeStartRedirect } from "./lib/startScreen";
 import { SettingsPage } from "./pages/SettingsPage";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { page, warmRoute } from "./lib/pages";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Center, Loader } from "@mantine/core";
@@ -156,6 +156,13 @@ function MyAccountRoot() {
 }
 
 export function App() {
+  // „Ogranicz ruch” wybrane ręcznie na koncie (Ustawienia → „Ruch”) – działa jak ustawienie systemu
+  const reduce = useAuth().me?.prefs?.motion === "reduce";
+  useEffect(() => {
+    const root = document.documentElement;
+    if (reduce) root.dataset.motion = "reduce";
+    else delete root.dataset.motion;
+  }, [reduce]);
   return (
     <Suspense fallback={<PageLoader />}>
     <Routes>

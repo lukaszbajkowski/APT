@@ -8,6 +8,7 @@ import {
 } from "react";
 import { IconCheck } from "@tabler/icons-react";
 import { useT } from "../lib/i18n";
+import { reducedMotion } from "../lib/motion";
 
 /* Lista kolumn do przenoszenia – ten sam wzór co edycja checklisty (.ui-cl-row / .ui-cl-pick / .ui-cl-slot):
    mysz przeciąga po ruszeniu o 5 px, palec po przytrzymaniu 300 ms; przeniesienie między „Widoczne” a „Ukryte”
@@ -60,8 +61,7 @@ export function ColumnsEditor<K extends string>({
   const [lifted, setLifted] = useState<K | null>(null);
   const [moved, setMoved] = useState<K | null>(null);
   const motion =
-    typeof window === "undefined" ||
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    !reducedMotion();
 
   useEffect(() => {
     if (!drag.current) setList([...on, SPLIT, ...hidden]);

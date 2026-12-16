@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { UnstyledButton } from "@mantine/core";
 import { FormDialog, FormScreen, ListRow, RowMenu, Section, Segments, SheetHandle, StatusBadge, useSheetResize } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
+import { reducedMotion } from "../lib/motion";
 
 /** Kolejne bloki listy: cała grupa albo pojedyncze pole bez grupy. */
 function blocksOf(fields: TemplateField[]): TemplateField[][] {
@@ -97,7 +98,7 @@ export function TemplateEditPage() {
   useEffect(() => {
     if (editIdx === null) return;
     requestAnimationFrame(() =>
-      document.querySelector(".ui-tsl-row[data-selected]")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+      document.querySelector(".ui-tsl-row[data-selected]")?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" }),
     );
   }, [editIdx]);
 

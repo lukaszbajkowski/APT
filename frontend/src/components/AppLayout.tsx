@@ -78,6 +78,7 @@ import { useCases } from "./TodayInbox";
 import { dockLook, dockSplit } from "../lib/dock";
 import { useIsPhone } from "../lib/device";
 import { useLiveConnection } from "../lib/live";
+import { reducedMotion } from "../lib/motion";
 
 export type NavSide = "left" | "right" | "dock";
 type NavItem = { to: string; label: string; icon: typeof IconHome; show: boolean; badge?: number; group?: string; /** krótsza etykieta w dolnym menu telefonu */ tab?: string };
@@ -1004,7 +1005,7 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
   const restGroups = [...new Set(rest.map((i) => i.group ?? ""))];
   const restBadge = rest.reduce((n, i) => n + (i.badge ?? 0), 0);
   const moreActive = rest.some((i) => isActivePath(i.to, path));
-  const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = !reducedMotion();
 
   useEffect(() => {
     const r = document.documentElement.style;

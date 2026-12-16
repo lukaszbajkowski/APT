@@ -13,6 +13,7 @@ import { FieldInput, GroupedFields, legacyToGroups, useFieldFormats, type Values
 import { FIELD_TYPES, OptionsEditor } from "./FieldsEditor";
 import { FormDialog, PageTitle, RowMenu, SectionHead, WrapRow } from "./Mobile";
 import { LANGUAGE_OPTIONS } from "../pages/TemplatesPage";
+import { reducedMotion } from "../lib/motion";
 
 export interface TemplateDraft {
   name: string;
@@ -594,7 +595,7 @@ export function FormPreview({ title, fields, active, onPick, plain, corner }: { 
   // wybrane pole (np. kliknięte na liście) przewija się do widoku w podglądzie
   useEffect(() => {
     if (active && hiddenHas(active)) setMore(true);
-    box.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    box.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
   const shown = fields.filter((f) => !f.collapsed || f.required);
@@ -1116,7 +1117,7 @@ export function TouchSortList({
     dropRef.current = null;
     const i = fields.findIndex((f) => f.key === dr.key);
     const el = rows.current[i];
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || reducedMotion()) return;
     const dy = dr.top - el.getBoundingClientRect().top;
     if (Math.abs(dy) < 1 && dr.rot === "none") return;
     el.setAttribute("data-dropping", "");

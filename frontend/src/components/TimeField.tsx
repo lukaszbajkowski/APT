@@ -4,6 +4,7 @@ import { ActionIcon, Button, Popover, TextInput, type TextInputProps } from "@ma
 import { useNativeValue } from "../lib/nativeInput";
 import { useLang, useT } from "../lib/i18n";
 import { IconClock } from "@tabler/icons-react";
+import { reducedMotion } from "../lib/motion";
 
 type Props = Omit<TextInputProps, "value" | "onChange" | "type"> & {
   value: string;
@@ -23,7 +24,7 @@ const ITEM = 40; // wysokość pozycji kółka (px)
 function Wheel({ items, index, onIndex, label }: { items: string[]; index: number; onIndex: (i: number) => void; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<number>();
-  const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = reducedMotion();
   const scrollTo = (i: number, smooth = true) => ref.current?.scrollTo({ top: i * ITEM, behavior: smooth && !reduce ? "smooth" : "auto" });
   useEffect(() => {
     scrollTo(index, false);

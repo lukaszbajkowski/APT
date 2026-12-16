@@ -14,6 +14,7 @@ import { useConfirm } from "../lib/confirm";
 import { countListChanges } from "../lib/changes";
 import { TouchSortList } from "./TemplateEditDesktop";
 import type { TemplateField } from "../api";
+import { reducedMotion } from "../lib/motion";
 
 export interface DictItem {
   id: number;
@@ -81,7 +82,7 @@ export function DictionaryDesk({ queries }: { queries: Record<DictKind, UseQuery
     requestAnimationFrame(() =>
       document
         .querySelector(".ui-dict .ui-cl-row[data-editing], .ui-dict .ui-tsl-row[data-selected]")
-        ?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+        ?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" }),
     );
   }, [phone, sheetOpen, sel]);
   const sheet = useSheetResize(

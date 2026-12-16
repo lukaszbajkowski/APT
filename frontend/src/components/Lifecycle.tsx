@@ -27,6 +27,7 @@ import { DateField } from "./DateField";
 import { useConfirm } from "../lib/confirm";
 import { useIsPhone } from "../lib/device";
 import { countListChanges } from "../lib/changes";
+import { reducedMotion } from "../lib/motion";
 
 // ---------- przebieg zatrudnienia ----------
 
@@ -694,7 +695,7 @@ function DueWheelField({ value, kind, onChange, onOpenChange }: { value: number;
     if (!t) return;
     const c = Math.max(DUE_MIN, Math.min(DUE_MAX, d));
     anim.current.target = c;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reducedMotion();
     if (!smooth || reduce) {
       cancelAnimationFrame(anim.current.raf);
       anim.current.raf = 0;
@@ -1045,7 +1046,7 @@ function DeskTemplates({
   useEffect(() => {
     if (!phone || !editing) return;
     requestAnimationFrame(() =>
-      document.querySelector(".ui-cl-row[data-editing]")?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+      document.querySelector(".ui-cl-row[data-editing]")?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" }),
     );
   }, [editing, sel, phone]);
   const setSel = (i: number | null) => {
@@ -1088,7 +1089,7 @@ function DeskTemplates({
   const drag = useRef<{ item: TemplateItem; key: string; grab: number; y: number; y0: number; ty: number } | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
-  const motion = typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = !reducedMotion();
 
   // przestawia zadanie na pozycję k wśród pozostałych (kolejność widoczna); zwraca nowy indeks
   const placeAt = (cur: TemplateItem, k: number, due0: number, force?: number) => {

@@ -11,6 +11,7 @@ import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
 import { loadPage, usePageSrc } from "../lib/pageCache";
 import { ErrorState } from "./States";
+import { reducedMotion } from "../lib/motion";
 
 /** Co pokazać w podglądzie załącznika. */
 // te same zapytania w podglądzie i we wczytywaniu z wyprzedzeniem – otwarcie bierze gotowe dane z pamięci
@@ -97,7 +98,7 @@ if (typeof document !== "undefined")
 
 const FLY_MS = 300;
 const BACK_MS = 240;
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion();
 type Box = { left: number; top: number; width: number; height: number };
 const boxStyle = (x: Box, radius: string) => ({ left: `${x.left}px`, top: `${x.top}px`, width: `${x.width}px`, height: `${x.height}px`, borderRadius: radius });
 

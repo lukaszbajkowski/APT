@@ -111,6 +111,11 @@ def process_square(raw: bytes, size: int = 256) -> ProcessedPhoto:
     side = min(img.size)
     if side < 64:
         raise PhotoError("Zdjęcie jest za małe (minimum 64 px).")
+    # przezroczystość (np. ikona PNG) – na białym tle; zwykła zamiana na RGB dałaby czarne tło
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        img = Image.new("RGB", rgba.size, (255, 255, 255))
+        img.paste(rgba, mask=rgba.getchannel("A"))
     img = ImageOps.fit(img.convert("RGB"), (min(size, side),) * 2, method=Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=84, optimize=True)

@@ -467,6 +467,12 @@ def test_group_icon_and_photo(me, hr, emp):  # noqa: F811
     img = me.get(f"/api/me/messages/{tid}/photo")
     assert img.status_code == 200 and Image.open(io.BytesIO(img.content)).size == (256, 256)
     assert hr.get(f"/api/hr-messages/{tid}/photo").status_code == 200
+    # PNG z przezroczystym tłem – tło białe, nie czarne
+    buf = io.BytesIO()
+    Image.new("RGBA", (300, 300), (0, 0, 0, 0)).save(buf, "PNG")
+    hr.post(f"/api/hr-messages/{tid}/photo", files={"file": ("a.png", buf.getvalue(), "image/png")})
+    px = Image.open(io.BytesIO(me.get(f"/api/me/messages/{tid}/photo").content)).getpixel((5, 5))
+    assert min(px) > 240
     # domyślna: bez ikony i bez zdjęcia
     r = hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": None}).json()
     assert r["icon"] is None and r["photo_version"] is None

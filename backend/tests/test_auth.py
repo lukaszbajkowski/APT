@@ -258,3 +258,26 @@ def test_prefs_employee_phones(client, make_user):
     assert admin_client.patch("/api/auth/prefs", json={"emp_phones": ["x"]}).status_code == 422
     r = admin_client.patch("/api/auth/prefs", json={"start": "/szkolenia"})
     assert r.status_code == 200 and r.json()["start"] == "/szkolenia"
+
+
+def test_prefs_dock(client, make_user):
+    make_user("ewa", Role.hr)
+    login(client, "ewa")
+    r = client.patch(
+        "/api/auth/prefs",
+        json={
+            "dock_size": 60,
+            "dock_mag": 0,
+            "dock_alpha": 50,
+            "dock_labels": False,
+            "dock_items": ["/", "/zadania"],
+        },
+    )
+    assert (
+        r.status_code == 200
+        and r.json()["dock_items"] == ["/", "/zadania"]
+        and r.json()["dock_labels"] is False
+    )
+    assert client.patch("/api/auth/prefs", json={"dock_size": 101}).status_code == 422
+    assert client.patch("/api/auth/prefs", json={"dock_items": ["/", "/"]}).status_code == 422
+    assert client.patch("/api/auth/prefs", json={"dock_items": ["javascript:x"]}).status_code == 422

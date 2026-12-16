@@ -1,8 +1,8 @@
 from datetime import timedelta
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
@@ -321,7 +321,16 @@ class PrefsIn(BaseModel):
     )
     emp_phones: list[Literal["pl", "abroad"]] | None = Field(default=None, max_length=2)
 
-    @field_validator("emp_cols", "emp_phones")
+    # pasek u dołu (komputer): wielkość, powiększanie, przezroczystość 0–100, podpisy, ikony na pasku
+    dock_size: int | None = Field(default=None, ge=0, le=100)
+    dock_mag: int | None = Field(default=None, ge=0, le=100)
+    dock_alpha: int | None = Field(default=None, ge=0, le=100)
+    dock_labels: bool | None = None
+    dock_items: list[Annotated[str, StringConstraints(pattern=r"^/[a-z0-9/-]{0,40}$")]] | None = Field(
+        default=None, max_length=30
+    )
+
+    @field_validator("emp_cols", "emp_phones", "dock_items")
     @classmethod
     def _unique(cls, v: list[str] | None) -> list[str] | None:
         if v is not None and len(set(v)) != len(v):

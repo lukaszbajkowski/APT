@@ -75,6 +75,7 @@ import { useResponsiveTables } from "../lib/responsiveTables";
 import { useDocTitle } from "../lib/docTitle";
 import { MobileHeaderProvider, useEdgeSwipeBack, useMobileHeaderValue, useNavHeightVar } from "./Mobile";
 import { useCases } from "./TodayInbox";
+import { dockLook, dockSplit } from "../lib/dock";
 import { useIsPhone } from "../lib/device";
 import { useLiveConnection } from "../lib/live";
 
@@ -264,7 +265,7 @@ function useNavScroll() {
   });
 }
 
-export type NavPref = { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: NavSide; onSide: (v: NavSide) => void };
+export type NavPref = { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: NavSide; onSide: (v: NavSide) => void; items?: { to: string; label: string; group?: string }[] };
 const NavPrefContext = createContext<NavPref | undefined>(undefined);
 /** Ustawienia menu bocznego (tryb, strona) – dla ekranu „Ustawienia”; na telefonie brak. */
 export const useNavPref = () => useContext(NavPrefContext);
@@ -655,7 +656,7 @@ function AppLayoutInner() {
           <ScreenErrorBoundary>
             {/* ekran wczytuje się przy pierwszym wejściu – menu zostaje, w miejscu treści szkielet */}
             <Suspense fallback={<Loading />}>
-              <NavPrefContext.Provider value={navPref}>
+              <NavPrefContext.Provider value={navPref && { ...navPref, items: items.filter((i) => i.show).map(({ to, label, group }) => ({ to, label, group })) }}>
                 <Outlet />
               </NavPrefContext.Provider>
             </Suspense>
@@ -669,7 +670,7 @@ function AppLayoutInner() {
           </p>
         )}
         <ExercisePanel />
-        <Tour role={me?.sim_role ?? me?.user.role ?? ""} paths={items.map((i) => i.to)} />
+        <Tour role={me?.sim_role ?? me?.user.role ?? ""} paths={items.map((i) => i.to)} nav={navPref} />
         <TourCards role={me?.sim_role ?? me?.user.role ?? ""} paths={items.map((i) => i.to)} />
       </AppShell.Main>
     </AppShell>
@@ -837,10 +838,13 @@ function AccountMenu({
       <Menu.Target>
         {dock ? (
           <UnstyledButton aria-label={t("Konto użytkownika")} className="ui-dock-item">
-            <Avatar radius="xl" size={48} color="orzech" variant="filled">
+            <Avatar radius="xl" size="var(--dock-icon, 48px)" color="orzech" variant="filled">
               {initials}
             </Avatar>
             <span className="ui-dock-label">{t("Konto")}</span>
+            <span className="ui-dock-tip" aria-hidden>
+              {t("Konto")}
+            </span>
           </UnstyledButton>
         ) : compact ? (
           <UnstyledButton aria-label={t("Konto użytkownika")} p={4}>
@@ -964,45 +968,192 @@ function useHideNavOnScroll(enabled: boolean) {
   return hidden;
 }
 
-/** Menu u dołu jak Dock w macOS (komputer i tablet, wybór w Ustawieniach): grupy oddzielone kreską, podpisy pod ikonami,
- *  wybrany ekran wypełniony z kropką pod spodem. Co się nie mieści – w „Więcej” (lista grup jak w menu bocznym). */
+/** Menu u dołu jak Dock w macOS (komputer i tablet, wybór w Ustawieniach): ikony powiększają się pod kursorem,
+ *  nazwa w dymku (albo podpisy pod ikonami), wybrany ekran wypełniony z kropką. Wielkość, powiększanie,
+ *  przezroczystość i ikony na pasku – na koncie (Ustawienia → „Pasek u dołu”). Kolejność: przeciągnięcie ikony
+ *  (mysz po ruszeniu o 5 px, palec po przytrzymaniu); upuszczenie na „Więcej” chowa ikonę. Co się nie mieści – w „Więcej”. */
 function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; navPref?: NavPref }) {
   const t = useT();
+  const { me, setMe } = useAuth();
+  const look = dockLook(me?.prefs);
   const [w, setW] = useState(() => window.innerWidth);
   useEffect(() => {
     const on = () => setW(window.innerWidth);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
-  // kolejność jak w menu bocznym: bez grupy, Komunikacja, Kadry; Administracja i Demo zawsze w „Więcej”
-  const main = items.filter((i) => i.group !== ADMIN_GROUP && i.group !== "Demo");
-  const ITEM = 92;
+  const saved = me?.prefs?.dock_items;
+  const split = dockSplit(items, saved);
+  const [order, setOrder] = useState<string[] | null>(null); // kolejność w trakcie przeciągania
+  const barAll = order ? (order.map((to) => items.find((i) => i.to === to)).filter(Boolean) as NavItem[]) : split.bar;
+  const ITEM = Math.max(look.labels ? 88 : 0, look.icon + 12) + 4;
   const fit = Math.max(3, Math.floor((w - 64 - 2 * ITEM - 48) / ITEM));
-  const shown = main.slice(0, fit);
+  const shown = barAll.slice(0, fit);
   const rest = items.filter((i) => !shown.includes(i));
   const short = (i: NavItem) => t(i.tab ?? (i.label.length > 12 ? i.label.split(" ")[0] : i.label));
-  const groups: NavItem[][] = [];
-  for (const i of shown) {
-    const last = groups[groups.length - 1];
-    if (last && last[0].group === i.group) last.push(i);
-    else groups.push([i]);
-  }
   const restGroups = [...new Set(rest.map((i) => i.group ?? ""))];
   const restBadge = rest.reduce((n, i) => n + (i.badge ?? 0), 0);
   const moreActive = rest.some((i) => isActivePath(i.to, path));
+  const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    const r = document.documentElement.style;
+    r.setProperty("--dock-icon", `${look.icon}px`);
+    r.setProperty("--dock-extra", look.labels ? "22px" : "0px");
+    return () => {
+      r.removeProperty("--dock-icon");
+      r.removeProperty("--dock-extra");
+    };
+  }, [look.icon, look.labels]);
+  const navRef = useRef<HTMLElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const els = useRef(new Map<string, HTMLElement>());
+  const base = useRef<{ c: number[]; left: number } | null>(null);
+  const [dragTo, setDragTo] = useState<string | null>(null);
+  const drag = useRef<{ to: string; grab: number; x: number; y: number; on: boolean; timer?: number; overMore?: boolean } | null>(null);
+  const eat = useRef(false);
+
+  // powiększanie jak w macOS: odległość kursora od środka ikony (pozycje sprzed powiększenia)
+  const magnify = (x: number | null) => {
+    const list = [...els.current.values()];
+    if (x === null || look.maxScale <= 1.01 || !motion || drag.current?.on) {
+      base.current = null;
+      for (const el of list) el.style.setProperty("--k", "1");
+      return;
+    }
+    if (!base.current) {
+      const nav = navRef.current!.getBoundingClientRect();
+      base.current = { left: nav.left + nav.width / 2, c: list.map((el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 - (nav.left + nav.width / 2); }) };
+    }
+    const nav = navRef.current!.getBoundingClientRect();
+    const rel = x - (nav.left + nav.width / 2);
+    const R = look.icon * 2.6;
+    list.forEach((el, n) => {
+      const d = Math.abs(rel - base.current!.c[n]);
+      const f = d < R ? (Math.cos((Math.PI * d) / R) + 1) / 2 : 0;
+      el.style.setProperty("--k", (1 + (look.maxScale - 1) * f).toFixed(3));
+    });
+  };
+
+  const save = (next: string[]) => {
+    if (!me) return;
+    setMe({ ...me, prefs: { ...me.prefs, dock_items: next } });
+    void api("/auth/prefs", { method: "PATCH", body: { dock_items: next } }).catch(() => undefined);
+  };
+  const place = (clientX: number) => {
+    const d = drag.current!;
+    const el = els.current.get(d.to);
+    if (!el) return;
+    const cur = order ?? barAll.map((i) => i.to);
+    const others = shown.map((i) => i.to).filter((to) => to !== d.to);
+    let idx = others.length;
+    for (let n = 0; n < others.length; n++) {
+      const r = els.current.get(others[n])!.getBoundingClientRect();
+      if (clientX < r.left + r.width / 2) { idx = n; break; }
+    }
+    const next = [...others.slice(0, idx), d.to, ...others.slice(idx), ...cur.filter((to) => !shown.some((i) => i.to === to))];
+    if (next.join() !== cur.join()) setOrder(next);
+    requestAnimationFrame(() => {
+      const r = el.getBoundingClientRect();
+      const tx = new DOMMatrix(getComputedStyle(el).transform).m41;
+      el.style.transform = `translate(${clientX - d.grab - (r.left - tx)}px, -12px)`;
+    });
+    const m = moreRef.current?.getBoundingClientRect();
+    d.overMore = !!m && clientX >= m.left && clientX <= m.right;
+    moreRef.current?.toggleAttribute("data-drop", d.overMore);
+  };
+  const start = (to: string, e: React.PointerEvent) => {
+    const el = els.current.get(to)!;
+    const r = el.getBoundingClientRect();
+    drag.current = { ...drag.current!, on: true, grab: drag.current!.x - r.left };
+    magnify(null);
+    setDragTo(to);
+    setOrder(barAll.map((i) => i.to));
+    el.setPointerCapture?.(e.pointerId);
+    place(drag.current.x);
+  };
+  const down = (to: string, e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    drag.current = { to, grab: 0, x: e.clientX, y: e.clientY, on: false };
+    if (e.pointerType !== "mouse") {
+      const pe = { pointerId: e.pointerId } as React.PointerEvent;
+      drag.current.timer = window.setTimeout(() => drag.current && start(to, pe), 300);
+    }
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return magnify(e.pointerType === "mouse" ? e.clientX : null);
+    if (!d.on) {
+      const far = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+      if (e.pointerType === "mouse" && far > 5) { d.x = e.clientX; start(d.to, e); }
+      else if (e.pointerType !== "mouse" && far > 8) { clearTimeout(d.timer); drag.current = null; }
+      return;
+    }
+    e.preventDefault();
+    d.x = e.clientX;
+    place(e.clientX);
+  };
+  const up = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    clearTimeout(d.timer);
+    if (!d.on) return;
+    eat.current = true;
+    const el = els.current.get(d.to);
+    if (el) el.style.transform = "";
+    moreRef.current?.removeAttribute("data-drop");
+    const cur = order ?? barAll.map((i) => i.to);
+    save(d.overMore ? cur.filter((to) => to !== d.to) : cur);
+    setOrder(null);
+    setDragTo(null);
+  };
+
+  const groups: NavItem[][] = [];
+  for (const i of shown) {
+    const last = groups[groups.length - 1];
+    if (last && (last[0].group ?? "") === (i.group ?? "") ) last.push(i);
+    else groups.push([i]);
+  }
   return (
-    <nav className="ui-dock" aria-label={t("Menu główne")}>
+    <nav
+      ref={navRef}
+      className="ui-dock"
+      aria-label={t("Menu główne")}
+      data-labels={look.labels || undefined}
+      data-dragging={dragTo ? "" : undefined}
+      style={{ ["--dock-bg" as string]: `${look.bg}%` }}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onPointerLeave={(e) => e.pointerType === "mouse" && !drag.current && magnify(null)}
+      onClickCapture={(e) => {
+        if (eat.current) { eat.current = false; e.preventDefault(); e.stopPropagation(); }
+      }}
+    >
       {groups.map((g, gi) => (
         <Fragment key={gi}>
           {gi > 0 && <span className="ui-dock-sep" aria-hidden />}
           {g.map((i) => {
             const on = isActivePath(i.to, path);
             return (
-              <Link key={i.to} to={i.to} className="ui-dock-item" data-on={on || undefined} aria-current={on ? "page" : undefined} title={t(i.label)}>
+              <Link
+                key={i.to}
+                ref={(el) => { if (el) els.current.set(i.to, el); else els.current.delete(i.to); }}
+                to={i.to}
+                className="ui-dock-item"
+                data-on={on || undefined}
+                data-lifted={dragTo === i.to || undefined}
+                aria-current={on ? "page" : undefined}
+                aria-label={look.labels ? undefined : t(i.label)}
+                draggable={false}
+                onPointerDown={(e) => down(i.to, e)}
+                onContextMenu={(e) => (drag.current ? e.preventDefault() : undefined)}
+              >
                 <span className="ui-dock-icon">
-                  <i.icon size={24} stroke={1.8} aria-hidden />
+                  <i.icon stroke={1.8} aria-hidden />
                 </span>
-                <span className="ui-dock-label">{short(i)}</span>
+                {look.labels ? <span className="ui-dock-label">{short(i)}</span> : <span className="ui-dock-tip" aria-hidden>{t(i.label)}</span>}
                 {!!i.badge && <span className="ui-dock-badge">{i.badge > 99 ? "99+" : i.badge}</span>}
               </Link>
             );
@@ -1011,14 +1162,14 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
       ))}
       <span className="ui-dock-sep" aria-hidden />
       <CallDock rail />
-      {rest.length > 0 && (
+      {(rest.length > 0 || dragTo) && (
         <Menu position="top" width={280} withinPortal>
           <Menu.Target>
-            <UnstyledButton className="ui-dock-item" data-on={moreActive || undefined} aria-label={t("Więcej")}>
+            <UnstyledButton ref={moreRef} className="ui-dock-item" data-on={moreActive || undefined} aria-label={t("Więcej")}>
               <span className="ui-dock-icon">
-                <IconLayoutGrid size={24} stroke={1.8} aria-hidden />
+                <IconLayoutGrid stroke={1.8} aria-hidden />
               </span>
-              <span className="ui-dock-label">{t("Więcej")}</span>
+              {look.labels ? <span className="ui-dock-label">{t("Więcej")}</span> : <span className="ui-dock-tip" aria-hidden>{dragTo ? t("Upuść, żeby schować") : t("Więcej")}</span>}
               {restBadge > 0 && <span className="ui-dock-badge">{restBadge > 99 ? "99+" : restBadge}</span>}
             </UnstyledButton>
           </Menu.Target>
@@ -1035,6 +1186,14 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
                   ))}
               </Fragment>
             ))}
+            {navPref && (
+              <>
+                <Menu.Divider />
+                <Menu.Item component={Link} to="/ustawienia" leftSection={<IconSettings size={18} aria-hidden />}>
+                  {t("Ustawienia paska")}
+                </Menu.Item>
+              </>
+            )}
           </Menu.Dropdown>
         </Menu>
       )}

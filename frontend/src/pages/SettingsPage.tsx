@@ -4,6 +4,8 @@ import {
   Group,
   SegmentedControl,
   Select,
+  Slider,
+  Switch,
   Stack,
   Text,
   useMantineColorScheme,
@@ -27,6 +29,7 @@ import {
 } from "../lib/empCols";
 import { IconCheck } from "@tabler/icons-react";
 import { ColumnsEditor } from "../components/ColumnsEditor";
+import { dockLook, dockSplit, type DockPrefs } from "../lib/dock";
 
 /** Ustawienia wyglądu i wygody – zapamiętane na koncie (ekran startowy, strona menu) albo w przeglądarce (motyw, tryb menu). */
 export function SettingsPage() {
@@ -153,6 +156,157 @@ export function SettingsPage() {
         </Stack>
       ),
     });
+
+  // pasek u dołu: wygląd i ikony (tylko gdy wybrany)
+  if (nav?.side === "dock" && me && nav.items) {
+    const look = dockLook(me.prefs);
+    const items = nav.items;
+    const split = dockSplit(items, me.prefs?.dock_items);
+    const local = (p: DockPrefs) =>
+      setMe({ ...me, prefs: { ...me.prefs, ...p } });
+    const store = (p: DockPrefs | Record<string, null>) => {
+      void api("/auth/prefs", { method: "PATCH", body: p }).catch(
+        () => undefined,
+      );
+    };
+    const slider = (
+      key: "dock_size" | "dock_mag" | "dock_alpha",
+      label: string,
+      value: number,
+      text: string,
+      lo: string,
+      hi: string,
+    ) => (
+      <div>
+        <Group justify="space-between" wrap="nowrap" gap="sm">
+          <Text size="md" id={`lbl-${key}`}>
+            {label}
+          </Text>
+          <Text size="md" c="dimmed">
+            {text}
+          </Text>
+        </Group>
+        <Slider
+          mt="xs"
+          value={value}
+          label={null}
+          thumbLabel={label}
+          thumbProps={{ "aria-valuetext": text } as never}
+          onChange={(v) => local({ [key]: v })}
+          onChangeEnd={(v) => store({ [key]: v })}
+        />
+        <Group justify="space-between" mt={4}>
+          <Text size="xs" c="dimmed">
+            {lo}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {hi}
+          </Text>
+        </Group>
+      </div>
+    );
+    const custom = [
+      "dock_size",
+      "dock_mag",
+      "dock_alpha",
+      "dock_labels",
+      "dock_items",
+    ].some((k) => me.prefs?.[k as keyof DockPrefs] !== undefined);
+    sections.push({
+      key: "dock",
+      title: t("Pasek u dołu"),
+      desc: t(
+        "Wygląd paska i ikony, które są na nim widoczne. Kolejność zmienisz też na samym pasku: przytrzymaj ikonę i przeciągnij; upuszczona na „Więcej” znika z paska.",
+      ),
+      body: (
+        <>
+          {slider(
+            "dock_size",
+            t("Wielkość"),
+            look.size,
+            look.size < 34
+              ? t("Mała")
+              : look.size < 67
+                ? t("Średnia")
+                : t("Duża"),
+            t("Mała"),
+            t("Duża"),
+          )}
+          {slider(
+            "dock_mag",
+            t("Powiększanie"),
+            look.mag,
+            look.mag === 0 ? t("Wyłączone") : `${look.mag}%`,
+            t("Wyłączone"),
+            t("Największe"),
+          )}
+          {slider(
+            "dock_alpha",
+            t("Przezroczystość"),
+            look.alpha,
+            look.alpha === 0 ? t("Pełne tło") : `${look.alpha}%`,
+            t("Pełne tło"),
+            t("Najbardziej przezroczysty"),
+          )}
+          <Switch
+            size="md"
+            checked={look.labels}
+            onChange={(e) => {
+              local({ dock_labels: e.currentTarget.checked });
+              store({ dock_labels: e.currentTarget.checked });
+            }}
+            label={t("Podpisy pod ikonami")}
+            description={t("Bez podpisów nazwa pokazuje się po najechaniu.")}
+            labelPosition="left"
+            styles={{
+              body: { justifyContent: "space-between" },
+              labelWrapper: { flex: 1 },
+            }}
+          />
+          <ColumnsEditor
+            on={split.bar.map((i) => i.to)}
+            hidden={split.more.map((i) => i.to)}
+            label={(k) => t(items.find((i) => i.to === k)!.label)}
+            groups={[t("Na pasku"), t("W „Więcej”")]}
+            ariaLabel={t("Ikony na pasku")}
+            onChange={(next) => {
+              local({ dock_items: next });
+              store({ dock_items: next });
+            }}
+          />
+          {custom && (
+            <Anchor
+              component="button"
+              type="button"
+              size="sm"
+              style={{ alignSelf: "flex-start" }}
+              onClick={() => {
+                const p = { ...me.prefs };
+                for (const k of [
+                  "dock_size",
+                  "dock_mag",
+                  "dock_alpha",
+                  "dock_labels",
+                  "dock_items",
+                ])
+                  delete p[k as keyof typeof p];
+                setMe({ ...me, prefs: p });
+                store({
+                  dock_size: null,
+                  dock_mag: null,
+                  dock_alpha: null,
+                  dock_labels: null,
+                  dock_items: null,
+                });
+              }}
+            >
+              {t("Przywróć domyślne")}
+            </Anchor>
+          )}
+        </>
+      ),
+    });
+  }
 
   // kolumny tabeli Pracownicy (komputer, tablet): wybrane w zapisanej kolejności, pod nimi niewybrane
   if (!phone && !hasRole("employee") && me) {

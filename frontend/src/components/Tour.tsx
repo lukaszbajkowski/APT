@@ -17,6 +17,7 @@ import { useAuth } from "../auth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useT } from "../lib/i18n";
 import { inPreview, useIsPhone } from "../lib/device";
+import type { NavPref, NavSide } from "./AppLayout";
 
 type Part = {
   sel: string;
@@ -46,6 +47,9 @@ type Step = {
   prep?: "scan";
   title: string;
   text: string;
+  /** pierwszy krok: wybór układu menu (komputer, tablet) */
+  layout?: boolean;
+  greet?: boolean;
 };
 
 // każda strona: opis przy pozycji menu, potem jej części na samej stronie (brak części na ekranie = krok pominięty)
@@ -926,7 +930,7 @@ const pageReady = () => {
   );
 };
 
-export function Tour({ role, paths }: { role: string; paths: string[] }) {
+export function Tour({ role, paths, nav }: { role: string; paths: string[]; nav?: NavPref }) {
   const { me, setMe } = useAuth();
   const t = useT();
   const phone = useIsPhone();
@@ -980,7 +984,17 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
     tmode === "page"
       ? partSteps(pagePath, aboutKey(pagePath))
       : ([] = [
+          ...(nav && !phone
+            ? [
+                {
+                  layout: true,
+                  title: t("Wybierz układ menu"),
+                  text: t("Gdzie ma być menu? Możesz to zmienić później w Ustawieniach."),
+                },
+              ]
+            : []),
           {
+            greet: true,
             title: t("Witaj w aplikacji"),
             text: t(
               "Pokażemy Ci w kilku krokach, co tu znajdziesz. Możesz w każdej chwili pominąć.",
@@ -1446,11 +1460,12 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
               {`${tmode === "page" ? t("Jak działa ten ekran") : t("Oprowadzenie")} · ${counter.toLowerCase()}`}
             </Text>
             <Text component="h2" id="ui-tour-title" fw={600} size="lg" m={0}>
-              {tmode === "full" && i === 0 && first
+              {tmode === "full" && step.greet && first
                 ? `${step.title}, ${first}`
                 : step.title}
             </Text>
             <Text size="md">{step.text}</Text>
+            {step.layout && nav && <LayoutPick nav={nav} />}
             <div className="ui-tour-bar" aria-hidden>
               <span style={{ width: `${((i + 1) / steps.length) * 100}%` }} />
             </div>
@@ -1479,5 +1494,48 @@ export function Tour({ role, paths }: { role: string; paths: string[] }) {
         )}
       </div>
     </Portal>
+  );
+}
+
+/** Wybór układu menu w pierwszym kroku oprowadzania – zmiana od razu, ta sama co w Ustawieniach → „Menu”. */
+function LayoutPick({ nav }: { nav: NavPref }) {
+  const t = useT();
+  const opts: [NavSide, string][] = [
+    ["left", t("Po lewej")],
+    ["right", t("Po prawej")],
+    ["dock", t("U dołu")],
+  ];
+  const sketch = (k: NavSide) => {
+    const bx = k === "left" ? 22 : 6;
+    const bw = k === "dock" ? 68 : 52;
+    return (
+      <svg viewBox="0 0 80 60" aria-hidden>
+        <rect x="0.5" y="0.5" width="79" height="59" rx="6" className="ui-lp-frame" />
+        {k === "dock" ? (
+          <rect x="18" y="48" width="44" height="8" rx="4" className="ui-lp-nav" />
+        ) : (
+          <rect x={k === "left" ? 4 : 62} y="4" width="14" height="52" rx="3" className="ui-lp-nav" />
+        )}
+        <rect x={bx} y="8" width={bw} height="6" rx="2" className="ui-lp-nav" />
+        <rect x={bx} y="20" width={bw} height="24" rx="3" className="ui-lp-body" />
+      </svg>
+    );
+  };
+  return (
+    <div className="ui-layout-pick" role="radiogroup" aria-label={t("Położenie menu")}>
+      {opts.map(([k, l]) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={nav.side === k}
+          className="ui-layout-opt"
+          onClick={() => nav.onSide(k)}
+        >
+          {sketch(k)}
+          <span>{l}</span>
+        </button>
+      ))}
+    </div>
   );
 }

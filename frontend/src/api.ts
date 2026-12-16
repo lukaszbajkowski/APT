@@ -63,7 +63,7 @@ export interface Me {
   /** „Pierwszy raz tutaj?” zamknięte – „phone:/ekran” / „desktop:/ekran” */
   seen_hints?: string[];
   nav_side?: "left" | "right" | "dock";
-  prefs?: { start?: string; emp_cols?: string[]; emp_phones?: string[] };
+  prefs?: { start?: string; emp_cols?: string[]; emp_phones?: string[]; dock_size?: number; dock_mag?: number; dock_alpha?: number; dock_labels?: boolean; dock_items?: string[] };
 }
 
 export interface DictionaryItem {

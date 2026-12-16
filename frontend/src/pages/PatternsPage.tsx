@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
+import { Button, Group, Paper, SimpleGrid, Slider, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
 import { Drawer } from "../components/AptDrawer";
 import { GroupedList } from "../components/GroupedList";
 import { notifications } from "@mantine/notifications";
@@ -24,6 +24,7 @@ export function PatternsPage() {
 
       <PickListPattern />
       <IconGridPattern />
+      <SliderPattern />
       <GroupedListPattern />
 
       <SimpleGrid cols={2} spacing="sm">
@@ -542,6 +543,38 @@ function IconGridPattern() {
             <Icon size={22} />
           </UnstyledButton>
         ))}
+      </div>
+    </Stack>
+  );
+}
+
+function SliderPattern() {
+  const [v, setV] = useState(40);
+  return (
+    <Stack gap="sm" maw={520}>
+      <Title order={3}>Suwak</Title>
+      <Text size="sm" c="dimmed">
+        Ustawienie z zakresu (np. Ustawienia → „Pasek u dołu”). Nad suwakiem nazwa i bieżąca wartość słowami po prawej, pod nim
+        opisy końców (13 px, szary). Zmiana widoczna od razu, zapis po puszczeniu. Bez dymka nad uchwytem; klawiatura: strzałki.
+      </Text>
+      <div>
+        <Group justify="space-between" wrap="nowrap" gap="sm">
+          <Text size="md" id="wz-slider">
+            Przezroczystość
+          </Text>
+          <Text size="md" c="dimmed">
+            {v === 0 ? "Pełne tło" : `${v}%`}
+          </Text>
+        </Group>
+        <Slider mt="xs" value={v} onChange={setV} label={null} thumbLabel="Przezroczystość" />
+        <Group justify="space-between" mt={4}>
+          <Text size="xs" c="dimmed">
+            Pełne tło
+          </Text>
+          <Text size="xs" c="dimmed">
+            Najbardziej przezroczysty
+          </Text>
+        </Group>
       </div>
     </Stack>
   );

@@ -21,12 +21,17 @@ export function ColumnsEditor<K extends string>({
   label,
   onChange,
   extra,
+  groups: groupNames,
+  ariaLabel,
 }: {
   on: K[];
   hidden: K[];
   label: (k: K) => string;
   onChange: (next: K[]) => void;
   extra?: ReactNode;
+  /** nazwy dwóch grup (domyślnie „Widoczne” / „Ukryte”) */
+  groups?: [string, string];
+  ariaLabel?: string;
 }) {
   const t = useT();
   const [list, setList] = useState<Item<K>[]>([...on, SPLIT, ...hidden]);
@@ -278,8 +283,8 @@ export function ColumnsEditor<K extends string>({
 
   const s = list.indexOf(SPLIT);
   const groups: [string, K[]][] = [
-    [t("Widoczne"), list.slice(0, s) as K[]],
-    [t("Ukryte"), list.slice(s + 1) as K[]],
+    [groupNames?.[0] ?? t("Widoczne"), list.slice(0, s) as K[]],
+    [groupNames?.[1] ?? t("Ukryte"), list.slice(s + 1) as K[]],
   ];
   return (
     <div className="ui-cl-paper">
@@ -287,7 +292,7 @@ export function ColumnsEditor<K extends string>({
         ref={listRef}
         className="ui-cl-list"
         role="group"
-        aria-label={t("Kolumny tabeli Pracownicy")}
+        aria-label={ariaLabel ?? t("Kolumny tabeli Pracownicy")}
         style={{ position: "relative" }}
       >
         {groups.flatMap(([g, keys], gi) => [

@@ -1054,6 +1054,15 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
     };
   }, [look.icon, look.labels, look.maxScale, look.bg]);
   const navRef = useRef<HTMLElement>(null);
+  // wysokość paska w spoczynku (bez powiększenia) – kapsuła rozmowy stoi nad nim
+  useEffect(() => {
+    const h = navRef.current?.offsetHeight;
+    const r = document.documentElement.style;
+    if (h) r.setProperty("--dock-h", `${h}px`);
+    return () => {
+      r.removeProperty("--dock-h");
+    };
+  }, [look.icon, look.labels]);
   const moreRef = useRef<HTMLButtonElement>(null);
   const els = useRef(new Map<string, HTMLElement>());
   const base = useRef<{ c: number[]; left: number } | null>(null);

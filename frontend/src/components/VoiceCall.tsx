@@ -356,7 +356,7 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
       onClick: () => void,
       extra?: Record<string, unknown>,
     ) => (
-      <Tooltip label={label} withArrow position="top">
+      <Tooltip label={label} position="top" classNames={{ tooltip: "ui-dock-tt" }}>
         <ActionIcon
           radius="xl"
           className="ui-call-cap-btn"
@@ -393,7 +393,7 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
           </Text>
         </div>
         <span className="ui-call-cap-sep" aria-hidden />
-        <Tooltip label="Karta pracownika" withArrow position="top">
+        <Tooltip label="Karta pracownika" position="top" classNames={{ tooltip: "ui-dock-tt" }}>
           <ActionIcon
             component={Link}
             to={card}
@@ -420,7 +420,7 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
           toggleMute,
           { "aria-pressed": c.muted },
         )}
-        <Tooltip label="Rozłącz" withArrow position="top">
+        <Tooltip label="Rozłącz" position="top" classNames={{ tooltip: "ui-dock-tt" }}>
           <ActionIcon
             radius="xl"
             color="red"

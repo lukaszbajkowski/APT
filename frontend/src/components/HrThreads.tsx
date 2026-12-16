@@ -5,7 +5,7 @@ import { ActionIcon, Alert, Anchor, Box, Button, Group, Skeleton, Popover, Scrol
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconAddressBook, IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch } from "@tabler/icons-react";
+import { IconAddressBook, IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch, IconPhone, IconPhoneOff, IconPhoneX } from "@tabler/icons-react";
 
 import { EmptyState, useChatOfflineBar, useOnline } from "./States";
 import { enqueue, isRetryable, newKey as newMessageKey, post as postQueued, remove as removeQueued, retry as retryQueued, useOutbox, type Queued } from "../lib/outbox";
@@ -14,7 +14,6 @@ import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
 import { CallButton, MyCalls } from "./VoiceCall";
-import { callText } from "../lib/call";
 import { sendTyping, useLive, useLiveInterval } from "../lib/live";
 import { useDraft } from "../lib/draft";
 import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
@@ -1031,13 +1030,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                 </div>
               );
             const m = it.m;
-            if (m.kind === "call")
-              return (
-                <Text key={m.id} size="xs" c={m.body.startsWith("missed") ? "red" : "dimmed"} ta="center" py={4}>
-                  {T(callText(m.body, staff))}
-                  {staff && m.author_name ? ` (${m.author_name})` : ""} · {hm(m.created_at)}
-                </Text>
-              );
+            if (m.kind === "call") return <CallBubble key={m.id} m={m} staff={staff} T={T} who={staff ? m.author_name : null} />;
             if (m.kind === "status") {
               const label = T(THREAD_STATUS[m.body as ThreadRow["status"]]?.label ?? m.body);
               const text = m.body === "done_auto"
@@ -1300,8 +1293,8 @@ function MobileChat(props: {
           const dl = dayLabel(m.created_at, T);
           const sep = dl !== day ? ((day = dl), <span key={`d${m.id}`} className="ui-chat-day">{dl}</span>) : null;
           if (m.kind === "call") {
-            const who = staff && m.author_name && m.author_name !== myName ? ` · ${m.author_name}` : "";
-            return [sep, <div key={m.id} className="ui-chat-event" role="note" data-missed={m.body.startsWith("missed") || undefined}><span>{T(callText(m.body, staff))} · {hm(m.created_at)}{who}</span></div>];
+            const who = staff && m.author_name && m.author_name !== myName ? m.author_name : null;
+            return [sep, <CallBubble key={m.id} m={m} staff={staff} T={T} who={who} />];
           }
           if (m.kind === "status") {
             const label = T(THREAD_STATUS[m.body as ThreadRow["status"]]?.label ?? m.body);
@@ -2362,6 +2355,27 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
         )
       }
     />
+    </div>
+  );
+}
+
+// wpis rozmowy głosowej w wątku – dymek jak w komunikatorach: kółko z ikoną, rodzaj rozmowy, czas trwania i godzina
+function CallBubble({ m, staff, T, who }: { m: { body: string; created_at: string; from_staff: boolean }; staff: boolean; T: (s: string) => string; who?: string | null }) {
+  const [st, secs] = m.body.split(":");
+  const missed = st === "missed";
+  const s = Number(secs) || 0;
+  const title = missed ? (staff ? "Nieodebrana rozmowa" : "Nieodebrana rozmowa od kadr") : st === "declined" ? "Rozmowa odrzucona" : "Rozmowa głosowa";
+  const len = st === "completed" ? (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`) : null;
+  const sub = [len, hm(m.created_at), who].filter(Boolean).join(" · ");
+  return (
+    <div className="ui-callbubble" role="note" data-mine={m.from_staff === staff || undefined} data-missed={missed || undefined}>
+      <span className="ui-callbubble-ic" aria-hidden>
+        {missed ? <IconPhoneX size={20} /> : st === "declined" ? <IconPhoneOff size={20} /> : <IconPhone size={20} />}
+      </span>
+      <span className="ui-row-text">
+        <span className="ui-callbubble-title">{T(title)}</span>
+        <span className="ui-callbubble-sub">{sub}</span>
+      </span>
     </div>
   );
 }

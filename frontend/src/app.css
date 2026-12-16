@@ -626,6 +626,12 @@ h1.topbar-title-main { margin: 0; line-height: inherit; }
 .ui-chat-event::before, .ui-chat-event::after { content: ""; flex: 1; height: 1px; background: var(--apt-line); }
 .ui-chat-event > span { flex: none; max-width: 80%; text-align: center; }
 .ui-chat-event[data-missed] { color: var(--mantine-color-red-text); }
+.ui-callbubble { align-self: flex-start; margin-right: auto; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4) var(--s-2) var(--s-2); border-radius: 18px; background: var(--apt-subtle); max-width: 80%; margin-block: var(--s-1); }
+.ui-callbubble[data-mine] { align-self: flex-end; margin-right: 0; margin-left: auto; }
+.ui-callbubble-ic { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--mantine-color-body); color: var(--mantine-primary-color-text); display: flex; align-items: center; justify-content: center; }
+.ui-callbubble[data-missed] .ui-callbubble-ic, .ui-callbubble[data-missed] .ui-callbubble-title { color: var(--mantine-color-red-text); }
+.ui-callbubble-title { display: block; font-size: 15px; line-height: 22px; font-weight: 600; }
+.ui-callbubble-sub { display: block; font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed); }
 .ui-chat-msg[data-tight] { margin-bottom: -6px; }
 .ui-form-body { gap: 18px; }
 .ui-form-body > :first-child { margin-top: 0; }

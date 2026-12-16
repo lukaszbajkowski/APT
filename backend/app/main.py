@@ -29,6 +29,7 @@ from app.routers import (
     me_signatures,
     passkeys,
     permits,
+    pilot,
     push,
     quality,
     recipient_lists,
@@ -199,6 +200,7 @@ app.include_router(agency_reports.router)
 app.include_router(agency_portal.router)
 app.include_router(service_notices.router)
 app.include_router(site_info.router)
+app.include_router(pilot.router)
 
 
 @app.get("/api/health", tags=["system"])

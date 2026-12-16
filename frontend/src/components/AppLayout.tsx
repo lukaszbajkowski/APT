@@ -55,6 +55,7 @@ import { IconAddressBook, IconLayoutGrid,
   IconUsersGroup,
   IconLanguage,
   IconStar,
+  IconFlag,
   IconStarFilled,
 } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -121,6 +122,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/przeglad-dostepu": "Przegląd dostępu",
   "/retencja": "Retencja danych",
   "/stan-systemu": "Stan systemu",
+  "/pilot": "Pilot",
   "/dane-demo": "Dane i stan",
   "/demo": "Start demo",
   "/demo/pokazy": "Pokazy",
@@ -465,6 +467,7 @@ function AppLayoutInner() {
     { to: "/przeglad-dostepu", label: "Przegląd dostępu", icon: IconShieldCheck, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/retencja", label: "Retencja danych", icon: IconClockShield, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/stan-systemu", label: "Stan systemu", icon: IconHeartbeat, show: hasRole("admin"), group: ADMIN_GROUP },
+    { to: "/pilot", label: "Pilot", icon: IconFlag, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/komunikaty-techniczne", label: "Komunikaty techniczne", icon: IconTool, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/tlumaczenia", label: "Tłumaczenia", icon: IconLanguage, show: hasRole("admin"), group: ADMIN_GROUP },
     { to: "/dziennik", label: "Dziennik zdarzeń", icon: IconListDetails, show: hasRole("admin"), group: ADMIN_GROUP },

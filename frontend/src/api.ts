@@ -63,7 +63,7 @@ export interface Me {
   /** „Pierwszy raz tutaj?” zamknięte – „phone:/ekran” / „desktop:/ekran” */
   seen_hints?: string[];
   nav_side?: "left" | "right" | "dock";
-  prefs?: { start?: string; emp_cols?: string[]; emp_phones?: string[]; dock_size?: number; dock_mag?: number; dock_alpha?: number; dock_labels?: boolean; dock_items?: string[]; density?: "comfortable" | "compact"; msg_tab?: "new" | "in_progress" | "done"; motion?: "reduce"; sound_ring?: number; sound_msg?: boolean; quiet?: { start: string; end: string; weekend: boolean }; pins?: string[]; call_note?: boolean; call_note_missed?: boolean };
+  prefs?: { start?: string; emp_cols?: string[]; emp_phones?: string[]; dock_size?: number; dock_mag?: number; dock_alpha?: number; dock_labels?: boolean; dock_items?: string[]; density?: "comfortable" | "compact"; msg_tab?: "new" | "in_progress" | "done"; motion?: "reduce"; sound_ring?: number; sound_msg?: boolean; quiet?: { start: string; end: string; weekend: boolean }; pins?: string[]; call_note?: boolean; call_note_missed?: boolean; pilot?: { agency_id: number; department_id?: number | null; start: string } };
 }
 
 export interface DictionaryItem {

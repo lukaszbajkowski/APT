@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -296,6 +296,13 @@ class QuietIn(BaseModel):
     weekend: bool = False
 
 
+class PilotIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    agency_id: int
+    department_id: int | None = None
+    start: date
+
+
 class PrefsIn(BaseModel):
     """Zmieniane ustawienia; null usuwa ustawienie (wraca domyślne)."""
 
@@ -350,6 +357,8 @@ class PrefsIn(BaseModel):
     # okno notatki po zakończonej rozmowie głosowej (domyślnie włączone)
     call_note: bool | None = None
     call_note_missed: bool | None = None  # to samo po nieodebranej / odrzuconej
+    # ekran „Pilot” (administrator): agencja, wydział i data startu
+    pilot: PilotIn | None = None
     # przypięte pozycje menu bocznego (komputer), w tej kolejności
     pins: list[Annotated[str, StringConstraints(pattern=r"^/[a-z0-9/-]{0,40}$")]] | None = Field(
         default=None, max_length=30
@@ -372,7 +381,9 @@ def set_prefs(body: PrefsIn, ctx: AuthPwChange, db: DbSession) -> dict:
         if v is None:
             prefs.pop(k, None)
         else:
-            prefs[k] = v
+            prefs[k] = v.isoformat() if hasattr(v, "isoformat") else v
+    if isinstance(prefs.get("pilot"), dict) and "start" in prefs["pilot"]:
+        prefs["pilot"] = {**prefs["pilot"], "start": str(prefs["pilot"]["start"])}
     u.prefs = prefs
     db.commit()
     if "quiet" in body.model_fields_set:

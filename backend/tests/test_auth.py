@@ -327,3 +327,35 @@ def test_prefs_pins(client, make_user):
     assert r.status_code == 200 and r.json()["pins"] == ["/dokumenty-pobytowe", "/zestawienia"]
     assert client.patch("/api/auth/prefs", json={"pins": ["/a", "/a"]}).status_code == 422
     assert client.patch("/api/auth/prefs", json={"pins": ["javascript:x"]}).status_code == 422
+
+
+def test_pilot_metrics(client, make_user):
+    from app.db import SessionLocal
+    from app.models import Agency, Employee
+
+    with SessionLocal() as db:
+        a = Agency(name="Pilotowa test")
+        db.add(a)
+        db.flush()
+        db.add_all(
+            [
+                Employee(first_name="A", last_name="B", agency_id=a.id),
+                Employee(first_name="C", last_name="D", agency_id=a.id),
+            ]
+        )
+        db.commit()
+        aid = a.id
+    make_user("szef", Role.admin)
+    login(client, "szef")
+    assert client.get("/api/pilot").json()["configured"] is False
+    r = client.patch("/api/auth/prefs", json={"pilot": {"agency_id": aid, "start": "2026-12-01"}})
+    assert r.status_code == 200 and r.json()["pilot"]["start"] == "2026-12-01"
+    d = client.get("/api/pilot").json()
+    assert d["configured"] and d["people"] == 2
+    keys = {m["key"] for m in d["metrics"]}
+    assert {"cards", "accounts", "broadcast", "replies", "calls", "attention", "errors"} <= keys
+    assert len(d["weeks"]) == 3
+    assert client.get("/api/auth/me").json()["prefs"]["pilot"]["baseline"] >= 0
+    make_user("ewa", Role.hr)
+    login(client, "ewa")
+    assert client.get("/api/pilot").status_code == 403

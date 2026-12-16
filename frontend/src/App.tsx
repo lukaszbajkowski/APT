@@ -1,3 +1,4 @@
+import { PilotPage } from "./pages/PilotPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { takeStartRedirect } from "./lib/startScreen";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -467,6 +468,14 @@ export function App() {
           element={
             <RequireAuth roles={["admin"]}>
               <DemoDataPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="pilot"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <PilotPage />
             </RequireAuth>
           }
         />

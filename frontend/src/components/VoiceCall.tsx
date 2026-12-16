@@ -5,7 +5,7 @@
  * - CallButton: „Zadzwoń” na karcie pracownika i w rozmowie;
  * - CallHost: komunikaty (błąd mikrofonu, nieodebrana) – raz w układzie aplikacji.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActionIcon,
   Anchor,
@@ -264,6 +264,29 @@ function NoteDialog({
         </Button>
       </Stack>
     </Modal>
+  );
+}
+
+/** Po zakończonej (odebranej) rozmowie dzwoniący dostaje okno notatki – można wyłączyć w Ustawieniach. */
+export function CallNotePrompt() {
+  const c = useCall();
+  const on = useAuth().me?.prefs?.call_note ?? true;
+  const last = useRef<number | null>(null);
+  const [note, setNote] = useState<number | null>(null);
+  useEffect(() => {
+    if (c.id) last.current = c.id;
+  }, [c.id]);
+  useEffect(() => {
+    if (c.ended?.status === "completed" && last.current && on)
+      setNote(last.current);
+    if (c.ended) last.current = null;
+  }, [c.ended, on]);
+  return (
+    <NoteDialog
+      id={note}
+      opened={note !== null}
+      onClose={() => setNote(null)}
+    />
   );
 }
 

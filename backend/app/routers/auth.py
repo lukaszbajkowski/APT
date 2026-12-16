@@ -347,6 +347,8 @@ class PrefsIn(BaseModel):
         default=None, max_length=30
     )
 
+    # okno notatki po zakończonej rozmowie głosowej (domyślnie włączone)
+    call_note: bool | None = None
     # przypięte pozycje menu bocznego (komputer), w tej kolejności
     pins: list[Annotated[str, StringConstraints(pattern=r"^/[a-z0-9/-]{0,40}$")]] | None = Field(
         default=None, max_length=30

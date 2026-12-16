@@ -64,7 +64,7 @@ import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
 import { SheetHandle } from "./Mobile";
-import { CallDock, CallHost, CallScreen } from "./VoiceCall";
+import { CallDock, CallHost, CallNotePrompt, CallScreen } from "./VoiceCall";
 import { Tour, startTour } from "./Tour";
 import { PageHelpButton, PageTourHint, TourCards } from "./TourCards";
 import { ExercisePanel } from "./DemoTraining";
@@ -522,6 +522,7 @@ function AppLayoutInner() {
       )}
 
       <CallHost />
+      {!hasRole("employee") && <CallNotePrompt />}
       {(hasRole("employee") || mobile) && <CallScreen staff={!hasRole("employee")} />}
       <AppShell.Navbar p={rail ? 8 : "sm"} className="ui-nav" data-rail={rail || undefined}>
         {rail ? (

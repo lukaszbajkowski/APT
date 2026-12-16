@@ -218,6 +218,32 @@ export function SettingsPage() {
         />
       ),
     });
+  if (me && !hasRole("employee")) {
+    const callNote = me.prefs?.call_note ?? true;
+    sections.push({
+      key: "callnote",
+      title: t("Rozmowy głosowe"),
+      desc: t("Co dzieje się po zakończeniu rozmowy, do której dzwonisz."),
+      body: (
+        <Switch
+          size="md"
+          checked={callNote}
+          onChange={(e) => {
+            const v = e.currentTarget.checked;
+            setMe({ ...me, prefs: { ...me.prefs, call_note: v } });
+            void api("/auth/prefs", {
+              method: "PATCH",
+              body: { call_note: v ? null : false },
+            }).catch(() => undefined);
+          }}
+          label={t("Okno notatki po rozmowie")}
+          description={t(
+            "Po odebranej rozmowie od razu otwiera się okno, w którym zapiszesz notatkę.",
+          )}
+        />
+      ),
+    });
+  }
   if (me && hasRole("admin", "hr")) {
     const quiet = me.prefs?.quiet;
     const saveQuiet = (q: typeof quiet | null) => {

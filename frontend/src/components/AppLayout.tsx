@@ -70,7 +70,7 @@ import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
 import { api, ROLE_LABELS } from "../api";
-import { markStartShown } from "../lib/startScreen";
+import { homeFor, markStartShown } from "../lib/startScreen";
 import { useResponsiveTables } from "../lib/responsiveTables";
 import { useDocTitle } from "../lib/docTitle";
 import { MobileHeaderProvider, useEdgeSwipeBack, useMobileHeaderValue, useNavHeightVar } from "./Mobile";
@@ -283,7 +283,7 @@ function AppLayoutInner() {
   const { me, setMe } = useAuth();
   // po wejściu na dowolny inny ekran „Dziś” już nie przekierowuje na ekran startowy (do końca pracy w tej karcie)
   const startUser = me?.user.id;
-  const onHome = useLocation().pathname === "/";
+  const onHome = useLocation().pathname === homeFor(me?.user.role);
   useEffect(() => {
     if (startUser && !onHome) markStartShown(startUser);
   }, [startUser, onHome]);

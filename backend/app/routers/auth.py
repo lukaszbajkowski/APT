@@ -293,13 +293,35 @@ class PrefsIn(BaseModel):
     """Zmieniane ustawienia; null usuwa ustawienie (wraca domyślne)."""
 
     model_config = {"extra": "forbid"}
-    start: Literal["/", "/pracownicy", "/wiadomosci", "/zadania"] | None = None
+    start: (
+        Literal[
+            "/",
+            "/pracownicy",
+            "/skaner",
+            "/wiadomosci",
+            "/komunikaty",
+            "/zadania",
+            "/szkolenia",
+            "/dokumenty-pobytowe",
+            "/braki",
+            "/zgloszenia",
+            "/zestawienia",
+            "/raporty",
+            "/moje-konto",
+            "/moje-konto/do-podpisu",
+            "/moje-konto/komunikaty",
+            "/moje-konto/wiadomosci",
+            "/moje-konto/dane",
+        ]
+        | None
+    ) = None
     # kolumny tabeli Pracownicy (komputer) – widoczne, w tej kolejności; nazwisko zawsze pierwsze
     emp_cols: list[Literal["number", "agency", "department", "position", "hire", "attention"]] | None = Field(
         default=None, max_length=6
     )
+    emp_phones: list[Literal["pl", "abroad"]] | None = Field(default=None, max_length=2)
 
-    @field_validator("emp_cols")
+    @field_validator("emp_cols", "emp_phones")
     @classmethod
     def _unique(cls, v: list[str] | None) -> list[str] | None:
         if v is not None and len(set(v)) != len(v):

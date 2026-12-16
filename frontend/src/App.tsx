@@ -143,9 +143,16 @@ function RoleGate({ roles, path, role, children }: { roles?: Role[]; path: strin
   return <>{children}</>;
 }
 
+/** Pracownik: wybrany ekran startowy raz po wejściu do aplikacji, potem „Start” jak zwykle. */
+function EmployeeStart() {
+  const { me } = useAuth();
+  const [to] = useState(() => (me && !me.sim_role ? takeStartRedirect(me.user.id, me.user.role, me.prefs?.start) : null));
+  return to ? <Navigate to={to} replace /> : <EmployeeHome />;
+}
+
 function MyAccountRoot() {
   const { hasRole } = useAuth();
-  return hasRole("employee") ? <EmployeeHome /> : <MyAccountPage />;
+  return hasRole("employee") ? <EmployeeStart /> : <MyAccountPage />;
 }
 
 export function App() {

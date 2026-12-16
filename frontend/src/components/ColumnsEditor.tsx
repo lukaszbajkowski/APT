@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { IconCheck } from "@tabler/icons-react";
 import { useT } from "../lib/i18n";
@@ -19,11 +20,13 @@ export function ColumnsEditor<K extends string>({
   hidden,
   label,
   onChange,
+  extra,
 }: {
   on: K[];
   hidden: K[];
   label: (k: K) => string;
   onChange: (next: K[]) => void;
+  extra?: ReactNode;
 }) {
   const t = useT();
   const [list, setList] = useState<Item<K>[]>([...on, SPLIT, ...hidden]);
@@ -363,6 +366,7 @@ export function ColumnsEditor<K extends string>({
         ])}
         {lifted && <div ref={slotRef} className="ui-cl-slot" aria-hidden />}
       </div>
+      {extra}
     </div>
   );
 }

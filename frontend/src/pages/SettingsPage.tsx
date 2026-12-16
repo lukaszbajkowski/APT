@@ -16,8 +16,16 @@ import { useNavPref } from "../components/AppLayout";
 import { PageHead, PageTitle, Section } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 import { useT } from "../lib/i18n";
-import { startScreensFor } from "../lib/startScreen";
-import { EMP_COLS, empCols, type EmpCol } from "../lib/empCols";
+import { homeFor, startScreensFor } from "../lib/startScreen";
+import {
+  EMP_COLS,
+  EMP_PHONES,
+  empCols,
+  empPhones,
+  type EmpCol,
+  type EmpPhone,
+} from "../lib/empCols";
+import { IconCheck } from "@tabler/icons-react";
 import { ColumnsEditor } from "../components/ColumnsEditor";
 
 /** Ustawienia wyglądu i wygody – zapamiętane na koncie (ekran startowy, strona menu) albo w przeglądarce (motyw, tryb menu). */
@@ -32,7 +40,7 @@ export function SettingsPage() {
   const start =
     me?.prefs?.start && screens.some((s) => s.to === me.prefs?.start)
       ? me.prefs.start
-      : "/";
+      : homeFor(me?.user.role);
 
   const sections: {
     key: string;
@@ -40,12 +48,14 @@ export function SettingsPage() {
     desc: string;
     body: ReactNode;
   }[] = [];
-  if (!hasRole("employee") && me)
+  if (me && screens.length > 1)
     sections.push({
       key: "start",
       title: t("Ekran startowy"),
       desc: t(
-        "Otwiera się po wejściu do aplikacji. Później „Dziś” w menu działa jak zwykle.",
+        hasRole("employee")
+          ? "Otwiera się po wejściu do aplikacji. Później „Start” w menu działa jak zwykle."
+          : "Otwiera się po wejściu do aplikacji. Później „Dziś” w menu działa jak zwykle.",
       ),
       body: (
         <Select
@@ -59,7 +69,7 @@ export function SettingsPage() {
             setMe({ ...me, prefs: { ...me.prefs, start: v } });
             void api("/auth/prefs", {
               method: "PATCH",
-              body: { start: v === "/" ? null : v },
+              body: { start: v === homeFor(me.user.role) ? null : v },
             }).catch(() => undefined);
           }}
         />
@@ -149,6 +159,15 @@ export function SettingsPage() {
     const hidden: EmpCol[] = all
       .map((c) => c.key)
       .filter((k) => !on.includes(k));
+    const phones = empPhones(me.prefs?.emp_phones);
+    const savePhones = (next: EmpPhone[]) => {
+      const v = next.length === EMP_PHONES.length ? null : next;
+      setMe({ ...me, prefs: { ...me.prefs, emp_phones: v ?? undefined } });
+      void api("/auth/prefs", {
+        method: "PATCH",
+        body: { emp_phones: v },
+      }).catch(() => undefined);
+    };
     const save = (next: EmpCol[] | null) => {
       setMe({ ...me, prefs: { ...me.prefs, emp_cols: next ?? undefined } });
       void api("/auth/prefs", {
@@ -160,7 +179,7 @@ export function SettingsPage() {
       key: "cols",
       title: t("Kolumny – Pracownicy"),
       desc: t(
-        "Które kolumny pokazać w tabeli i w jakiej kolejności. Nazwisko jest zawsze pierwsze. W wąskim oknie agencja, wydział i stanowisko łączą się w jedną kolumnę.",
+        "Które kolumny pokazać w tabeli i w jakiej kolejności. Nazwisko jest zawsze pierwsze, pod nim telefony. W wąskim oknie agencja, wydział i stanowisko łączą się w jedną kolumnę.",
       ),
       body: (
         <>
@@ -169,6 +188,50 @@ export function SettingsPage() {
             hidden={hidden}
             label={(k) => t(all.find((c) => c.key === k)!.label)}
             onChange={save}
+            extra={
+              <div
+                className="ui-cl-list"
+                role="group"
+                aria-label={t("Telefony pod nazwiskiem")}
+              >
+                <div className="ui-cl-glabel">{t("Pod nazwiskiem")}</div>
+                {EMP_PHONES.map((ph, i) => {
+                  const vis = phones.includes(ph.key);
+                  return (
+                    <div
+                      key={ph.key}
+                      className="ui-cl-row"
+                      data-glast={i === EMP_PHONES.length - 1 || undefined}
+                    >
+                      <button
+                        type="button"
+                        className="ui-cl-pick"
+                        role="checkbox"
+                        aria-checked={vis}
+                        onClick={() =>
+                          savePhones(
+                            vis
+                              ? phones.filter((x) => x !== ph.key)
+                              : [...phones, ph.key],
+                          )
+                        }
+                      >
+                        <span
+                          className="ui-cl-cb"
+                          data-on={vis || undefined}
+                          aria-hidden
+                        >
+                          {vis && <IconCheck size={14} stroke={3} />}
+                        </span>
+                        <span className="ui-cl-text">
+                          <span className="ui-cl-name">{t(ph.label)}</span>
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            }
           />
           {me.prefs?.emp_cols && (
             <Anchor

@@ -1,6 +1,8 @@
 import type { Role } from "../api";
 
-/** Ekrany do wyboru jako startowe – tylko te, które rola może otworzyć. */
+/** Ekrany do wyboru jako startowe – tylko te, które rola może otworzyć (jak w menu). */
+const STAFF: Role[] = ["admin", "hr"];
+const OFFICE: Role[] = ["admin", "hr", "manager"];
 export const START_SCREENS: { to: string; label: string; roles: Role[] }[] = [
   { to: "/", label: "Dziś", roles: ["admin", "hr", "manager", "agency"] },
   {
@@ -8,9 +10,34 @@ export const START_SCREENS: { to: string; label: string; roles: Role[] }[] = [
     label: "Pracownicy",
     roles: ["admin", "hr", "manager", "agency"],
   },
-  { to: "/wiadomosci", label: "Wiadomości", roles: ["admin", "hr"] },
-  { to: "/zadania", label: "Zadania", roles: ["admin", "hr", "manager"] },
+  { to: "/skaner", label: "Skaner kart", roles: OFFICE },
+  { to: "/wiadomosci", label: "Wiadomości", roles: STAFF },
+  { to: "/komunikaty", label: "Komunikaty", roles: STAFF },
+  { to: "/zadania", label: "Zadania", roles: OFFICE },
+  { to: "/szkolenia", label: "Szkolenia", roles: OFFICE },
+  { to: "/dokumenty-pobytowe", label: "Dokumenty pobytowe", roles: STAFF },
+  { to: "/braki", label: "Braki w danych", roles: OFFICE },
+  {
+    to: "/zgloszenia",
+    label: "Zgłoszenia nowych osób",
+    roles: ["admin", "hr", "agency"],
+  },
+  {
+    to: "/zestawienia",
+    label: "Zestawienia dla agencji",
+    roles: ["admin", "hr", "agency"],
+  },
+  { to: "/raporty", label: "Raporty", roles: OFFICE },
+  { to: "/moje-konto", label: "Start", roles: ["employee"] },
+  { to: "/moje-konto/do-podpisu", label: "Do podpisu", roles: ["employee"] },
+  { to: "/moje-konto/komunikaty", label: "Komunikaty", roles: ["employee"] },
+  { to: "/moje-konto/wiadomosci", label: "Wiadomości", roles: ["employee"] },
+  { to: "/moje-konto/dane", label: "Moje dane", roles: ["employee"] },
 ];
+
+/** Strona główna roli – z niej (i tylko z niej) przekierowujemy na wybrany ekran startowy. */
+export const homeFor = (role: Role | undefined) =>
+  role === "employee" ? "/moje-konto" : "/";
 
 export const startScreensFor = (role: Role | undefined) =>
   START_SCREENS.filter((s) => !!role && s.roles.includes(role));
@@ -23,7 +50,7 @@ export function takeStartRedirect(
   role: Role | undefined,
   start: unknown,
 ): string | null {
-  if (typeof start !== "string" || start === "/") return null;
+  if (typeof start !== "string" || start === homeFor(role)) return null;
   if (!startScreensFor(role).some((s) => s.to === start)) return null;
   try {
     if (sessionStorage.getItem(KEY + userId)) return null;

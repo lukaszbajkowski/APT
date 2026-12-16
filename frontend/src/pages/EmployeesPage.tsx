@@ -26,7 +26,7 @@ const TrainingModal = lazy(() => loadTraining().then((m) => ({ default: m.Traini
 import { EmptyState, ErrorState } from "../components/States";
 import { ActionSheet, Chips, ListRow, PageHead, PickSheet, RowMenu, Segments, SheetHandle, StatusBadge as Status, PageTitle, SwipeRow, type RowAction } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
-import { EMP_COLS, empCols, SPLIT_COLS, type EmpCol } from "../lib/empCols";
+import { EMP_COLS, empCols, empPhones, SPLIT_COLS, type EmpCol } from "../lib/empCols";
 
 const PAGE_SIZE = 50;
 
@@ -50,6 +50,7 @@ export function EmployeesPage() {
   const canPrint = hasRole("admin", "hr", "manager");
   // kolumny tabeli (komputer) – wybór i kolejność z „Ustawień”
   const cols = empCols(me?.prefs?.emp_cols, canPrint);
+  const phones = empPhones(me?.prefs?.emp_phones);
   const firstSplit = cols.find((c) => SPLIT_COLS.includes(c));
   const combo = (e: Employee) =>
     (["position", "department", "agency"] as const).filter((k) => cols.includes(k)).map((k) => e[k]?.name).filter((x): x is string => !!x);
@@ -834,12 +835,15 @@ export function EmployeesPage() {
                           {e.last_name} {e.first_name}
                         </Link>
                         <span className="col-nr-in ui-mono">{e.number_display}</span>
-                        {staff && (e.contact_phone ?? e.contact_phone_abroad) && (
-                          <span className="ui-emp-phone ui-phone-num">
-                            <PhoneFlag value={e.contact_phone ?? e.contact_phone_abroad} />
-                            {formatPhone(e.contact_phone ?? e.contact_phone_abroad)}
-                          </span>
-                        )}
+                        {staff &&
+                          [phones.includes("pl") ? e.contact_phone : null, phones.includes("abroad") ? e.contact_phone_abroad : null]
+                            .filter(Boolean)
+                            .map((ph) => (
+                              <span key={ph} className="ui-emp-phone ui-phone-num">
+                                <PhoneFlag value={ph} />
+                                {formatPhone(ph)}
+                              </span>
+                            ))}
                       </div>
                     </Group>
                   </Table.Td>

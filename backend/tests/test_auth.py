@@ -244,3 +244,15 @@ def test_prefs_employee_columns(client, make_user):
     assert client.patch("/api/auth/prefs", json={"emp_cols": ["agency", "agency"]}).status_code == 422
     assert client.patch("/api/auth/prefs", json={"emp_cols": ["pesel"]}).status_code == 422
     assert client.get("/api/auth/me").json()["prefs"]["emp_cols"] == cols
+
+
+def test_prefs_employee_phones(client, make_user):
+    make_user("ewa", Role.hr)
+    login(client, "ewa")
+    admin_client = client
+    r = admin_client.patch("/api/auth/prefs", json={"emp_phones": ["abroad"]})
+    assert r.status_code == 200 and r.json()["emp_phones"] == ["abroad"]
+    assert admin_client.patch("/api/auth/prefs", json={"emp_phones": ["pl", "pl"]}).status_code == 422
+    assert admin_client.patch("/api/auth/prefs", json={"emp_phones": ["x"]}).status_code == 422
+    r = admin_client.patch("/api/auth/prefs", json={"start": "/szkolenia"})
+    assert r.status_code == 200 and r.json()["start"] == "/szkolenia"

@@ -26,3 +26,15 @@ export function empCols(saved: unknown, attention: boolean): EmpCol[] {
     : DEFAULT_EMP_COLS;
   return list.filter((k) => attention || k !== "attention");
 }
+
+/** Telefony pod nazwiskiem w tabeli Pracownicy (komputer): polski i zagraniczny osobno. */
+export type EmpPhone = "pl" | "abroad";
+export const EMP_PHONES: { key: EmpPhone; label: string }[] = [
+  { key: "pl", label: "Telefon polski" },
+  { key: "abroad", label: "Telefon zagraniczny" },
+];
+export function empPhones(saved: unknown): EmpPhone[] {
+  return Array.isArray(saved)
+    ? (saved.filter((k) => k === "pl" || k === "abroad") as EmpPhone[])
+    : ["pl", "abroad"];
+}

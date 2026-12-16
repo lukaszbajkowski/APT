@@ -394,7 +394,7 @@ export function AttachmentViewer({
   else body = <TableBody url={mode.url} />;
 
   return (
-    <Modal opened onClose={onClose} fullScreen withCloseButton={false} padding={0} zIndex={500} classNames={{ content: "ui-av", body: "ui-av-body" }} aria-label={name} data-closing={closing || undefined} transitionProps={{ duration: 0 }}>
+    <Modal opened onClose={onClose} fullScreen withCloseButton={false} padding={0} zIndex={500} classNames={{ content: "ui-av", body: "ui-av-body" }} aria-label={name} data-closing={closing || undefined} transitionProps={{ duration: 0 }} withOverlay={false}>
       {head}
       <div className="ui-av-stage" {...swipe}>
         {body}

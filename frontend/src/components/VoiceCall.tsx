@@ -15,6 +15,7 @@ import {
   Text,
   Textarea,
   Tooltip,
+  UnstyledButton,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
@@ -576,6 +577,7 @@ type MyCallRow = {
   status: string;
   started_at: string;
   seconds: number;
+  thread_id?: number | null;
 };
 
 /** Pracownik: ostatnie rozmowy z kadrami pod listą wiadomości (wpisy są też w samych rozmowach). */
@@ -588,6 +590,7 @@ export function MyCalls({
 }) {
   const c = useCall();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const q = useQuery({
     queryKey: ["my-calls"],
     queryFn: () => api<MyCallRow[]>("/live/my-calls"),
@@ -644,12 +647,33 @@ export function MyCalls({
   );
   if (mobile)
     return <Section title={T("Ostatnie rozmowy głosowe")}>{list}</Section>;
+  // komputer: te same wiersze co lista rozmów nad nimi (.ui-inrow) – klik otwiera wątek z wpisem o rozmowie
   return (
     <div className="ui-mycalls">
       <Text component="h2" size="sm" fw={600} m={0} className="ui-mycalls-head">
         {T("Ostatnie rozmowy głosowe")}
       </Text>
-      {list}
+      {rows.map((r) => (
+        <UnstyledButton
+          key={r.id}
+          className="ui-inrow ui-callrow"
+          data-missed={r.missed || undefined}
+          disabled={!r.thread_id}
+          onClick={() =>
+            r.thread_id && navigate(`/moje-konto/wiadomosci?id=${r.thread_id}`)
+          }
+        >
+          <span className="ui-inrow-name ui-callrow-sub">
+            {r.missed ? (
+              <IconPhoneX size={16} aria-hidden />
+            ) : (
+              <IconPhoneIncoming size={16} aria-hidden />
+            )}
+            {r.sub}
+          </span>
+          <span className="ui-inrow-time">{r.when}</span>
+        </UnstyledButton>
+      ))}
     </div>
   );
 }

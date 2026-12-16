@@ -359,6 +359,7 @@ class MyCallOut(BaseModel):
     status: str
     started_at: datetime
     seconds: int
+    thread_id: int | None = None
 
 
 @router.get("/my-calls", response_model=list[MyCallOut])
@@ -379,6 +380,7 @@ def my_calls(ctx: Auth, db: DbSession) -> list[MyCallOut]:
             status=v.status,
             started_at=v.started_at,
             seconds=int((v.ended_at - v.answered_at).total_seconds()) if v.answered_at and v.ended_at else 0,
+            thread_id=v.thread_id,
         )
         for v in rows
     ]

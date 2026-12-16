@@ -219,28 +219,43 @@ export function SettingsPage() {
       ),
     });
   if (me && !hasRole("employee")) {
-    const callNote = me.prefs?.call_note ?? true;
+    const sw = (
+      key: "call_note" | "call_note_missed",
+      label: string,
+      desc: string,
+    ) => (
+      <Switch
+        size="md"
+        checked={me.prefs?.[key] ?? true}
+        onChange={(e) => {
+          const v = e.currentTarget.checked;
+          setMe({ ...me, prefs: { ...me.prefs, [key]: v } });
+          void api("/auth/prefs", {
+            method: "PATCH",
+            body: { [key]: v ? null : false },
+          }).catch(() => undefined);
+        }}
+        label={t(label)}
+        description={t(desc)}
+      />
+    );
     sections.push({
       key: "callnote",
       title: t("Rozmowy głosowe"),
       desc: t("Co dzieje się po zakończeniu rozmowy, do której dzwonisz."),
       body: (
-        <Switch
-          size="md"
-          checked={callNote}
-          onChange={(e) => {
-            const v = e.currentTarget.checked;
-            setMe({ ...me, prefs: { ...me.prefs, call_note: v } });
-            void api("/auth/prefs", {
-              method: "PATCH",
-              body: { call_note: v ? null : false },
-            }).catch(() => undefined);
-          }}
-          label={t("Okno notatki po rozmowie")}
-          description={t(
-            "Po każdej rozmowie – także nieodebranej – od razu otwiera się okno, w którym zapiszesz notatkę.",
+        <>
+          {sw(
+            "call_note",
+            "Notatka po odebranej rozmowie",
+            "Od razu otwiera się okno, w którym zapiszesz notatkę.",
           )}
-        />
+          {sw(
+            "call_note_missed",
+            "Notatka po nieodebranej rozmowie",
+            "Także gdy nikt nie odbierze albo rozmowa zostanie odrzucona.",
+          )}
+        </>
       ),
     });
   }

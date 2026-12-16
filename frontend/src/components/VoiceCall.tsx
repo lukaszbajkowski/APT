@@ -270,7 +270,9 @@ function NoteDialog({
 /** Po zakończonej rozmowie (także nieodebranej lub odrzuconej) dzwoniący dostaje okno notatki – można wyłączyć w Ustawieniach. */
 export function CallNotePrompt() {
   const c = useCall();
-  const on = useAuth().me?.prefs?.call_note ?? true;
+  const prefs = useAuth().me?.prefs;
+  const onDone = prefs?.call_note ?? true;
+  const onMissed = prefs?.call_note_missed ?? true;
   const last = useRef<number | null>(null);
   const [note, setNote] = useState<number | null>(null);
   useEffect(() => {
@@ -279,13 +281,14 @@ export function CallNotePrompt() {
   useEffect(() => {
     if (
       c.ended &&
-      ["completed", "missed", "declined"].includes(c.ended.status) &&
       last.current &&
-      on
+      (c.ended.status === "completed"
+        ? onDone
+        : ["missed", "declined"].includes(c.ended.status) && onMissed)
     )
       setNote(last.current);
     if (c.ended) last.current = null;
-  }, [c.ended, on]);
+  }, [c.ended, onDone, onMissed]);
   return (
     <NoteDialog
       id={note}

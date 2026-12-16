@@ -500,7 +500,7 @@ export function GroupIconDialog<T extends GroupLike>({
         loading: setIcon.isPending,
       }}
     >
-      <Stack gap="md">
+      <Stack gap="md" pt={4}>
         {error && <Alert color="red">{error}</Alert>}
         {grid}
         {input}

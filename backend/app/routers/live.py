@@ -22,10 +22,29 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.deps import Auth, DbSession
 from app.models import Employee, HrMessage, HrThread, Role, User, VoiceCall
+from app.routers.employees import get_visible
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
 STAFF = (Role.admin, Role.hr)
+# dzwonić mogą też kierownik i agencja – tylko do osób ze swojej listy (jak w Pracownikach)
+CALLERS = (Role.admin, Role.hr, Role.manager, Role.agency)
+ROLE_WORD = {Role.manager: "kierownik", Role.agency: "agencja"}
+
+
+def _who(u: User | None) -> str | None:
+    """Kto dzwonił – dla pracownika: kadry bez nazwiska, kierownik i agencja z nazwiskiem."""
+    if u is None or u.role in STAFF:
+        return None
+    return f"{u.full_name} · {ROLE_WORD.get(u.role, '')}".rstrip(" ·")
+
+
+def _visible(db: Session, ctx_user: User, employee_id: int) -> Employee:
+    if ctx_user.role not in CALLERS:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    return get_visible(db, ctx_user, employee_id)
+
+
 MAX_SECONDS = 300  # po 5 min przeglądarka łączy się ponownie – sesja jest wtedy sprawdzana od nowa
 PING = 20  # komentarz co 20 s – połączenie nie wygasa w pośrednikach
 
@@ -33,7 +52,7 @@ PING = 20  # komentarz co 20 s – połączenie nie wygasa w pośrednikach
 @router.get("")
 async def stream(ctx: Auth, request: Request) -> StreamingResponse:
     staff = ctx.user.role in STAFF
-    if not staff and ctx.user.role != Role.employee:
+    if ctx.user.role not in CALLERS and ctx.user.role != Role.employee:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
     eid = ctx.user.employee_id if not staff else None
 
@@ -180,7 +199,9 @@ def _finish(
                     db,
                     [u.id],
                     "Nieodebrana rozmowa",
-                    "Kadry próbowały się dodzwonić.",
+                    f"{vc.staff_user.full_name} próbował(a) się dodzwonić."
+                    if _who(vc.staff_user)
+                    else "Kadry próbowały się dodzwonić.",
                     "/moje-konto/wiadomosci",
                 )
     if c:
@@ -239,10 +260,12 @@ class CallOut(BaseModel):
     ended_at: datetime | None
     staff_name: str | None
     note: str | None
+    mine: bool = False  # notatkę może zmienić (kadry – zawsze; kierownik, agencja – swoje rozmowy)
 
 
-def _out(vc: VoiceCall) -> CallOut:
+def _out(vc: VoiceCall, user: User | None = None) -> CallOut:
     return CallOut(
+        mine=user is not None and (user.role in STAFF or vc.staff_user_id == user.id),
         id=vc.id,
         status=vc.status,
         started_at=vc.started_at,
@@ -259,12 +282,17 @@ def _sdp(v: str) -> str:
     return v
 
 
+@router.get("/can-call")
+def can_call(employee_id: int, ctx: Auth, db: DbSession) -> dict:
+    """Czy można zadzwonić: osoba z listy dzwoniącego, zatrudniona, z aktywnym kontem w aplikacji."""
+    e = _visible(db, ctx.user, employee_id)
+    return {"ok": e.status == "active" and _employee_user(db, employee_id) is not None}
+
+
 @router.post("/call", response_model=CallOut)
 def call_start(body: CallStart, ctx: Auth, request: Request, db: DbSession) -> CallOut:
-    if ctx.user.role not in STAFF:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
-    if db.get(Employee, body.employee_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono pracownika.")
+    _visible(db, ctx.user, body.employee_id)
+    hr = ctx.user.role in STAFF
     u = _employee_user(db, body.employee_id)
     if u is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Ta osoba nie ma jeszcze konta w aplikacji.")
@@ -275,14 +303,17 @@ def call_start(body: CallStart, ctx: Auth, request: Request, db: DbSession) -> C
         staff_user_id=ctx.user.id,
         status="ringing",
         started_at=_now(),
-        thread_id=_thread_for(db, body.employee_id, body.thread_id),
+        # wpis w Wiadomościach tylko przy rozmowie kadr (kierownik i agencja nie mają skrzynki kadr)
+        thread_id=_thread_for(db, body.employee_id, body.thread_id) if hr else None,
     )
     db.add(vc)
     db.commit()
-    c = live.Call(vc.id, ctx.user.id, u.id, body.employee_id, _sdp(body.sdp))
+    who = _who(ctx.user)
+    c = live.Call(vc.id, ctx.user.id, u.id, body.employee_id, _sdp(body.sdp), who)
     live.calls[vc.id] = c
     live.to_user(u.id, c.ring_event())
-    push.notify_users(db, [u.id], "Kadry dzwonią", "Dotknij, żeby odebrać.", "/moje-konto/wiadomosci")
+    title = f"{ctx.user.full_name} dzwoni" if who else "Kadry dzwonią"
+    push.notify_users(db, [u.id], title, "Dotknij, żeby odebrać.", "/moje-konto/wiadomosci")
     t = threading.Timer(RING_SECONDS, _missed, args=(vc.id,))
     t.daemon = True
     t.start()
@@ -330,28 +361,31 @@ def call_alive(call_id: int, ctx: Auth) -> None:
 
 @router.put("/call/{call_id}/note", response_model=CallOut)
 def call_note(call_id: int, body: CallNote, ctx: Auth, db: DbSession) -> CallOut:
-    if ctx.user.role not in STAFF:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
     vc = db.get(VoiceCall, call_id)
     if vc is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Nie znaleziono rozmowy.")
+    _visible(db, ctx.user, vc.employee_id)
+    # kierownik i agencja: notatka tylko do swoich rozmów (cudze widzą, nie zmieniają)
+    if ctx.user.role not in STAFF and vc.staff_user_id != ctx.user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="Notatkę zmienia osoba, która dzwoniła, albo kadry."
+        )
     vc.note = body.note.strip()[:2000] or None
     db.commit()
-    return _out(vc)
+    return _out(vc, ctx.user)
 
 
 @router.get("/calls", response_model=list[CallOut])
 def call_list(employee_id: int, ctx: Auth, db: DbSession) -> list[CallOut]:
-    """Rozmowy z osobą – na karcie pracownika (najnowsze najpierw)."""
-    if ctx.user.role not in STAFF:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    """Rozmowy z osobą na karcie (najnowsze najpierw); kierownik i agencja – osoby ze swojej listy."""
+    _visible(db, ctx.user, employee_id)
     rows = db.scalars(
         select(VoiceCall)
         .where(VoiceCall.employee_id == employee_id)
         .order_by(VoiceCall.started_at.desc())
         .limit(50)
     )
-    return [_out(v) for v in rows]
+    return [_out(v, ctx.user) for v in rows]
 
 
 class MyCallOut(BaseModel):
@@ -360,6 +394,7 @@ class MyCallOut(BaseModel):
     started_at: datetime
     seconds: int
     thread_id: int | None = None
+    who: str | None = None  # kierownik / agencja z nazwiskiem; kadry – puste
 
 
 @router.get("/my-calls", response_model=list[MyCallOut])
@@ -381,6 +416,7 @@ def my_calls(ctx: Auth, db: DbSession) -> list[MyCallOut]:
             started_at=v.started_at,
             seconds=int((v.ended_at - v.answered_at).total_seconds()) if v.answered_at and v.ended_at else 0,
             thread_id=v.thread_id,
+            who=_who(v.staff_user),
         )
         for v in rows
     ]

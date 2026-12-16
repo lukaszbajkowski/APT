@@ -338,6 +338,7 @@ export function onCallEvent(ev: {
   answer?: string;
   status?: string;
   thread_id?: number | null;
+  who?: string | null;
 }) {
   if (!ev.id) return;
   if (ev.kind === "ring") {
@@ -347,7 +348,8 @@ export function onCallEvent(ev: {
       ...IDLE,
       phase: "incoming",
       id: ev.id,
-      peer: { employeeId: 0, name: "Kadry" },
+      // kierownik i agencja: „Jan Nowak · kierownik”; kadry – bez nazwiska
+      peer: { employeeId: 0, name: ev.who ?? "Kadry" },
     });
     navigator.vibrate?.([600, 400, 600, 400, 600, 400, 600, 400, 600]);
     startTone("ring");

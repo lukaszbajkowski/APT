@@ -92,11 +92,19 @@ class Call:
     callee: int  # konto pracownika
     employee_id: int
     offer: str
+    who: str | None = None  # kto dzwoni, gdy nie kadry: „Jan Nowak · kierownik” (kadry – bez nazwiska)
     state: str = "ringing"  # ringing → active → (koniec: usunięta z listy)
     created: float = field(default_factory=time.time)
 
     def ring_event(self) -> dict:
-        return {"t": "call", "kind": "ring", "id": self.id, "offer": self.offer, "at": self.created}
+        return {
+            "t": "call",
+            "kind": "ring",
+            "id": self.id,
+            "offer": self.offer,
+            "at": self.created,
+            "who": self.who,
+        }
 
 
 calls: dict[int, Call] = {}

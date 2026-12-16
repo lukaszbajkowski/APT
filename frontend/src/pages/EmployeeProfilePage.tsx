@@ -160,10 +160,11 @@ export function EmployeeProfilePage() {
   const { hasRole } = useAuth();
   const staff = hasRole("admin", "hr");
   const canEdit = hasRole("admin", "hr", "manager");
-  const callAccount = useQuery({
-    queryKey: ["account", Number(id)],
-    queryFn: () => api<{ exists: boolean; active: boolean }>(`/employees/${id}/account`),
-    enabled: staff && !!id,
+  // dzwonić mogą kadry, kierownik i agencja – do osób ze swojej listy z aktywnym kontem (sprawdza serwer)
+  const canCallQ = useQuery({
+    queryKey: ["can-call", Number(id)],
+    queryFn: () => api<{ ok: boolean }>(`/live/can-call?employee_id=${id}`),
+    enabled: !!id && hasRole("admin", "hr", "manager", "agency"),
   });
   const isAgency = hasRole("agency");
   const [editPart, setEditPart] = useState<"dane" | "zatrudnienie" | null>(null);
@@ -393,7 +394,7 @@ export function EmployeeProfilePage() {
     </>
   );
   const callPeer = { employeeId: e.id, name: `${e.last_name} ${e.first_name}`, meta: e.number_display };
-  const canCall = staff && e.status === "active" && !!callAccount.data?.exists && !!callAccount.data?.active;
+  const canCall = !!canCallQ.data?.ok;
   const sex = e.sex === "K" ? "kobieta" : e.sex === "M" ? "mężczyzna" : "—";
 
   if (mobile) {
@@ -609,7 +610,7 @@ export function EmployeeProfilePage() {
                   <>
             <Stack gap="lg">
               <TimelineCard employee={e} />
-              {staff && <CallsCard employeeId={e.id} />}
+              {hasRole("admin", "hr", "manager", "agency") && <CallsCard employeeId={e.id} />}
               {historyCard}
             </Stack>
                   </>
@@ -725,7 +726,7 @@ export function EmployeeProfilePage() {
           {hasRole("admin", "hr") && <PermitsCard employee={e} />}
           {!isAgency && <MentorProgramsCard employee={e} />}
           {!isAgency && <TimelineCard employee={e} />}
-          {staff && <CallsCard employeeId={e.id} />}
+          {hasRole("admin", "hr", "manager", "agency") && <CallsCard employeeId={e.id} />}
         </div>
         <aside className="ui-detail-side">
           <section className="ui-dsec">

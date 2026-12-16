@@ -290,7 +290,7 @@ function AppLayoutInner() {
   }, [startUser, onHome]);
   const liveQc = useQueryClient();
   // rozmowa na żywo: jedno połączenie dla kadr i pracownika (konto w kluczu – przełączenie konta łączy od nowa)
-  useLiveConnection(!!me && ["admin", "hr", "employee"].includes(me.user.role), liveQc, me?.user.id);
+  useLiveConnection(!!me && ["admin", "hr", "manager", "agency", "employee"].includes(me.user.role), liveQc, me?.user.id);
   const navScroll = useNavScroll();
   const mobile = useIsPhone();
   const navHidden = useHideNavOnScroll(mobile);

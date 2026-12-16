@@ -148,3 +148,57 @@ def test_ring_resent_after_reconnect() -> None:
         live.calls.clear()
 
     asyncio.run(run())
+
+
+def test_manager_calls_own_people(me, hr, emp, client, make_user, monkeypatch):  # noqa: F811
+    from fastapi.testclient import TestClient
+
+    from app.db import SessionLocal
+    from app.models import Department, Employee, Role, UserScope
+    from app.routers import live as live_router
+    from tests.conftest import login
+
+    monkeypatch.setattr(
+        live_router.threading, "Timer", lambda *a, **k: type("T", (), {"start": lambda s: 0})()
+    )
+    live.calls.clear()
+    mgr = make_user("kier", Role.manager)
+    with SessionLocal() as db:
+        d = Department(name="Hala")
+        db.add(d)
+        db.flush()
+        db.add(UserScope(user_id=mgr.id, department_id=d.id))
+        db.commit()
+        dep = d.id
+    k = TestClient(client.app)
+    login(k, "kier")
+    # osoba spoza listy kierownika – jak nieistniejąca
+    assert k.post("/api/live/call", json={"employee_id": emp, "sdp": SDP}).status_code == 404
+    assert k.get(f"/api/live/calls?employee_id={emp}").status_code == 404
+    assert k.get(f"/api/live/can-call?employee_id={emp}").status_code == 404
+    with SessionLocal() as db:
+        db.get(Employee, emp).department_id = dep
+        db.commit()
+    assert k.get(f"/api/live/can-call?employee_id={emp}").json() == {"ok": True}
+    r = k.post("/api/live/call", json={"employee_id": emp, "sdp": SDP})
+    assert r.status_code == 200, r.text
+    cid = r.json()["id"]
+    assert live.calls[cid].ring_event()["who"] == "Kier Testowy · kierownik"
+    assert me.post(f"/api/live/call/{cid}/answer", json={"sdp": SDP}).status_code == 204
+    assert k.post(f"/api/live/call/{cid}/end").status_code == 204
+    # notatka: kierownik do swojej rozmowy, kadry też; lista na karcie dla obu
+    assert k.put(f"/api/live/call/{cid}/note", json={"note": "Zmiana grafiku"}).status_code == 200
+    rows = hr.get(f"/api/live/calls?employee_id={emp}").json()
+    assert rows[0]["note"] == "Zmiana grafiku" and rows[0]["staff_name"] == "Kier Testowy"
+    assert k.get(f"/api/live/calls?employee_id={emp}").json()[0]["mine"] is True
+    # rozmowa kadr: kierownik widzi, notatki nie zmienia
+    cid2 = hr.post("/api/live/call", json={"employee_id": emp, "sdp": SDP}).json()["id"]
+    assert me.post(f"/api/live/call/{cid2}/end").status_code == 204
+    assert k.put(f"/api/live/call/{cid2}/note", json={"note": "x"}).status_code == 403
+    # bez wpisu w Wiadomościach przy rozmowie kierownika; pracownik widzi, kto dzwonił
+    mine = me.get("/api/live/my-calls").json()
+    assert [(r["status"], r["who"]) for r in mine] == [
+        ("declined", None),
+        ("completed", "Kier Testowy · kierownik"),
+    ]
+    assert mine[1]["thread_id"] is None

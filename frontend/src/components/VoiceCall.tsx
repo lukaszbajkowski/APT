@@ -115,13 +115,20 @@ export function CallScreen({ staff }: { staff: boolean }) {
   const c = useCall();
   const now = useNow(c.phase === "active");
   const open = c.phase !== "idle";
-  const name = staff ? (c.peer?.name ?? "") : "Kadry";
+  const name = c.peer?.name ?? "Kadry";
+  // dzwoni kierownik albo agencja: „Jan Nowak dzwoni”, pod spodem „kierownik”
+  const [who, role] = name.split(" · ");
+  const hr = !staff && name === "Kadry";
   const title =
     c.phase === "incoming"
-      ? "Kadry dzwonią"
+      ? hr
+        ? "Kadry dzwonią"
+        : `${who} dzwoni`
       : staff
         ? name
-        : "Rozmowa z kadrami";
+        : hr
+          ? "Rozmowa z kadrami"
+          : who;
   return (
     <Modal
       opened={open}
@@ -136,14 +143,16 @@ export function CallScreen({ staff }: { staff: boolean }) {
       <div className="ui-call-screen">
         <div className="ui-call-who" tabIndex={-1} data-autofocus>
           <div className="ui-call-avatar" aria-hidden>
-            {staff ? initials(name) : "K"}
+            {hr ? "K" : initials(who)}
           </div>
           <Text component="h2" size="xl" fw={600} m={0}>
             {title}
           </Text>
           <Text c="dimmed" aria-live="polite">
             {c.phase === "incoming"
-              ? "Rozmowa głosowa w aplikacji"
+              ? role
+                ? `${role[0].toUpperCase()}${role.slice(1)} · rozmowa w aplikacji`
+                : "Rozmowa głosowa w aplikacji"
               : statusText(c.phase, c.startedAt, now, staff)}
           </Text>
         </div>
@@ -470,6 +479,7 @@ type CallRow = {
   ended_at: string | null;
   staff_name: string | null;
   note: string | null;
+  mine?: boolean; // notatkę może zmienić (kadry – każdą; kierownik, agencja – swoje rozmowy)
 };
 
 function rowTitle(r: CallRow): string {
@@ -566,7 +576,7 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
             key={r.id}
             title={rowTitle(r)}
             description={[meta(r), r.note].filter(Boolean).join(" · ")}
-            onClick={() => open(r)}
+            onClick={r.mine ? () => open(r) : undefined}
           />
         ))}
         {more}
@@ -588,15 +598,17 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
                 </Text>
               )}
             </div>
-            <Anchor
-              component="button"
-              type="button"
-              size="sm"
-              fw={600}
-              onClick={() => open(r)}
-            >
-              {r.note ? "Zmień notatkę" : "Dodaj notatkę"}
-            </Anchor>
+            {r.mine && (
+              <Anchor
+                component="button"
+                type="button"
+                size="sm"
+                fw={600}
+                onClick={() => open(r)}
+              >
+                {r.note ? "Zmień notatkę" : "Dodaj notatkę"}
+              </Anchor>
+            )}
           </div>
         ))}
       </div>
@@ -612,6 +624,7 @@ type MyCallRow = {
   started_at: string;
   seconds: number;
   thread_id?: number | null;
+  who?: string | null; // kierownik / agencja: „Jan Nowak · kierownik”; kadry – brak
 };
 
 /** Pracownik: ostatnie rozmowy z kadrami pod listą wiadomości (wpisy są też w samych rozmowach). */
@@ -644,7 +657,14 @@ export function MyCalls({
         : r.status === "declined"
           ? T("Odrzucona")
           : `${T("Odebrana")} · ${len}`;
-    return { ...r, missed, sub, when: shortTime(r.started_at) };
+    const [who, role] = (r.who ?? "").split(" · ");
+    return {
+      ...r,
+      missed,
+      sub: role ? `${sub} · ${T(role)}` : sub,
+      name: r.who ? who : T("Kadry"),
+      when: shortTime(r.started_at),
+    };
   });
   // wzór jak lista połączeń w komunikatorach: kółko z ikoną, kto, strzałka + stan, godzina po prawej
   // na komputerze lista stoi w obramowanej kolumnie – bez drugiej ramki
@@ -665,7 +685,7 @@ export function MyCalls({
           </span>
           <span className="ui-row-text">
             <span className="ui-thread-line">
-              <span className="ui-thread-name">{T("Kadry")}</span>
+              <span className="ui-thread-name">{r.name}</span>
               <span className="ui-thread-time">{r.when}</span>
             </span>
             <span className="ui-thread-line">

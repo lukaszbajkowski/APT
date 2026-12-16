@@ -23,6 +23,7 @@ type State = {
   id: number | null;
   peer: CallPeer | null;
   muted: boolean;
+  speaker: boolean; // dźwięk z głośnika głównego (domyślnie słuchawka przy uchu)
   startedAt: number | null; // odebranie – od tej chwili liczy się czas rozmowy
   ended: { status: string; seconds: number } | null; // ostatnia rozmowa (krótki komunikat po zakończeniu)
   error: string | null;
@@ -33,6 +34,7 @@ const IDLE: State = {
   id: null,
   peer: null,
   muted: false,
+  speaker: false,
   startedAt: null,
   ended: null,
   error: null,
@@ -69,8 +71,71 @@ function audioEl(): HTMLAudioElement {
 // Dźwięk dzwonienia z syntezatora przeglądarki (bez plików): u pracownika dwa tony co 3 s, u kadr – sygnał
 // oczekiwania. Przeglądarka gra dźwięk tylko po wcześniejszym kliknięciu na stronie – w aplikacji zwykle było.
 let tone: { ctx: AudioContext; timer: number } | null = null;
+
+// iOS (Safari 17+): rodzaj sesji dźwięku decyduje, skąd leci dźwięk. Dzwonek – „playback” (głośnik),
+// rozmowa – „play-and-record” (słuchawka przy uchu, jak zwykły telefon); po rozmowie „auto”.
+type AudioSessionType = "auto" | "playback" | "play-and-record";
+function session(t: AudioSessionType) {
+  const s = (navigator as Navigator & { audioSession?: { type: string } })
+    .audioSession;
+  if (s)
+    try {
+      s.type = t;
+    } catch {
+      /* starsza przeglądarka */
+    }
+}
+// głośnik: Android/komputer – wybór wyjścia (setSinkId); iOS – dźwięk rozmowy przez Web Audio (gra z głośnika
+// głównego, a element <audio> w trybie rozmowy – ze słuchawki)
+let spk: { ctx: AudioContext; src: MediaStreamAudioSourceNode } | null = null;
+function speakerOff() {
+  if (spk) {
+    spk.src.disconnect();
+    void spk.ctx.close().catch(() => undefined);
+    spk = null;
+  }
+  if (audio) audio.muted = false;
+}
+async function outputs(): Promise<MediaDeviceInfo[]> {
+  try {
+    return (await navigator.mediaDevices.enumerateDevices()).filter(
+      (d) => d.kind === "audiooutput",
+    );
+  } catch {
+    return [];
+  }
+}
+export async function toggleSpeaker() {
+  const on = !state.speaker;
+  const el = audioEl();
+  const sink = (el as unknown as { setSinkId?: (id: string) => Promise<void> })
+    .setSinkId;
+  const outs = typeof sink === "function" ? await outputs() : [];
+  const loud = outs.find((d) => /speaker|głośnik|glosnik/i.test(d.label));
+  const ear = outs.find((d) => /earpiece|słuchawk|receiver/i.test(d.label));
+  if (typeof sink === "function" && loud && ear) {
+    await sink.call(el, (on ? loud : ear).deviceId).catch(() => undefined);
+  } else {
+    speakerOff();
+    const stream = el.srcObject as MediaStream | null;
+    const Ctx =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (on && stream && Ctx) {
+      const ctx = new Ctx();
+      void ctx.resume().catch(() => undefined);
+      const src = ctx.createMediaStreamSource(stream);
+      src.connect(ctx.destination);
+      spk = { ctx, src };
+      el.muted = true;
+    }
+  }
+  set({ speaker: on });
+}
 function startTone(kind: "ring" | "back") {
   stopTone();
+  if (kind === "ring") session("playback");
   const Ctx =
     window.AudioContext ??
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
@@ -171,9 +236,11 @@ function cleanup(ended: State["ended"] = null, error: string | null = null) {
   offer = null;
   if (alive) window.clearInterval(alive);
   alive = null;
+  speakerOff();
   if (audio) audio.srcObject = null;
   navigator.vibrate?.(0);
   stopTone();
+  session("auto");
   state = { ...IDLE, ended, error };
   subs.forEach((f) => f());
   if (ended || error)
@@ -223,6 +290,7 @@ export async function answer() {
   const o = offer;
   navigator.vibrate?.(0);
   stopTone();
+  session("play-and-record"); // rozmowa ze słuchawki przy uchu
   set({ phase: "connecting" });
   try {
     const c = await peer();

@@ -20,6 +20,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import {
   IconMicrophone,
+  IconVolume,
   IconMicrophoneOff,
   IconPhone,
   IconPhoneEnd,
@@ -42,6 +43,7 @@ import {
   setAfterCall,
   startCall,
   toggleMute,
+  toggleSpeaker,
   useCall,
   type CallPeer,
 } from "../lib/call";
@@ -81,11 +83,13 @@ function RoundButton({
   label,
   onClick,
   tone,
+  pressed,
   children,
 }: {
   label: string;
   onClick: () => void;
   tone: "ok" | "end" | "plain";
+  pressed?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -94,8 +98,10 @@ function RoundButton({
         type="button"
         className="ui-call-btn"
         data-tone={tone}
+        data-on={pressed || undefined}
         onClick={onClick}
         aria-label={label}
+        aria-pressed={pressed}
       >
         {children}
       </button>
@@ -178,6 +184,14 @@ export function CallScreen({ staff }: { staff: boolean }) {
                 onClick={() => void hangup()}
               >
                 <IconPhoneEnd size={28} />
+              </RoundButton>
+              <RoundButton
+                label="Głośnik"
+                tone="plain"
+                pressed={c.speaker}
+                onClick={() => void toggleSpeaker()}
+              >
+                <IconVolume size={26} />
               </RoundButton>
             </>
           )}
@@ -531,7 +545,14 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
   const older = all.length - shown.length;
   const more =
     older > 0 ? (
-      <Anchor component="button" type="button" size="sm" fw={600} onClick={() => setShowOld(true)} style={{ alignSelf: "flex-start" }}>
+      <Anchor
+        component="button"
+        type="button"
+        size="sm"
+        fw={600}
+        onClick={() => setShowOld(true)}
+        style={{ alignSelf: "flex-start" }}
+      >
         {`Pokaż starsze rozmowy (${older})`}
       </Anchor>
     ) : null;

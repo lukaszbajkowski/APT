@@ -244,7 +244,7 @@ export function MyCardPage() {
 
   return (
     <div className="ui-vcard-page" ref={fitRef} style={fit ? { height: fit } : undefined}>
-      {!phone && head}
+      {phone ? <h1 className="ui-sr-only">{t("Moja karta")}</h1> : head}
       <button type="button" ref={cardRef} className="ui-vcard" style={cardZoom < 1 ? { zoom: cardZoom } : undefined} aria-label={t("Powiększ kartę")} onClick={() => setZoom("card")}>
         {card}
       </button>

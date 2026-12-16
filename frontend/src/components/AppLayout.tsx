@@ -142,6 +142,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/moje-konto/wiadomosci": "Wiadomości",
   "/moje-konto/klucze": "Logowanie i powiadomienia",
   "/moje-konto/dane": "Moje dane",
+  "/moje-konto/karta": "Moja karta",
 };
 // ekrany „pierwszego poziomu”: bez strzałki powrotu
 const TOP_LEVEL = new Set(["/moje-konto", "/moje-konto/do-podpisu", "/moje-konto/komunikaty", "/moje-konto/wiadomosci", "/moje-konto/dane", "/moje-konto/klucze"]);

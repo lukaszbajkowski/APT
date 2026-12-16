@@ -55,7 +55,13 @@ function cameraError(e: unknown): string {
 }
 
 /** Wynik skanu – te same elementy co w karcie pracownika: stan (kropka + tekst), zdjęcie, pary „etykieta – wartość”. */
-function ScanResult({ employee }: { employee: Employee }) {
+function ScanResult({
+  employee,
+  fromApp,
+}: {
+  employee: Employee;
+  fromApp?: boolean;
+}) {
   const active = employee.status === "active";
   return (
     <div className="ui-scan-res">
@@ -66,6 +72,7 @@ function ScanResult({ employee }: { employee: Employee }) {
         >
           <span className="ui-acct-dot" aria-hidden />
           {active ? "Aktywny pracownik" : "Nieaktywny – archiwum"}
+          {fromApp && " · karta w aplikacji"}
         </div>
         <Group wrap="nowrap" align="center" gap="md">
           <EmployeePhoto employee={employee} width={88} />
@@ -148,6 +155,7 @@ export function ScannerPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [employee, setEmployee] = useState<Employee | null>(null);
+  const [fromApp, setFromApp] = useState(false);
   const [manual, setManual] = useState("");
   const [recent, setRecent] = useState<Recent[]>(loadRecent);
   const [sheet, setSheet] = useState(false);
@@ -182,9 +190,14 @@ export function ScannerPage() {
     setLookupError(null);
     setEmployee(null);
     try {
+      // karta w aplikacji: kod „APT2.numer.kod” zmieniany co minutę
+      const app = /^APT2\./i.test(code.trim());
       const e = await api<Employee>(
-        `/employees/by-number/${encodeURIComponent(code.trim())}`,
+        app
+          ? `/employees/by-card-code/${encodeURIComponent(code.trim())}`
+          : `/employees/by-number/${encodeURIComponent(code.trim())}`,
       );
+      setFromApp(app);
       setEmployee(e);
       setSheet(true);
       navigator.vibrate?.(e.status === "active" ? 80 : [80, 60, 80]);
@@ -211,7 +224,7 @@ export function ScannerPage() {
         const n = [
           {
             at: Date.now(),
-            name: `Nr ${code.trim()}`,
+            name: /^APT2\./i.test(code.trim()) ? "Karta w aplikacji" : `Nr ${code.trim()}`,
             ok: false,
             note: "Nie rozpoznano",
           },
@@ -452,7 +465,7 @@ export function ScannerPage() {
         {!live && (
           <PageTitle
             title="Skaner kart"
-            description="Zeskanuj kod QR z karty identyfikacyjnej, aby sprawdzić, czy osoba jest aktywnym pracownikiem."
+            description="Zeskanuj kod QR z karty w aplikacji pracownika, aby sprawdzić, czy osoba jest aktywnym pracownikiem."
           />
         )}
         {video}
@@ -545,7 +558,7 @@ export function ScannerPage() {
             </div>
           </SheetHandle>
           <Stack gap="md" className="ui-tpe-fsheet-body">
-            {employee ? <ScanResult employee={employee} /> : failure}
+            {employee ? <ScanResult employee={employee} fromApp={fromApp} /> : failure}
           </Stack>
           <Group grow mt="sm" className="ui-tpe-fsheet-done">
             {employee && (
@@ -583,7 +596,7 @@ export function ScannerPage() {
         description={
           hasCamera === false
             ? "Wpisz numer z karty albo użyj czytnika kodów – ten komputer nie ma aparatu."
-            : "Zeskanuj kod QR z karty identyfikacyjnej albo wpisz jej numer."
+            : "Zeskanuj kod QR z karty w aplikacji pracownika albo wpisz numer."
         }
       />
       <div
@@ -630,7 +643,7 @@ export function ScannerPage() {
             />
           ) : employee ? (
             <>
-              <ScanResult employee={employee} />
+              <ScanResult employee={employee} fromApp={fromApp} />
               <Group>
                 <Button
                   variant="default"

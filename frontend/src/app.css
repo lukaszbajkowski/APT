@@ -2881,3 +2881,31 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-call-cap-sep { width: 1px; height: 24px; background: var(--apt-line); flex: none; }
 @media (prefers-reduced-transparency: reduce) { .ui-call-cap { background: var(--apt-surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }
 .ui-dock-tt { padding: var(--s-1) var(--s-3); border-radius: 8px; border: 1px solid var(--apt-line); background: var(--apt-surface); color: var(--mantine-color-text); box-shadow: 0 4px 12px rgb(40 30 20 / 0.15); font-size: 13px; line-height: 18px; }
+
+/* Karta w aplikacji (ekran pracownika „Moja karta”) – wygląd jak legitymacja */
+.ui-vcard-page { max-width: 560px; }
+.ui-vcard { border: 1px solid var(--mantine-color-default-border); border-radius: var(--s-4); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3);
+  background-color: var(--mantine-color-body);
+  background-image: repeating-radial-gradient(circle at 85% 20%, transparent 0 10px, color-mix(in srgb, var(--mantine-primary-color-filled) 7%, transparent) 10px 11px); }
+.ui-vcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding-bottom: var(--s-2); border-bottom: 2px solid color-mix(in srgb, var(--mantine-primary-color-filled) 60%, transparent); }
+.ui-vcard-kind { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .06em; color: var(--mantine-primary-color-filled); flex: none; }
+.ui-vcard-agency { font-size: 15px; line-height: 22px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.ui-vcard-body { display: flex; gap: var(--s-4); align-items: flex-start; }
+.ui-vcard-photo { width: 112px; aspect-ratio: 4 / 5; flex: none; border-radius: var(--s-2); overflow: hidden; border: 4px solid var(--mantine-color-body); box-shadow: 0 0 0 1px var(--mantine-color-default-border);
+  background: var(--mantine-color-default-hover); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--mantine-color-dimmed); }
+.ui-vcard-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ui-vcard-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2) var(--s-3); align-content: start; }
+.ui-vcard-f { display: flex; flex-direction: column; min-width: 0; }
+.ui-vcard-k { font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed); }
+.ui-vcard-v { font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
+.ui-vcard-v.ui-mono { font-size: 15px; }
+.ui-vcard-code { border: 1px solid var(--mantine-color-default-border); border-radius: var(--s-3); background: var(--mantine-color-body); padding: var(--s-4); display: flex; flex-direction: column; align-items: center; gap: var(--s-3); }
+/* kod zawsze na białym, z marginesem – aparat nie czyta kodu na ciemnym tle */
+.ui-vcard-qr { width: min(240px, 100%); aspect-ratio: 1; background: #fff; border-radius: var(--s-2); }
+.ui-vcard-qr svg { display: block; width: 100%; height: 100%; }
+.ui-vcard-bar { width: min(240px, 100%); height: 4px; border-radius: 2px; background: var(--mantine-color-default-border); overflow: hidden; }
+.ui-vcard-bar i { display: block; height: 100%; background: var(--mantine-primary-color-filled); transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { .ui-vcard-bar i { transition: none; } }
+:where(:root[data-motion="reduce"]) .ui-vcard-bar i { transition: none; }
+.ui-vcard-left { font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed); text-align: center; }
+.ui-vcard-note { font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed); margin: 0; max-width: 72ch; }

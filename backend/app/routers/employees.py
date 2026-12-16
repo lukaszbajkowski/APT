@@ -690,6 +690,34 @@ def get_by_card(code: str, ctx: Auth, request: Request, db: DbSession) -> Employ
     return to_out(e, ctx.user)
 
 
+@router.get("/by-card-code/{code}", response_model=EmployeeOut)
+def get_by_card_code(code: str, ctx: Auth, request: Request, db: DbSession) -> EmployeeOut:
+    """Wyszukanie po kodzie z karty w aplikacji (zmienia się co minutę)."""
+    from app import vcard
+
+    if ctx.user.role == Role.employee:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Brak uprawnień.")
+    parsed = vcard.parse(code)
+    bad = HTTPException(status.HTTP_410_GONE, detail="Kod nieważny – poproś o pokazanie karty jeszcze raz.")
+    if parsed is None:
+        raise bad
+    number, c = parsed
+    e = db.scalar(apply_scope(select(Employee).where(Employee.number == number), ctx.user))
+    if e is None or e.status.value == "terminated" or not vcard.verify(number, c):
+        raise bad
+    audit(
+        db,
+        request,
+        "card_scanned",
+        user=ctx.user,
+        entity_type="employee",
+        entity_id=e.id,
+        details={"number": format_number(e.number), "source": "app"},
+    )
+    db.commit()
+    return to_out(e, ctx.user)
+
+
 @router.get("/{employee_id}", response_model=EmployeeOut)
 def get_employee(employee_id: int, ctx: Auth, db: DbSession) -> EmployeeOut:
     return to_out(get_visible(db, ctx.user, employee_id), ctx.user)

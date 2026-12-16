@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, Card, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
-import { IconChevronRight, IconCircleCheck, IconSpeakerphone, IconCamera, IconFileCheck, IconFingerprint, IconMessage, IconPhone, IconSignature } from "@tabler/icons-react";
+import { IconChevronRight, IconCircleCheck, IconSpeakerphone, IconCamera, IconFileCheck, IconFingerprint, IconId, IconMessage, IconPhone, IconSignature } from "@tabler/icons-react";
 
 import { api, formatDate } from "../api";
 import { MyPhotoEditor, type MyEmployee } from "../components/MyDataCards";
@@ -75,7 +75,7 @@ export function EmployeeHome() {
     sign > 0 && <ListRow key="sign" leading={icon(IconSignature, true)} title={t("Podpisz dokumenty")} description={t("Czekają na Twój podpis: {n}", { n: sign })} trailing={count(sign)} to="/moje-konto/do-podpisu" />,
     msg > 0 && <ListRow key="msg" leading={icon(IconMessage)} title={t("Odpowiedź od kadr")} description={t("Nieprzeczytane wiadomości: {n}", { n: msg })} trailing={count(msg)} to="/moje-konto/wiadomosci" />,
     news > 0 && <ListRow key="bc" leading={icon(IconSpeakerphone)} title={t("Nowe komunikaty")} description={t("Nieprzeczytane: {n}", { n: news })} trailing={count(news)} to="/moje-konto/komunikaty" />,
-    d && !d.has_photo && <ListRow key="photo" leading={icon(IconCamera, true)} title={t("Dodaj zdjęcie")} description={t("Bez zdjęcia nie dostaniesz karty identyfikacyjnej")} trailing={<StatusBadge tone="warn">{t("Brak")}</StatusBadge>} onClick={() => setParams({ zdjecie: "1" })} />,
+    d && !d.has_photo && <ListRow key="photo" leading={icon(IconCamera, true)} title={t("Dodaj zdjęcie")} description={t("Bez zdjęcia karta w aplikacji jest niepełna")} trailing={<StatusBadge tone="warn">{t("Brak")}</StatusBadge>} onClick={() => setParams({ zdjecie: "1" })} />,
     noContact && (
       <ListRow
         key="contact"
@@ -105,6 +105,7 @@ export function EmployeeHome() {
         <PageHead title={t("Start")} />
         {todoSection}
         <Section title={t("Na skróty")}>
+          <ListRow leading={icon(IconId)} title={t("Moja karta")} description={t("Kod do skanera przy wejściu")} to="/moje-konto/karta" />
           {toSign.data?.last_signed && (
             <ListRow
               leading={icon(IconFileCheck)}
@@ -127,6 +128,7 @@ export function EmployeeHome() {
       {todoSection}
       <Section title={t("Na skróty")} plain>
         <div className="ui-tiles">
+          <Tile icon={IconId} title={t("Moja karta")} hint={t("Kod do skanera przy wejściu")} to="/moje-konto/karta" />
           <Tile icon={IconMessage} title={t("Napisz do kadr")} hint={t("Zadaj pytanie lub zgłoś sprawę")} to="/moje-konto/wiadomosci" />
           <Tile icon={IconCamera} title={d?.has_photo ? t("Zmień zdjęcie") : t("Dodaj zdjęcie")} hint={t("Do karty identyfikacyjnej")} onClick={() => setParams({ zdjecie: "1" })} />
         </div>

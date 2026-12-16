@@ -46,6 +46,7 @@ const UsersPage = page(() => import("./pages/UsersPage"), (m) => m.UsersPage);
 const PermitsReportPage = page(() => import("./pages/PermitsReportPage"), (m) => m.PermitsReportPage);
 const ServiceNoticesPage = page(() => import("./pages/ServiceNoticesPage"), (m) => m.ServiceNoticesPage);
 const MyDataPage = page(() => import("./pages/MyDataPage"), (m) => m.MyDataPage);
+const MyCardPage = page(() => import("./pages/MyCardPage"), (m) => m.MyCardPage);
 const SystemStatusPage = page(() => import("./pages/SystemStatusPage"), (m) => m.SystemStatusPage);
 const DemoDataPage = page(() => import("./pages/DemoPages"), (m) => m.DemoDataPage);
 const DemoStartPage = page(() => import("./pages/DemoPages"), (m) => m.DemoStartPage);
@@ -73,6 +74,7 @@ warmRoute([
   [/^\/moje-konto\/wiadomosci/, [EmployeeMessagesPage]],
   [/^\/moje-konto\/komunikaty/, [MyBroadcastsPage]],
   [/^\/moje-konto\/dane/, [MyDataPage]],
+  [/^\/moje-konto\/karta/, [MyCardPage]],
   [/^\/moje-konto\/do-podpisu\/?$/, [ToSignListPage]],
   [/^\/moje-konto\/do-podpisu\/\d+/, [ToSignPage]],
   [/^\/pracownicy\/?$/, [EmployeesPage]],
@@ -206,6 +208,7 @@ export function App() {
           <Route path="moje-konto/wiadomosci" element={<EmployeeMessagesPage />} />
           <Route path="moje-konto/komunikaty" element={<MyBroadcastsPage />} />
           <Route path="moje-konto/dane" element={<MyDataPage />} />
+          <Route path="moje-konto/karta" element={<MyCardPage />} />
         </Route>
         <Route path="moje-konto/klucze" element={<MyAccountPage />} />
         <Route path="ustawienia" element={<SettingsPage />} />

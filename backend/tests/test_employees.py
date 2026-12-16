@@ -397,3 +397,70 @@ def test_lookup_by_card_number(hr, client, make_user):
     other = TestClient(client.app)
     login(other, "kier")
     assert other.get(f"/api/employees/by-number/{e['number_display']}").status_code == 404
+
+
+def test_virtual_card_code(hr, client, make_user):
+    import base64
+    import time
+
+    from app import vcard
+    from app.models import AuditLog, Employee, User, UserScope
+
+    e = hr.post("/api/employees", json={"first_name": "Jan", "last_name": "Telefon"}).json()
+    u = make_user("prac", Role.employee)
+    with SessionLocal() as db:
+        db.get(User, u.id).employee_id = e["id"]
+        db.commit()
+    from datetime import UTC, datetime, timedelta
+
+    from app.deps import session_cookie
+    from app.models import UserSession
+    from app.security import new_token, token_hash
+
+    emp = TestClient(client.app)
+    with SessionLocal() as db:
+        tok, csrf, now = new_token(), new_token(), datetime.now(UTC)
+        db.add(
+            UserSession(
+                token_hash=token_hash(tok),
+                csrf_token=csrf,
+                user_id=u.id,
+                last_seen_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+        db.commit()
+    emp.cookies.set(session_cookie(u.id), tok, path="/api")
+    emp.headers.update({"X-CSRF-Token": csrf, "X-APT-Account": str(u.id)})
+    k = emp.get("/api/me/card-key").json()
+    key = base64.b64decode(k["key"])
+    w = int(time.time() // 60)
+    code = lambda win: f"APT2.{e['number']}.{vcard.code_for(key, win)}"  # noqa: E731
+    assert hr.get(f"/api/employees/by-card-code/{code(w)}").json()["id"] == e["id"]
+    assert hr.get(f"/api/employees/by-card-code/{code(w - 1)}").status_code == 200
+    assert hr.get(f"/api/employees/by-card-code/{code(w - 3)}").status_code == 410
+    assert hr.get(f"/api/employees/by-card-code/APT2.{e['number']}.AAAAAAAA").status_code == 410
+    assert hr.get("/api/employees/by-card-code/xyz").status_code == 410
+    with SessionLocal() as db:
+        a = db.scalar(select(AuditLog).where(AuditLog.action == "card_scanned"))
+        assert a.details["source"] == "app"
+    # pracownik nie sprawdza kodów; kierownik spoza zakresu nie widzi osoby
+    assert emp.get(f"/api/employees/by-card-code/{code(w)}").status_code == 403
+    mgr = make_user("kier", Role.manager)
+    with SessionLocal() as db:
+        d = Department(name="Inny")
+        db.add(d)
+        db.flush()
+        db.add(UserScope(user_id=mgr.id, department_id=d.id))
+        db.commit()
+    other = TestClient(client.app)
+    login(other, "kier")
+    assert other.get(f"/api/employees/by-card-code/{code(w)}").status_code == 410
+    # zwolniony: bez klucza i bez ważnego kodu
+    with SessionLocal() as db:
+        from app.models import EmployeeStatus
+
+        db.get(Employee, e["id"]).status = EmployeeStatus.terminated
+        db.commit()
+    assert hr.get(f"/api/employees/by-card-code/{code(w)}").status_code == 410
+    assert emp.get("/api/me/card-key").status_code == 403

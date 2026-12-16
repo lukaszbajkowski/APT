@@ -74,6 +74,34 @@ class MyEmployeeOut(BaseModel):
     has_passkey: bool
 
 
+class CardKeyOut(BaseModel):
+    prefix: str
+    number: int
+    key: str
+    window: int
+    now: float
+
+
+@router.get("/card-key", response_model=CardKeyOut)
+def my_card_key(ctx: Auth, db: DbSession) -> CardKeyOut:
+    """Klucz do kodu karty w aplikacji (telefon liczy kod sam, także bez zasięgu)."""
+    import base64
+    import time
+
+    from app import vcard
+
+    e = _me_employee(ctx, db)
+    if e.status.value == "terminated":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Karta jest nieaktywna.")
+    return CardKeyOut(
+        prefix=vcard.PREFIX,
+        number=e.number,
+        key=base64.b64encode(vcard.employee_key(e.number)).decode(),
+        window=vcard.WINDOW,
+        now=time.time(),
+    )
+
+
 @router.get("/employee", response_model=MyEmployeeOut)
 def my_employee(ctx: Auth, db: DbSession) -> MyEmployeeOut:
     from app.models import WebauthnCredential

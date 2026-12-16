@@ -2784,4 +2784,6 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-gi:hover { background: var(--apt-line); }
 .ui-gi[aria-checked="true"] { box-shadow: 0 0 0 2px var(--mantine-primary-color-filled); }
 .ui-gi:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
-:where(:root[data-device="phone"]) .ui-gi-grid { max-height: 40dvh; overflow-y: auto; }
+.ui-gi-scroll { height: 312px; overflow-y: auto; }
+:where(:root[data-device="phone"]) .ui-gi-scroll { height: 40dvh; }
+.ui-gi-scroll .ui-sheet-group { padding-inline: var(--s-2); }

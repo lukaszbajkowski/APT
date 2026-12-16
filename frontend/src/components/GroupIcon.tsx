@@ -3,7 +3,14 @@
  * Kółko na liście i w nagłówku rozmowy; wybór – arkusz od dołu (telefon) albo okno (komputer).
  */
 import { createElement, useEffect, useRef, useState } from "react";
-import { Alert, Anchor, Text, TextInput, UnstyledButton } from "@mantine/core";
+import {
+  Alert,
+  Anchor,
+  Skeleton,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation } from "@tanstack/react-query";
 import {
@@ -71,7 +78,7 @@ import {
 import { api, errorText } from "../api";
 import { useIsPhone } from "../lib/device";
 import { Drawer } from "./AptDrawer";
-import { FormDialog, SheetHandle } from "./Mobile";
+import { CompactEmpty, FormDialog, SheetHandle } from "./Mobile";
 
 type Ic = typeof IconUsers;
 // kolejność: praca i miejsca, transport, czas i wydarzenia, reszta
@@ -333,42 +340,73 @@ export function GroupIconDialog<T extends GroupLike>({
     (x) =>
       !query || x.label.toLowerCase().includes(query) || x.key.includes(query),
   );
+  const catalogHits = found?.filter(([name]) => !BY_KEY.has(name)) ?? [];
+  const searching = query.length >= 2;
   const grid = (
     <>
       <TextInput
         mx={phone ? "xs" : undefined}
-        mb={phone ? "sm" : undefined}
-        label="Szukaj ikony"
-        description="Także w pełnym katalogu – po angielsku, np. meat, forklift."
-        leftSection={<IconSearch size={16} />}
+        mb={phone ? "xs" : undefined}
+        size={phone ? "md" : "sm"}
+        aria-label="Szukaj ikony"
+        placeholder="Szukaj: np. kask, meat"
+        leftSection={<IconSearch size={phone ? 18 : 16} aria-hidden />}
         value={q}
         onChange={(e) => setQ(e.currentTarget.value)}
       />
-      <div className="ui-gi-grid" role="radiogroup" aria-label="Ikona rozmowy">
-        {own.map(({ key, Icon, label }) =>
-          cell(key, label, <Icon size={isz} />),
+      <div className="ui-gi-scroll">
+        {own.length > 0 && (
+          <>
+            {searching && <div className="ui-sheet-group">Polecane</div>}
+            <div
+              className="ui-gi-grid"
+              role="radiogroup"
+              aria-label="Polecane ikony"
+            >
+              {own.map(({ key, Icon, label }) =>
+                cell(key, label, <Icon size={isz} />),
+              )}
+            </div>
+          </>
         )}
-        {found
-          ?.filter(([name]) => !BY_KEY.has(name))
-          .map(([name, nodes]) =>
-            cell(
-              "t:" + name,
-              name,
-              <CatalogIcon nodes={nodes} size={isz} />,
-              nodes,
-            ),
-          )}
+        {searching && !found && (
+          <>
+            <div className="ui-sheet-group">Z katalogu</div>
+            <div className="ui-gi-grid" aria-hidden>
+              {Array.from({ length: 6 }, (_, i) => (
+                <Skeleton key={i} className="ui-gi" circle />
+              ))}
+            </div>
+          </>
+        )}
+        {catalogHits.length > 0 && (
+          <>
+            <div className="ui-sheet-group">
+              Z katalogu · {catalogHits.length}
+            </div>
+            <div
+              className="ui-gi-grid"
+              role="radiogroup"
+              aria-label="Ikony z katalogu"
+            >
+              {catalogHits.map(([name, nodes]) =>
+                cell(
+                  "t:" + name,
+                  name,
+                  <CatalogIcon nodes={nodes} size={isz} />,
+                  nodes,
+                ),
+              )}
+            </div>
+          </>
+        )}
+        {searching && found && own.length + catalogHits.length === 0 && (
+          <CompactEmpty
+            title="Brak ikon"
+            text="Pełny katalog szukasz po angielsku, np. pig, truck."
+          />
+        )}
       </div>
-      {query.length >= 2 && found && own.length + found.length === 0 && (
-        <Text size="sm" c="dimmed" mx={phone ? "xs" : undefined}>
-          Nic nie znaleziono. Spróbuj angielskiej nazwy.
-        </Text>
-      )}
-      {query.length >= 2 && !found && (
-        <Text size="sm" c="dimmed" mx={phone ? "xs" : undefined}>
-          Szukam…
-        </Text>
-      )}
     </>
   );
   const input = (
@@ -399,7 +437,9 @@ export function GroupIconDialog<T extends GroupLike>({
         <SheetHandle onClose={onClose}>
           <div className="ui-sheet-head">
             <div className="ui-sheet-title">Ikona rozmowy</div>
-            <div className="ui-row-desc">Widzą ją wszyscy w rozmowie.</div>
+            <div className="ui-row-desc">
+              Widzą ją wszyscy w rozmowie. Pełny katalog szukasz po angielsku.
+            </div>
           </div>
         </SheetHandle>
         {error && (
@@ -450,7 +490,7 @@ export function GroupIconDialog<T extends GroupLike>({
         onClose();
       }}
       title="Ikona rozmowy"
-      subtitle="Widzą ją wszyscy w rozmowie."
+      subtitle="Widzą ją wszyscy w rozmowie. Pełny katalog szukasz po angielsku."
       dirty={false}
       primary={{
         label: "Zapisz ikonę",

@@ -2788,3 +2788,14 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-gi-scroll { display: flex; flex-direction: column; gap: var(--s-2); height: clamp(200px, 100dvh - 380px, 440px); overflow-y: auto; scrollbar-gutter: stable; padding-right: var(--s-1); }
 .ui-gi-scroll .ui-sheet-group { padding: var(--s-2) 0 0; }
 :where(:root[data-device="phone"]) .ui-gi-scroll { height: 40dvh; min-height: 0; overflow-y: auto; padding: var(--s-1) var(--s-2) var(--s-3); }
+
+/* menu boczne po prawej (wybór w menu konta, zapamiętany na koncie) – tylko komputer i tablet */
+:where(:root[data-nav-side="right"]:not([data-device="phone"])) .mantine-AppShell-navbar {
+  inset-inline-start: auto !important; inset-inline-end: 0; left: auto !important; right: 0;
+  border-inline-end: 0 !important; border-inline-start: 1px solid var(--apt-line);
+  padding-left: 0; padding-right: var(--apt-safe-right);
+}
+:where(:root[data-nav-side="right"]:not([data-device="phone"])) .mantine-AppShell-main {
+  padding-inline-start: calc(var(--app-shell-padding, 0rem) + var(--apt-safe-left)) !important;
+  padding-inline-end: calc(var(--app-shell-navbar-offset, 0rem) + var(--app-shell-padding, 0rem)) !important;
+}

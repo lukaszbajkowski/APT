@@ -8,6 +8,8 @@ import { IconAddressBook,
   IconBook,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconLayoutSidebarRightCollapse,
+  IconLayoutSidebarRightExpand,
   IconChartBar,
   IconCertificate2,
   IconChecklist,
@@ -273,7 +275,7 @@ export function AppLayout() {
 }
 
 function AppLayoutInner() {
-  const { me } = useAuth();
+  const { me, setMe } = useAuth();
   const liveQc = useQueryClient();
   // rozmowa na żywo: jedno połączenie dla kadr i pracownika (konto w kluczu – przełączenie konta łączy od nowa)
   useLiveConnection(!!me && ["admin", "hr", "employee"].includes(me.user.role), liveQc, me?.user.id);
@@ -317,7 +319,23 @@ function AppLayoutInner() {
     }
   };
   const toggleRail = () => chooseRail(rail ? "full" : "rail");
-  const navPref = mobile ? undefined : { value: railPref, onChange: chooseRail };
+  // strona menu bocznego (komputer) – zapamiętana na koncie; od razu zmienia układ, zapis w tle
+  const [side, setSide] = useState<"left" | "right">(me?.nav_side ?? "left");
+  useEffect(() => setSide(me?.nav_side ?? "left"), [me?.nav_side]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (side === "right") root.dataset.navSide = "right";
+    else delete root.dataset.navSide;
+    return () => {
+      delete root.dataset.navSide;
+    };
+  }, [side]);
+  const chooseSide = (next: "left" | "right") => {
+    setSide(next);
+    if (me) setMe({ ...me, nav_side: next });
+    void api("/auth/nav-side", { method: "POST", body: { side: next } }).catch(() => undefined);
+  };
+  const navPref = mobile ? undefined : { value: railPref, onChange: chooseRail, side, onSide: chooseSide };
   const [collapsed, setCollapsed] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem("apt-nav-collapsed-v2") ?? JSON.stringify([ADMIN_GROUP])) as string[];
@@ -468,7 +486,7 @@ function AppLayoutInner() {
         {rail ? (
           <>
             <AppShell.Section>
-              <Tooltip label="Identyfikacja pracowników APT" position="right" withArrow>
+              <Tooltip label="Identyfikacja pracowników APT" position={side === "right" ? "left" : "right"} withArrow>
                 <Link to={hasRole("employee") ? "/moje-konto" : "/"} className="brand-link ui-rail-brand" aria-label="Strona główna">
                   <BrandMark />
                 </Link>
@@ -481,9 +499,9 @@ function AppLayoutInner() {
               {!hasRole("employee") && <CallDock rail />}
               <AccountMenu compact rail navPref={navPref} />
               {!tight && (
-                <Tooltip label="Rozwiń menu" position="right" withArrow>
+                <Tooltip label="Rozwiń menu" position={side === "right" ? "left" : "right"} withArrow>
                   <ActionIcon variant="subtle" color="gray" size={36} onClick={toggleRail} aria-label="Rozwiń menu">
-                    <IconLayoutSidebarLeftExpand size={20} />
+                    {side === "right" ? <IconLayoutSidebarRightExpand size={20} /> : <IconLayoutSidebarLeftExpand size={20} />}
                   </ActionIcon>
                 </Tooltip>
               )}
@@ -518,7 +536,7 @@ function AppLayoutInner() {
             {!mobile && (
               <Tooltip label="Zwiń menu do ikon" withArrow>
                 <ActionIcon variant="subtle" color="gray" size={36} onClick={toggleRail} aria-label="Zwiń menu do ikon">
-                  <IconLayoutSidebarLeftCollapse size={20} />
+                  {side === "right" ? <IconLayoutSidebarRightCollapse size={20} /> : <IconLayoutSidebarLeftCollapse size={20} />}
                 </ActionIcon>
               </Tooltip>
             )}
@@ -742,6 +760,7 @@ function NavList({
 /** Pasek z samymi ikonami: nazwa w dymku (mysz i klawiatura), grupy oddzielone kreską, liczniki na ikonie. */
 function RailList({ items, path }: { items: NavItem[]; path: string }) {
   const t = useT();
+  const out = useAuth().me?.nav_side === "right" ? "left" : "right";
   return (
     <Stack gap={4} align="center">
       {items.map((i, idx, arr) => {
@@ -750,7 +769,7 @@ function RailList({ items, path }: { items: NavItem[]; path: string }) {
         return (
           <Fragment key={i.to + i.label}>
             {first && idx > 0 && <div className="ui-rail-sep" aria-hidden />}
-            <Tooltip label={t(i.label)} position="right" withArrow openDelay={150}>
+            <Tooltip label={t(i.label)} position={out} withArrow openDelay={150}>
               <Link to={i.to} className="ui-rail-item" data-active={active || undefined} aria-current={active ? "page" : undefined} aria-label={t(i.label)}>
                 <i.icon size={20} stroke={1.8} />
                 {!!i.badge && <span className="ui-rail-badge">{i.badge > 99 ? "99+" : i.badge}</span>}
@@ -779,7 +798,7 @@ function AccountMenu({
   compact?: boolean;
   rail?: boolean;
   /** komputer: menu boczne – automatycznie (ikony poniżej 1440 px), zawsze pełne albo zawsze ikony */
-  navPref?: { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void };
+  navPref?: { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: "left" | "right"; onSide: (v: "left" | "right") => void };
 }): ReactNode {
   const { me, logout, hasRole, accounts, switchAccount, addAccount } = useAuth();
   const [open, setOpen] = useState(false);
@@ -796,7 +815,7 @@ function AccountMenu({
 
   const phoneMenu = useIsPhone();
   return (
-    <Menu position={rail ? "right-end" : compact ? "bottom-end" : "top-start"} width={270} closeOnItemClick opened={open} onChange={setOpen}>
+    <Menu position={rail ? (me?.nav_side === "right" ? "left-end" : "right-end") : compact ? "bottom-end" : "top-start"} width={270} closeOnItemClick opened={open} onChange={setOpen}>
       <Menu.Target>
         {compact ? (
           <UnstyledButton aria-label={t("Konto użytkownika")} p={4}>
@@ -882,6 +901,18 @@ function AccountMenu({
               <Text size="xs" c="dimmed" mt={4}>
                 {t("Automatycznie: ikony, gdy okno jest wąskie. W bardzo wąskim oknie zawsze ikony.")}
               </Text>
+              <SegmentedControl
+                mt="xs"
+                fullWidth
+                size="xs"
+                aria-label={t("Strona menu")}
+                value={navPref.side}
+                onChange={(v) => navPref.onSide(v as "left" | "right")}
+                data={[
+                  { value: "left", label: t("Po lewej") },
+                  { value: "right", label: t("Po prawej") },
+                ]}
+              />
             </Box>
           </>
         )}

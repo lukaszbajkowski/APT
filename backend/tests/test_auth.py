@@ -210,3 +210,14 @@ def test_hint_seen_kept_on_account_per_device_type(client, make_user):
     client.cookies.clear()
     login(client, "ola")
     assert client.get("/api/auth/me").json()["seen_hints"] == ["phone:/zadania", "desktop:/zadania"]
+
+
+def test_nav_side_kept_on_account(client, make_user):
+    make_user("ola", Role.hr)
+    login(client, "ola")
+    assert client.get("/api/auth/me").json()["nav_side"] == "left"
+    assert client.post("/api/auth/nav-side", json={"side": "right"}).status_code == 204
+    assert client.post("/api/auth/nav-side", json={"side": "top"}).status_code == 422
+    client.cookies.clear()
+    login(client, "ola")
+    assert client.get("/api/auth/me").json()["nav_side"] == "right"

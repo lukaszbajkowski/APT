@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -61,6 +62,7 @@ def _me(user: User, sess: UserSession) -> MeOut:
         demo_home_url=(get_settings().demo_home_url or None) if get_settings().demo else None,
         tour_pending=sess.user.tour_done_at is None,
         seen_hints=list(sess.user.seen_hints or []),
+        nav_side="right" if sess.user.nav_side == "right" else "left",
     )
 
 
@@ -273,6 +275,17 @@ def hint_seen(body: HintIn, ctx: AuthPwChange, db: DbSession) -> None:
     if body.key not in keys and len(keys) < 300:
         u.seen_hints = [*keys, body.key]
         db.commit()
+
+
+class NavSideIn(BaseModel):
+    side: Literal["left", "right"]
+
+
+@router.post("/nav-side", status_code=status.HTTP_204_NO_CONTENT)
+def nav_side(body: NavSideIn, ctx: AuthPwChange, db: DbSession) -> None:
+    """Strona menu bocznego na komputerze – zapamiętana na koncie."""
+    ctx.session.user.nav_side = body.side
+    db.commit()
 
 
 @router.get("/me", response_model=MeOut)

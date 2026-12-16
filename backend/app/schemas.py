@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -67,6 +67,7 @@ class MeOut(BaseModel):
     # oprowadzenie po aplikacji – pokaż przy wejściu
     tour_pending: bool = False
     seen_hints: list[str] = Field(default_factory=list)
+    nav_side: Literal["left", "right"] = "left"
 
 
 class ScopesIn(BaseModel):

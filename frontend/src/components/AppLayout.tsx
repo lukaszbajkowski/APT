@@ -566,19 +566,45 @@ function AppLayoutInner() {
         </AppShell.Footer>
       )}
 
+      {/* „Więcej” – ten sam arkusz co menu akcji (ActionSheet): uchwyt, tytuł, wiersze; grupy jako krótkie podpisy */}
       <Drawer
         opened={moreOpen}
         onClose={() => setMoreOpen(false)}
         position="bottom"
         size="auto"
-        title={t("Więcej")}
         radius="lg"
-        classNames={{ body: "ui-more" }}
-        closeButtonProps={{ className: "ui-hit ui-hit-sq", "aria-label": t("Zamknij") }}
-        styles={{ body: { paddingBottom: 24 } }}
+        withCloseButton={false}
+        classNames={{ content: "ui-sheet" }}
+        aria-label={t("Więcej")}
       >
-        {/* bez pozycji z dolnego paska – tylko to, czego tam nie ma */}
-        {navList(() => setMoreOpen(false), moreItems)}
+        <SheetHandle onClose={() => setMoreOpen(false)}>
+          <div className="ui-sheet-head">
+            <div className="ui-sheet-title">{t("Więcej")}</div>
+          </div>
+        </SheetHandle>
+        {moreItems.map((i, k) => {
+          const head = i.group && i.group !== moreItems[k - 1]?.group;
+          const Icon = i.icon;
+          return (
+            <Fragment key={i.to}>
+              {head && <div className="ui-sheet-group">{t(i.group!)}</div>}
+              <UnstyledButton
+                component={Link}
+                to={i.to}
+                className="ui-sheet-action"
+                aria-current={isActivePath(i.to, location.pathname) ? "page" : undefined}
+                onClick={() => setMoreOpen(false)}
+              >
+                <span className="ui-sheet-icon"><Icon size={20} /></span>
+                <span className="ui-row-text"><span className="ui-row-title">{t(i.label)}</span></span>
+                {i.badge ? <span className="ui-thread-count">{i.badge}</span> : null}
+              </UnstyledButton>
+            </Fragment>
+          );
+        })}
+        <UnstyledButton className="ui-sheet-close" onClick={() => setMoreOpen(false)}>
+          {t("Zamknij")}
+        </UnstyledButton>
       </Drawer>
 
       <AppShell.Main>

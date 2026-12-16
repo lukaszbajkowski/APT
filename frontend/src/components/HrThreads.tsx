@@ -14,6 +14,7 @@ import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
 import { CallButton, MyCalls } from "./VoiceCall";
+import { startCall } from "../lib/call";
 import { sendTyping, useLive, useLiveInterval } from "../lib/live";
 import { useDraft } from "../lib/draft";
 import { currentTz, differsFromHome, timeIn, tzCity } from "../lib/time";
@@ -1282,6 +1283,11 @@ function MobileChat(props: {
             </>}
           </span>
         </span>
+        {staff && t && !t.is_group && t.employee_id ? (
+          <UnstyledButton className="ui-chat-btn" aria-label={T("Zadzwoń")} onClick={() => void startCall({ employeeId: t.employee_id!, name: t.employee_name ?? "", meta: t.employee_number ?? undefined, threadId: t.id })}>
+            <IconPhone size={24} />
+          </UnstyledButton>
+        ) : null}
         <UnstyledButton className="ui-chat-btn" onClick={() => setMenu(true)} aria-label={T("Więcej akcji")} disabled={!t}>
           <IconDots size={24} />
         </UnstyledButton>

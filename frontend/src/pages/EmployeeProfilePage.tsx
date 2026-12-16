@@ -404,8 +404,6 @@ export function EmployeeProfilePage() {
         icon: <IconMessage size={20} />,
         onClick: () => navigate(`/wiadomosci?do=${e.id}&nazwa=${encodeURIComponent(`${e.last_name} ${e.first_name} (${e.number})`)}`),
       });
-    if (canCall)
-      moreActions.push({ label: "Zadzwoń", description: "Rozmowa głosowa w aplikacji.", icon: <IconPhone size={20} />, onClick: () => void startCall(callPeer) });
     if (staff && e.status === "active")
       moreActions.push({ label: "Przenieś do archiwum", description: "Zwolnienie – utworzy checklistę odejścia.", icon: <IconArchive size={20} />, onClick: () => setTerminateOpen(true) });
     if (staff && e.status !== "active") {
@@ -458,7 +456,7 @@ export function EmployeeProfilePage() {
           </Stack>
         </Group>
 
-        {(canEdit || moreActions.length > 0) && (
+        {(canEdit || canCall || moreActions.length > 0) && (
           <Group gap="sm" wrap="nowrap">
             {canEdit && (
               <Button size="md" px="sm" style={{ flex: 1 }} onClick={() => setPrintOpen(true)}>
@@ -469,6 +467,11 @@ export function EmployeeProfilePage() {
               <Button size="md" px="sm" variant="default" style={{ flex: 1 }} component={Link} to={`/pracownicy/${e.id}/edycja`}>
                 Edytuj
               </Button>
+            )}
+            {canCall && (
+              <ActionIcon size={42} variant="default" radius="md" aria-label="Zadzwoń" onClick={() => void startCall(callPeer)}>
+                <IconPhone size={20} />
+              </ActionIcon>
             )}
             {moreActions.length > 0 && (
               <ActionIcon size={42} variant="default" radius="md" aria-label="Więcej akcji" onClick={() => setMoreSheet(true)}>

@@ -962,7 +962,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
         ) : (
         <>
         {t?.is_group && (
-          <span className="ui-thread-avatar ui-gi-head" aria-hidden>
+          <span className="ui-thread-avatar ui-gi-head" aria-hidden {...(iconDialog ? { onDoubleClick: () => setIconing(true), title: "Kliknij dwukrotnie, aby zmienić ikonę", style: { cursor: "pointer" } } : {})}>
             <GroupMark t={t} base={base} size={18} />
           </span>
         )}
@@ -1290,7 +1290,7 @@ function MobileChat(props: {
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
         {t?.is_group && (
-          <span className="ui-thread-avatar ui-gi-head" aria-hidden>
+          <span className="ui-thread-avatar ui-gi-head" aria-hidden onDoubleClick={props.setIcon}>
             <GroupMark t={t} base={props.base} size={18} />
           </span>
         )}

@@ -12,7 +12,7 @@ import {
 import { IconDeviceDesktop, IconMoon, IconSun } from "@tabler/icons-react";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { useNavPref } from "../components/AppLayout";
+import { useNavPref, type NavSide } from "../components/AppLayout";
 import { PageHead, PageTitle, Section } from "../components/Mobile";
 import { useIsPhone } from "../lib/device";
 import { useT } from "../lib/i18n";
@@ -118,35 +118,38 @@ export function SettingsPage() {
   if (nav)
     sections.push({
       key: "nav",
-      title: t("Menu boczne"),
+      title: t("Menu"),
       desc: t(
-        "Automatycznie: ikony, gdy okno jest wąskie. W bardzo wąskim oknie zawsze ikony. Strona menu zapisuje się na koncie.",
+        "Po lewej, po prawej albo u dołu ekranu – zapisuje się na koncie. Menu z boku: „Automatycznie” zwija je do ikon, gdy okno jest wąskie.",
       ),
       body: (
         <Stack gap="sm">
           <SegmentedControl
             fullWidth
             size={size}
-            aria-label={t("Rodzaj menu")}
-            value={nav.value}
-            onChange={(v) => nav.onChange(v as "auto" | "rail" | "full")}
-            data={[
-              { value: "auto", label: t("Automatycznie") },
-              { value: "full", label: t("Pełne") },
-              { value: "rail", label: t("Ikony") },
-            ]}
-          />
-          <SegmentedControl
-            fullWidth
-            size={size}
-            aria-label={t("Strona menu")}
+            aria-label={t("Położenie menu")}
             value={nav.side}
-            onChange={(v) => nav.onSide(v as "left" | "right")}
+            onChange={(v) => nav.onSide(v as NavSide)}
             data={[
               { value: "left", label: t("Po lewej") },
               { value: "right", label: t("Po prawej") },
+              { value: "dock", label: t("U dołu") },
             ]}
           />
+          {nav.side !== "dock" && (
+            <SegmentedControl
+              fullWidth
+              size={size}
+              aria-label={t("Rodzaj menu")}
+              value={nav.value}
+              onChange={(v) => nav.onChange(v as "auto" | "rail" | "full")}
+              data={[
+                { value: "auto", label: t("Automatycznie") },
+                { value: "full", label: t("Pełne") },
+                { value: "rail", label: t("Ikony") },
+              ]}
+            />
+          )}
         </Stack>
       ),
     });

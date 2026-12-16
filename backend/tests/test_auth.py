@@ -221,6 +221,8 @@ def test_nav_side_kept_on_account(client, make_user):
     client.cookies.clear()
     login(client, "ola")
     assert client.get("/api/auth/me").json()["nav_side"] == "right"
+    assert client.post("/api/auth/nav-side", json={"side": "dock"}).status_code == 204
+    assert client.get("/api/auth/me").json()["nav_side"] == "dock"
 
 
 def test_prefs_start_screen(client, make_user):

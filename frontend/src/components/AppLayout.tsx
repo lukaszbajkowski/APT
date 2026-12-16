@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react
 import { ActionIcon, AppShell, Avatar, Badge, Box, Group, Menu, NavLink, ScrollArea, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconAddressBook,
+import { IconAddressBook, IconLayoutGrid,
   IconBook,
   IconLayoutSidebarLeftCollapse,
   IconSettings,
@@ -78,6 +78,7 @@ import { useCases } from "./TodayInbox";
 import { useIsPhone } from "../lib/device";
 import { useLiveConnection } from "../lib/live";
 
+export type NavSide = "left" | "right" | "dock";
 type NavItem = { to: string; label: string; icon: typeof IconHome; show: boolean; badge?: number; group?: string; /** krótsza etykieta w dolnym menu telefonu */ tab?: string };
 
 const ADMIN_GROUP = "Administracja";
@@ -263,7 +264,7 @@ function useNavScroll() {
   });
 }
 
-export type NavPref = { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: "left" | "right"; onSide: (v: "left" | "right") => void };
+export type NavPref = { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: NavSide; onSide: (v: NavSide) => void };
 const NavPrefContext = createContext<NavPref | undefined>(undefined);
 /** Ustawienia menu bocznego (tryb, strona) – dla ekranu „Ustawienia”; na telefonie brak. */
 export const useNavPref = () => useContext(NavPrefContext);
@@ -331,17 +332,18 @@ function AppLayoutInner() {
   };
   const toggleRail = () => chooseRail(rail ? "full" : "rail");
   // strona menu bocznego (komputer) – zapamiętana na koncie; od razu zmienia układ, zapis w tle
-  const [side, setSide] = useState<"left" | "right">(me?.nav_side ?? "left");
+  const [side, setSide] = useState<NavSide>(me?.nav_side ?? "left");
   useEffect(() => setSide(me?.nav_side ?? "left"), [me?.nav_side]);
   useEffect(() => {
     const root = document.documentElement;
-    if (side === "right") root.dataset.navSide = "right";
+    if (side !== "left" && !mobile) root.dataset.navSide = side;
     else delete root.dataset.navSide;
     return () => {
       delete root.dataset.navSide;
     };
-  }, [side]);
-  const chooseSide = (next: "left" | "right") => {
+  }, [side, mobile]);
+  const dock = side === "dock" && !mobile;
+  const chooseSide = (next: NavSide) => {
     setSide(next);
     if (me) setMe({ ...me, nav_side: next });
     void api("/auth/nav-side", { method: "POST", body: { side: next } }).catch(() => undefined);
@@ -478,7 +480,7 @@ function AppLayoutInner() {
       footer={{ height: 58, collapsed: !mobile }}
       // menu boczne zależy od rodzaju urządzenia (lib/device.ts), nie od szerokości okna: próg 0 = Mantine zawsze
       // w trybie „komputer”, telefon chowa menu (ma dolny pasek); wąskie okno komputera dostaje pasek ikon
-      navbar={{ width: rail ? 64 : 256, breakpoint: 0, collapsed: { mobile: true, desktop: mobile } }}
+      navbar={{ width: rail ? 64 : 256, breakpoint: 0, collapsed: { mobile: true, desktop: mobile || dock } }}
       padding={mobile ? "sm" : "lg"}
     >
       {mobile && (
@@ -556,6 +558,8 @@ function AppLayoutInner() {
           </>
         )}
       </AppShell.Navbar>
+
+      {dock && <DockBar items={items.filter((i) => i.show)} path={location.pathname} navPref={navPref} />}
 
       {mobile && (
         <AppShell.Footer data-nav-hidden={navHidden || undefined}>
@@ -806,11 +810,14 @@ function CountBadge({ n }: { n: number }) {
 function AccountMenu({
   compact,
   rail,
+  dock,
 }: {
   compact?: boolean;
   rail?: boolean;
   /** komputer: menu boczne – automatycznie (ikony poniżej 1440 px), zawsze pełne albo zawsze ikony */
-  navPref?: { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: "left" | "right"; onSide: (v: "left" | "right") => void };
+  navPref?: NavPref;
+  /** menu u dołu (Dock): kółko z inicjałami i podpis „Konto”, menu otwiera się w górę */
+  dock?: boolean;
 }): ReactNode {
   const { me, logout, hasRole, accounts, switchAccount, addAccount } = useAuth();
   const [open, setOpen] = useState(false);
@@ -826,9 +833,16 @@ function AccountMenu({
 
   const phoneMenu = useIsPhone();
   return (
-    <Menu position={rail ? (me?.nav_side === "right" ? "left-end" : "right-end") : compact ? "bottom-end" : "top-start"} width={270} closeOnItemClick opened={open} onChange={setOpen}>
+    <Menu position={dock ? "top-end" : rail ? (me?.nav_side === "right" ? "left-end" : "right-end") : compact ? "bottom-end" : "top-start"} width={270} closeOnItemClick opened={open} onChange={setOpen}>
       <Menu.Target>
-        {compact ? (
+        {dock ? (
+          <UnstyledButton aria-label={t("Konto użytkownika")} className="ui-dock-item">
+            <Avatar radius="xl" size={48} color="orzech" variant="filled">
+              {initials}
+            </Avatar>
+            <span className="ui-dock-label">{t("Konto")}</span>
+          </UnstyledButton>
+        ) : compact ? (
           <UnstyledButton aria-label={t("Konto użytkownika")} p={4}>
             <Avatar radius="xl" size={36} color="orzech" variant="filled">
               {initials}
@@ -854,7 +868,7 @@ function AccountMenu({
       <Menu.Dropdown>
         {/* telefon: menu konta jako arkusz od dołu – ten sam uchwyt co w innych arkuszach (stuknięcie, ruch w dół) */}
         {phoneMenu && <SheetHandle onClose={() => setOpen(false)} />}
-        {compact && (
+        {(compact || dock) && (
           <Box px="sm" py={8}>
             <Text size="sm" fw={600}>
               {me?.user.full_name}
@@ -948,4 +962,83 @@ function useHideNavOnScroll(enabled: boolean) {
     };
   }, [enabled]);
   return hidden;
+}
+
+/** Menu u dołu jak Dock w macOS (komputer i tablet, wybór w Ustawieniach): grupy oddzielone kreską, podpisy pod ikonami,
+ *  wybrany ekran wypełniony z kropką pod spodem. Co się nie mieści – w „Więcej” (lista grup jak w menu bocznym). */
+function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; navPref?: NavPref }) {
+  const t = useT();
+  const [w, setW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setW(window.innerWidth);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  // kolejność jak w menu bocznym: bez grupy, Komunikacja, Kadry; Administracja i Demo zawsze w „Więcej”
+  const main = items.filter((i) => i.group !== ADMIN_GROUP && i.group !== "Demo");
+  const ITEM = 92;
+  const fit = Math.max(3, Math.floor((w - 64 - 2 * ITEM - 48) / ITEM));
+  const shown = main.slice(0, fit);
+  const rest = items.filter((i) => !shown.includes(i));
+  const short = (i: NavItem) => t(i.tab ?? (i.label.length > 12 ? i.label.split(" ")[0] : i.label));
+  const groups: NavItem[][] = [];
+  for (const i of shown) {
+    const last = groups[groups.length - 1];
+    if (last && last[0].group === i.group) last.push(i);
+    else groups.push([i]);
+  }
+  const restGroups = [...new Set(rest.map((i) => i.group ?? ""))];
+  const restBadge = rest.reduce((n, i) => n + (i.badge ?? 0), 0);
+  const moreActive = rest.some((i) => isActivePath(i.to, path));
+  return (
+    <nav className="ui-dock" aria-label={t("Menu główne")}>
+      {groups.map((g, gi) => (
+        <Fragment key={gi}>
+          {gi > 0 && <span className="ui-dock-sep" aria-hidden />}
+          {g.map((i) => {
+            const on = isActivePath(i.to, path);
+            return (
+              <Link key={i.to} to={i.to} className="ui-dock-item" data-on={on || undefined} aria-current={on ? "page" : undefined} title={t(i.label)}>
+                <span className="ui-dock-icon">
+                  <i.icon size={24} stroke={1.8} aria-hidden />
+                </span>
+                <span className="ui-dock-label">{short(i)}</span>
+                {!!i.badge && <span className="ui-dock-badge">{i.badge > 99 ? "99+" : i.badge}</span>}
+              </Link>
+            );
+          })}
+        </Fragment>
+      ))}
+      <span className="ui-dock-sep" aria-hidden />
+      <CallDock rail />
+      {rest.length > 0 && (
+        <Menu position="top" width={280} withinPortal>
+          <Menu.Target>
+            <UnstyledButton className="ui-dock-item" data-on={moreActive || undefined} aria-label={t("Więcej")}>
+              <span className="ui-dock-icon">
+                <IconLayoutGrid size={24} stroke={1.8} aria-hidden />
+              </span>
+              <span className="ui-dock-label">{t("Więcej")}</span>
+              {restBadge > 0 && <span className="ui-dock-badge">{restBadge > 99 ? "99+" : restBadge}</span>}
+            </UnstyledButton>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {restGroups.map((g) => (
+              <Fragment key={g}>
+                {g && <Menu.Label>{t(g)}</Menu.Label>}
+                {rest
+                  .filter((i) => (i.group ?? "") === g)
+                  .map((i) => (
+                    <Menu.Item key={i.to} component={Link} to={i.to} leftSection={<i.icon size={18} aria-hidden />} rightSection={i.badge ? <Badge size="sm" circle>{i.badge}</Badge> : undefined} data-active={isActivePath(i.to, path) || undefined}>
+                      {t(i.label)}
+                    </Menu.Item>
+                  ))}
+              </Fragment>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      )}
+      <AccountMenu dock navPref={navPref} />
+    </nav>
+  );
 }

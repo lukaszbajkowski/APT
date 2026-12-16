@@ -67,7 +67,7 @@ class MeOut(BaseModel):
     # oprowadzenie po aplikacji – pokaż przy wejściu
     tour_pending: bool = False
     seen_hints: list[str] = Field(default_factory=list)
-    nav_side: Literal["left", "right"] = "left"
+    nav_side: Literal["left", "right", "dock"] = "left"
     prefs: dict[str, Any] = Field(default_factory=dict)
 
 

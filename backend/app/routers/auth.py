@@ -62,7 +62,7 @@ def _me(user: User, sess: UserSession) -> MeOut:
         demo_home_url=(get_settings().demo_home_url or None) if get_settings().demo else None,
         tour_pending=sess.user.tour_done_at is None,
         seen_hints=list(sess.user.seen_hints or []),
-        nav_side="right" if sess.user.nav_side == "right" else "left",
+        nav_side=sess.user.nav_side if sess.user.nav_side in ("right", "dock") else "left",
         prefs=dict(sess.user.prefs or {}),
     )
 
@@ -279,7 +279,7 @@ def hint_seen(body: HintIn, ctx: AuthPwChange, db: DbSession) -> None:
 
 
 class NavSideIn(BaseModel):
-    side: Literal["left", "right"]
+    side: Literal["left", "right", "dock"]
 
 
 @router.post("/nav-side", status_code=status.HTTP_204_NO_CONTENT)

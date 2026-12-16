@@ -62,7 +62,7 @@ export interface Me {
   tour_pending?: boolean;
   /** „Pierwszy raz tutaj?” zamknięte – „phone:/ekran” / „desktop:/ekran” */
   seen_hints?: string[];
-  nav_side?: "left" | "right";
+  nav_side?: "left" | "right" | "dock";
   prefs?: { start?: string; emp_cols?: string[]; emp_phones?: string[] };
 }
 

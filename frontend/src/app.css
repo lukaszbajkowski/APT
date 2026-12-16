@@ -2800,3 +2800,19 @@ button.ui-call-avatar { cursor: pointer; }
   padding-inline-start: calc(var(--app-shell-padding, 0rem) + var(--apt-safe-left)) !important;
   padding-inline-end: calc(var(--app-shell-navbar-offset, 0rem) + var(--app-shell-padding, 0rem)) !important;
 }
+
+/* menu u dołu jak Dock w macOS (Ustawienia → Menu → U dołu) – tylko komputer i tablet */
+.ui-dock { position: fixed; left: 50%; bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 190; display: flex; align-items: flex-end; gap: var(--s-1); max-width: calc(100vw - var(--s-6)); padding: var(--s-2); border-radius: 24px; border: 1px solid var(--apt-line); background: color-mix(in srgb, var(--apt-surface) 84%, transparent); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 8px 32px rgb(40 30 20 / 0.16); }
+@media (prefers-reduced-transparency: reduce) { .ui-dock { background: var(--apt-surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@supports not (backdrop-filter: blur(1px)) { .ui-dock { background: var(--apt-surface); } }
+.ui-dock-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-1); width: 88px; padding: var(--s-1) 0 var(--s-2); border-radius: 14px; color: var(--mantine-color-text); text-decoration: none; }
+.ui-dock-item:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
+.ui-dock-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--apt-subtle); transition: background-color 150ms ease, transform 150ms ease; }
+@media (hover: hover) { .ui-dock-item:hover .ui-dock-icon { background: var(--apt-line); transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .ui-dock-item:hover .ui-dock-icon { transform: none; } }
+.ui-dock-item[data-on] .ui-dock-icon { background: var(--mantine-primary-color-filled); color: var(--mantine-primary-color-contrast); }
+.ui-dock-item[data-on]::after { content: ""; position: absolute; bottom: 0; width: 4px; height: 4px; border-radius: 50%; background: var(--mantine-color-text); }
+.ui-dock-label { max-width: 100%; font-size: 13px; line-height: 18px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-dock-badge { position: absolute; top: 0; right: var(--s-2); min-width: 20px; height: 20px; padding: 0 var(--s-1); border-radius: 10px; background: var(--mantine-primary-color-filled); color: var(--mantine-primary-color-contrast); font-size: 13px; font-weight: 600; line-height: 20px; text-align: center; }
+.ui-dock-sep { width: 1px; align-self: stretch; margin: var(--s-2) var(--s-1); background: var(--apt-line); }
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) .mantine-AppShell-main { padding-inline-start: calc(var(--app-shell-padding, 0rem) + var(--apt-safe-left)) !important; padding-bottom: calc(var(--s-7) * 2 + var(--s-4) + env(safe-area-inset-bottom)) !important; }

@@ -68,6 +68,7 @@ class MeOut(BaseModel):
     tour_pending: bool = False
     seen_hints: list[str] = Field(default_factory=list)
     nav_side: Literal["left", "right"] = "left"
+    prefs: dict[str, Any] = Field(default_factory=dict)
 
 
 class ScopesIn(BaseModel):

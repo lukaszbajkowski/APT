@@ -221,3 +221,16 @@ def test_nav_side_kept_on_account(client, make_user):
     client.cookies.clear()
     login(client, "ola")
     assert client.get("/api/auth/me").json()["nav_side"] == "right"
+
+
+def test_prefs_start_screen(client, make_user):
+    make_user("ola", Role.hr)
+    login(client, "ola")
+    assert client.get("/api/auth/me").json()["prefs"] == {}
+    assert client.patch("/api/auth/prefs", json={"start": "/zadania"}).json() == {"start": "/zadania"}
+    assert client.patch("/api/auth/prefs", json={"start": "/admin"}).status_code == 422
+    assert client.patch("/api/auth/prefs", json={"color": "red"}).status_code == 422
+    client.cookies.clear()
+    login(client, "ola")
+    assert client.get("/api/auth/me").json()["prefs"] == {"start": "/zadania"}
+    assert client.patch("/api/auth/prefs", json={"start": None}).json() == {}

@@ -122,6 +122,8 @@ class User(TimestampMixin, Base):
     seen_hints: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
     # strona menu bocznego na komputerze: left / right
     nav_side: Mapped[str] = mapped_column(String(5), default="left", server_default="left", nullable=False)
+    # ustawienia wyglądu i wygody (ekran startowy…) – klucze sprawdza PrefsIn
+    prefs: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}", nullable=False)
     # konto testowe: administrator może je trwale usunąć (zwykłe konta tylko się wyłącza)
     is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 

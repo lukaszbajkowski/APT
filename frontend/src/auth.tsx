@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { forgetStartRedirect } from "./lib/startScreen";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, getAccountId, setAccountId, setCsrfToken, setUnauthorizedHandler, type Me, type Role } from "./api";
 import { clearAccount as clearOutbox, setReady as setOutboxReady } from "./lib/outbox";
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     // ręczne wylogowanie: wiadomości czekające na sieć znikają z tego urządzenia (po bezczynności – zostają)
     clearOutbox(getAccountId());
+    forgetStartRedirect();
     try {
       await api("/auth/logout", { method: "POST" });
     } finally {

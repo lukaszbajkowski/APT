@@ -1,5 +1,6 @@
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { Suspense, type ReactNode } from "react";
+import { takeStartRedirect } from "./lib/startScreen";
+import { Suspense, useState, type ReactNode } from "react";
 import { page, warmRoute } from "./lib/pages";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Center, Loader } from "@mantine/core";
@@ -90,7 +91,14 @@ function Home() {
   // w symulacji roli administrator widzi zwykłą stronę startową tej roli („Start demo” jest tylko dla administratora –
   // przekierowanie tam w symulacji wracało tutaj i zapętlało aplikację)
   if (me?.demo && !me.sim_role) return <Navigate to={me.real_role === "admin" ? "/demo" : "/cwiczenia"} replace />;
-  return <HomePage />;
+  return <StartOrHome />;
+}
+
+/** Wybrany ekran startowy – raz po wejściu do aplikacji; później „Dziś” otwiera się normalnie. */
+function StartOrHome() {
+  const { me } = useAuth();
+  const [to] = useState(() => (me && !me.sim_role ? takeStartRedirect(me.user.id, me.user.role, me.prefs?.start) : null));
+  return to ? <Navigate to={to} replace /> : <HomePage />;
 }
 
 function PageLoader() {

@@ -1,7 +1,7 @@
 import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LanguagePicker, useLang, useT } from "../lib/i18n";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { ActionIcon, AppShell, Avatar, Badge, Box, Group, Menu, NavLink, ScrollArea, SegmentedControl, Stack, Text, Tooltip, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from "@mantine/core";
+import { ActionIcon, AppShell, Avatar, Badge, Box, Group, Menu, NavLink, ScrollArea, SegmentedControl, Select, Stack, Text, Tooltip, UnstyledButton, useMantineColorScheme, type MantineColorScheme } from "@mantine/core";
 import { Drawer } from "./AptDrawer";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconAddressBook,
@@ -73,6 +73,7 @@ import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
 import { api, MFA_PATH, ROLE_LABELS } from "../api";
+import { markStartShown, startScreensFor } from "../lib/startScreen";
 import { useResponsiveTables } from "../lib/responsiveTables";
 import { useDocTitle } from "../lib/docTitle";
 import { MobileHeaderProvider, useEdgeSwipeBack, useMobileHeaderValue, useNavHeightVar } from "./Mobile";
@@ -276,6 +277,12 @@ export function AppLayout() {
 
 function AppLayoutInner() {
   const { me, setMe } = useAuth();
+  // po wejściu na dowolny inny ekran „Dziś” już nie przekierowuje na ekran startowy (do końca pracy w tej karcie)
+  const startUser = me?.user.id;
+  const onHome = useLocation().pathname === "/";
+  useEffect(() => {
+    if (startUser && !onHome) markStartShown(startUser);
+  }, [startUser, onHome]);
   const liveQc = useQueryClient();
   // rozmowa na żywo: jedno połączenie dla kadr i pracownika (konto w kluczu – przełączenie konta łączy od nowa)
   useLiveConnection(!!me && ["admin", "hr", "employee"].includes(me.user.role), liveQc, me?.user.id);
@@ -800,7 +807,7 @@ function AccountMenu({
   /** komputer: menu boczne – automatycznie (ikony poniżej 1440 px), zawsze pełne albo zawsze ikony */
   navPref?: { value: "auto" | "rail" | "full"; onChange: (v: "auto" | "rail" | "full") => void; side: "left" | "right"; onSide: (v: "left" | "right") => void };
 }): ReactNode {
-  const { me, logout, hasRole, accounts, switchAccount, addAccount } = useAuth();
+  const { me, setMe, logout, hasRole, accounts, switchAccount, addAccount } = useAuth();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -869,6 +876,29 @@ function AccountMenu({
         </Menu.Item>
         <Menu.Divider />
         <SimulationMenu onDone={() => setOpen(false)} />
+        {!hasRole("employee") && me && (
+          <>
+            <Menu.Label>{t("Ekran startowy")}</Menu.Label>
+            <Box px="xs" pb="xs">
+              <Select
+                size="xs"
+                aria-label={t("Ekran startowy")}
+                allowDeselect={false}
+                comboboxProps={{ withinPortal: false }}
+                value={me.prefs?.start && startScreensFor(me.user.role).some((s) => s.to === me.prefs?.start) ? me.prefs.start : "/"}
+                data={startScreensFor(me.user.role).map((s) => ({ value: s.to, label: t(s.label) }))}
+                onChange={(v) => {
+                  if (!v) return;
+                  setMe({ ...me, prefs: { ...me.prefs, start: v } });
+                  void api("/auth/prefs", { method: "PATCH", body: { start: v === "/" ? null : v } }).catch(() => undefined);
+                }}
+              />
+              <Text size="xs" c="dimmed" mt={4}>
+                {t("Otwiera się po wejściu do aplikacji.")}
+              </Text>
+            </Box>
+          </>
+        )}
         <Menu.Label>{t("Motyw")}</Menu.Label>
         <Box px="xs" pb="xs">
           <SegmentedControl

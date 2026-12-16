@@ -63,6 +63,7 @@ def _me(user: User, sess: UserSession) -> MeOut:
         tour_pending=sess.user.tour_done_at is None,
         seen_hints=list(sess.user.seen_hints or []),
         nav_side="right" if sess.user.nav_side == "right" else "left",
+        prefs=dict(sess.user.prefs or {}),
     )
 
 
@@ -286,6 +287,28 @@ def nav_side(body: NavSideIn, ctx: AuthPwChange, db: DbSession) -> None:
     """Strona menu bocznego na komputerze – zapamiętana na koncie."""
     ctx.session.user.nav_side = body.side
     db.commit()
+
+
+class PrefsIn(BaseModel):
+    """Zmieniane ustawienia; null usuwa ustawienie (wraca domyślne)."""
+
+    model_config = {"extra": "forbid"}
+    start: Literal["/", "/pracownicy", "/wiadomosci", "/zadania"] | None = None
+
+
+@router.patch("/prefs", response_model=dict)
+def set_prefs(body: PrefsIn, ctx: AuthPwChange, db: DbSession) -> dict:
+    """Ustawienia konta (np. ekran startowy) – zapamiętane na koncie, w każdej przeglądarce."""
+    u = ctx.session.user
+    prefs = dict(u.prefs or {})
+    for k, v in body.model_dump(exclude_unset=True).items():
+        if v is None:
+            prefs.pop(k, None)
+        else:
+            prefs[k] = v
+    u.prefs = prefs
+    db.commit()
+    return prefs
 
 
 @router.get("/me", response_model=MeOut)

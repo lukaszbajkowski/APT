@@ -2838,3 +2838,13 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-lp-frame { fill: var(--apt-surface); stroke: var(--apt-line); }
 .ui-lp-nav { fill: var(--apt-line); }
 .ui-lp-body { fill: var(--apt-subtle); stroke: var(--apt-line); }
+
+/* pasek u dołu (komputer, tablet): to, co przyklejone do dołu ekranu, stoi nad paskiem, nie pod nim */
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) {
+  --dock-space: calc(var(--dock-icon, 48px) + var(--dock-extra, 0px) + var(--s-6) + var(--s-4));
+}
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) .ui-bulkbar { bottom: calc(16px + var(--dock-space)); }
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) .ui-tpe-save { bottom: calc(var(--s-4) + var(--dock-space)); }
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) .ui-ex-panel { bottom: calc(var(--s-5) + var(--dock-space)); max-height: calc(100dvh - 2 * var(--s-6) - var(--dock-space)); }
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) .ui-langask { bottom: calc(var(--s-4) + var(--dock-space)); }
+:where(:root[data-nav-side="dock"]:not([data-device="phone"])) .mantine-Notifications-root[data-position="bottom-center"] { bottom: calc(var(--s-4) + var(--dock-space)) !important; }

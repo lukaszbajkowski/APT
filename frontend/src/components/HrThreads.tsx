@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { incomingChime } from "../lib/sound";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Alert, Anchor, Box, Button, Group, Skeleton, Popover, ScrollArea, SegmentedControl, Stack, Text, Textarea, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
@@ -1276,6 +1277,15 @@ function MobileChat(props: {
   const all = t?.messages ?? [];
   const msgs = all.filter((m, i) => !(m.kind === "status" && all[i + 1]?.kind === "status"));
   const read = (m: { created_at: string }) => !!t?.other_seen_at && t.other_seen_at >= m.created_at;
+  // sygnał nowej wiadomości od drugiej strony, gdy rozmowa jest otwarta (nie przy jej otwarciu)
+  const lastSeen = useRef<{ thread?: number; id?: number }>({});
+  const lastMsg = all[all.length - 1];
+  useEffect(() => {
+    if (!t || !lastMsg) return;
+    const was = lastSeen.current;
+    if (was.thread === t.id && was.id !== undefined && lastMsg.id > was.id && lastMsg.kind === "message" && !isMine(lastMsg, staff)) incomingChime();
+    lastSeen.current = { thread: t.id, id: lastMsg.id };
+  }, [t?.id, lastMsg?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   let day = "";
   const statusActions = staff && t
     ? (Object.entries(THREAD_STATUS) as [ThreadRow["status"], { label: string }][])

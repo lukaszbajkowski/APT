@@ -27,6 +27,8 @@ type State = {
   startedAt: number | null; // odebranie – od tej chwili liczy się czas rozmowy
   ended: { status: string; seconds: number } | null; // ostatnia rozmowa (krótki komunikat po zakończeniu)
   error: string | null;
+  // kod bezpieczeństwa: skrót odcisków kluczy obu stron, taki sam u obu tylko bez nikogo pośrodku
+  code: string | null;
 };
 
 const IDLE: State = {
@@ -38,6 +40,7 @@ const IDLE: State = {
   startedAt: null,
   ended: null,
   error: null,
+  code: null,
 };
 let state: State = IDLE;
 const subs = new Set<() => void>();
@@ -53,6 +56,38 @@ export const useCall = (): State =>
   useSyncExternalStore(subscribe, () => state);
 
 let pc: RTCPeerConnection | null = null;
+
+/** Odciski certyfikatów DTLS faktycznie użytych w połączeniu (z obu stron), posortowane i skrócone do
+ * 8 cyfr. Serwer, który podstawiłby własne klucze, dałby każdej stronie inny kod – porównanie na głos to wykrywa. */
+async function securityCode(p: RTCPeerConnection): Promise<string | null> {
+  try {
+    const stats = await p.getStats();
+    const byId = new Map<string, Record<string, unknown>>();
+    stats.forEach((r) => byId.set(r.id, r as Record<string, unknown>));
+    const fps: string[] = [];
+    stats.forEach((r) => {
+      if (r.type !== "transport" || !r.localCertificateId) return;
+      for (const id of [r.localCertificateId, r.remoteCertificateId]) {
+        const fp = byId.get(id as string)?.fingerprint;
+        if (typeof fp === "string") fps.push(fp.toLowerCase());
+      }
+    });
+    if (fps.length < 2) return null;
+    fps.sort();
+    const hash = new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(fps.join("|")),
+      ),
+    );
+    const n =
+      ((hash[0] << 24) | (hash[1] << 16) | (hash[2] << 8) | hash[3]) >>> 0;
+    const d = String(n % 100000000).padStart(8, "0");
+    return `${d.slice(0, 4)} ${d.slice(4)}`;
+  } catch {
+    return null;
+  }
+}
 let mic: MediaStream | null = null;
 let offer: string | null = null; // dzwonienie przychodzące: opis od kadr
 let alive: number | null = null;
@@ -212,6 +247,8 @@ async function peer(): Promise<RTCPeerConnection> {
   };
   p.onconnectionstatechange = () => {
     if (p.connectionState === "failed") void hangup();
+    if (p.connectionState === "connected")
+      void securityCode(p).then((code) => pc === p && set({ code }));
   };
   pc = p;
   if (import.meta.env.DEV)

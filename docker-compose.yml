@@ -151,6 +151,39 @@ services:
       - --denied-peer-ip=127.0.0.0-127.255.255.255
       - --log-file=stdout
 
+  # TURN po TLS (port 5349): dla sieci, które przepuszczają tylko szyfrowany ruch. Włącza „rozmowy-tls”
+  # w COMPOSE_PROFILES i APT_TURN_TLS_DOMAIN (główna domena) w .env; certyfikat bierze z Caddy (tylko do odczytu).
+  # Port w zaporze: 5349 TCP. Po odnowieniu certyfikatu przez Caddy (co ok. 60 dni) wystarczy zwykła aktualizacja.
+  turn-tls:
+    image: coturn/coturn:4.6.3
+    profiles: ["rozmowy-tls"]
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - caddy_data:/caddy:ro
+    command:
+      - -n
+      - --listening-port=3479
+      - --tls-listening-port=5349
+      - --no-udp
+      - --no-tcp
+      - --no-dtls
+      - --cert=/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${APT_TURN_TLS_DOMAIN:-localhost}/${APT_TURN_TLS_DOMAIN:-localhost}.crt
+      - --pkey=/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${APT_TURN_TLS_DOMAIN:-localhost}/${APT_TURN_TLS_DOMAIN:-localhost}.key
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${APT_TURN_SECRET:-}
+      - --realm=aptid
+      - --fingerprint
+      - --no-cli
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --log-file=stdout
+
 volumes:
   pgdata:
   appdata:

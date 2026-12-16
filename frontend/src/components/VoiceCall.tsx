@@ -155,6 +155,11 @@ export function CallScreen({ staff }: { staff: boolean }) {
                 : "Rozmowa głosowa w aplikacji"
               : statusText(c.phase, c.startedAt, now, staff)}
           </Text>
+          {c.phase === "active" && c.code && (
+            <Text size="sm" c="dimmed">
+              Kod rozmowy: <span className="ui-call-code">{c.code}</span>
+            </Text>
+          )}
         </div>
         <div className="ui-call-actions">
           {c.phase === "incoming" ? (
@@ -345,6 +350,11 @@ export function CallDock({ rail }: { rail: boolean }) {
               <Text size="xs" c="dimmed">
                 {status}
               </Text>
+              {c.code && (
+                <Text size="xs" c="dimmed">
+                  Kod rozmowy: <span className="ui-call-code">{c.code}</span>
+                </Text>
+              )}
               <Anchor component={Link} to={card} size="sm">
                 Karta pracownika
               </Anchor>
@@ -390,6 +400,18 @@ export function CallDock({ rail }: { rail: boolean }) {
           <Text size="xs" c="dimmed" aria-live="polite">
             {status}
           </Text>
+          {c.code && (
+            <Tooltip
+              label="Ten sam kod u obu osób = nikt pośrodku nie słucha. Porównajcie go na głos."
+              multiline
+              w={240}
+              withArrow
+            >
+              <Text size="xs" c="dimmed" tabIndex={0}>
+                Kod rozmowy: <span className="ui-call-code">{c.code}</span>
+              </Text>
+            </Tooltip>
+          )}
         </div>
       </div>
       <Text size="xs">

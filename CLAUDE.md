@@ -138,9 +138,9 @@ które zasady wymagają, zrób sam od razu, zamiast wypisywać je jako „nieobe
   `backend/app/i18n_glossary.py` (uk, ru, en) i ekran administratora „Tłumaczenia” (`/tlumaczenia`).
 - **Podgląd roli „Pracownik”** w „Symuluj uprawnienia” (prośba właściciela, 11.2026): admin wybiera osobę i widzi jej
   ekrany `/moje-konto` tylko do odczytu – bez podpisywania i wysyłania w jej imieniu.
-- **Szyfrowanie rozmów głosowych – pełne end-to-end** (prośba właściciela, 12.2026): dziś dźwięk jest szyfrowany
-  (WebRTC, DTLS-SRTP), ale przeglądarki ufają odciskom kluczy przesłanym przez nasz serwer. Do zrobienia: porównanie
-  odcisków między stronami (jak Signal) oraz TURN po TLS (port 5349 albo 443, certyfikat i konfiguracja coturn po stronie właściciela).
+- **Szyfrowanie rozmów głosowych** (zrobione 12.2026): kod rozmowy z odcisków kluczy DTLS obu stron (`securityCode` w
+  `lib/call.ts`) – porównany na głos wykrywa podstawione klucze; TURN po TLS jako profil `rozmowy-tls` w `docker-compose.yml`
+  (port 5349, certyfikat z Caddy, ustawienia w `.env.example`).
 - **Słownik dla kolejnych języków** (be, ka, hi…) – tylko z tłumaczeniem sprawdzonym przez osobę znającą język.
 - Z listy „przed startem”: pilot na jednej agencji – plan i lista kontrolna w `docs/08-pilot.md`. Test obciążenia podglądu PDF zrobiony (11.2026,
   `backend/scripts/pdf_load.py`, jeden proces uvicorn): pdfium (po kolei) to tylko ~20 ms na stronę; czas zjadały znak

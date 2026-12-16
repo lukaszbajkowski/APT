@@ -2865,3 +2865,6 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-pin-wrap:hover .ui-pin, .ui-pin:focus-visible { opacity: 1; }
 .ui-pin:hover { background: var(--mantine-color-default-hover); }
 @media (hover: none) { .ui-pin:not([data-on]) { display: none; } }
+
+/* kod bezpieczeństwa rozmowy głosowej – krój o stałej szerokości, łatwy do przeczytania na głos */
+.ui-call-code { white-space: nowrap; font-family: var(--mantine-font-family-monospace); color: var(--mantine-color-text); letter-spacing: 0.04em; }

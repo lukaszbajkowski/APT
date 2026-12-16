@@ -2778,7 +2778,7 @@ button.ui-call-avatar { cursor: pointer; }
 .ui-group-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
 .ui-thread-avatar:has(.ui-group-photo) { background: none; overflow: hidden; }
 .ui-gi-head { width: 36px; height: 36px; }
-.ui-inrow-gi { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; margin-right: var(--s-1); border-radius: 50%; overflow: hidden; vertical-align: -4px; color: var(--mantine-primary-color-text); }
+.ui-inrow-gi { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: none; margin: -1px var(--s-2) 0 0; background: var(--apt-subtle); border-radius: 50%; overflow: hidden; vertical-align: top; color: var(--mantine-primary-color-text); }
 .ui-gi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-3); padding: 2px; }
 .ui-gi { width: 100%; aspect-ratio: 1; min-height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--apt-subtle); color: var(--mantine-primary-color-text); }
 .ui-gi:hover { background: var(--apt-line); }

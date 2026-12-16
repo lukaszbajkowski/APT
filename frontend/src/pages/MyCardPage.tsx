@@ -153,12 +153,15 @@ export function MyCardPage() {
       // karta mniejsza, gdy razem z kodem (min. 180 px) nie mieści się na ekranie – w poziomie obok kodu
       if (cardEl) {
         const natural = cardEl.offsetHeight / cardZoom;
-        const landscape = window.innerWidth > window.innerHeight;
-        const room = landscape ? h : h - 180 - 12;
-        setCardZoom(Math.min(1, Math.max(0.5, room / natural)));
+        // zawsze układ pionowy (karta nad kodem), także gdy telefon leży w poziomie
+        const room = h - Math.max(Math.min(180, h * 0.45), h * 0.55) - 12;
+        setCardZoom(Math.min(1, Math.max(0.35, room / natural)));
       }
     };
     on();
+    // tam, gdzie przeglądarka pozwala (Android, aplikacja na ekranie głównym) – blokada obrotu w pionie
+    const so = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    so?.lock?.("portrait").catch(() => undefined);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, [phone, cardZoom, mine.data, keyQ.data]);

@@ -2890,6 +2890,8 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 .ui-vcard-qrbox:focus-visible, button.ui-vcard:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
 /* telefon: wszystko na jednym ekranie – kod zajmuje miejsce, które zostaje pod kartą */
 :where(:root[data-device="phone"]) .ui-vcard-page { gap: var(--s-3); overflow: hidden; }
+/* telefon w poziomie: ten sam układ pionowy, wąska kolumna na środku */
+@media (orientation: landscape) { :where(:root[data-device="phone"]) .ui-vcard-page { max-width: 420px; margin-inline: auto; width: 100%; } }
 :where(:root[data-device="phone"]) .ui-vcard { flex: none; padding: var(--s-3); gap: var(--s-2); }
 :where(:root[data-device="phone"]) .ui-vcard-photo { width: 76px; }
 :where(:root[data-device="phone"]) .ui-vcard-code { flex: 1 1 0; min-height: 0; padding: var(--s-3); gap: var(--s-2); }
@@ -2897,11 +2899,6 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 :where(:root[data-device="phone"]) .ui-vcard-qrbox .ui-vcard-qr { width: auto; height: 100%; max-width: 100%; max-height: 260px; }
 /* niski ekran: bez podpowiedzi pod kodem – liczy się kod */
 @media (max-height: 560px) { :where(:root[data-device="phone"]) .ui-vcard-hint { display: none; } }
-@media (orientation: landscape) {
-  :where(:root[data-device="phone"]) .ui-vcard-page { flex-direction: row; max-width: none; }
-  :where(:root[data-device="phone"]) .ui-vcard { flex: 1 1 0; align-self: flex-start; min-width: 0; }
-  :where(:root[data-device="phone"]) .ui-vcard-code { flex: 0 0 auto; width: min(44%, 300px); }
-}
 /* powiększenie: kod na białym, na cały ekran; karta obrócona na pionowym telefonie */
 .ui-vcard-zoom { background: var(--mantine-color-body); }
 .ui-vcard-zoom-code { background: #fff; color: var(--mantine-color-orzech-9); }

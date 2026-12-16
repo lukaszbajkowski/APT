@@ -1133,7 +1133,6 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
     >
       {groups.map((g, gi) => (
         <Fragment key={gi}>
-          {gi > 0 && <span className="ui-dock-sep" aria-hidden />}
           {g.map((i) => {
             const on = isActivePath(i.to, path);
             return (

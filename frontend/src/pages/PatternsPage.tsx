@@ -532,8 +532,8 @@ function IconGridPattern() {
       <Text size="sm" c="dimmed">
         Wybór jednej ikony (np. „Ikona rozmowy”). Nad siatką pole „Szukaj: …” bez etykiety. 6 równych kolumn, odstęp 12 px w pionie
         i w poziomie, kółka z jasnym tłem, wybrane – obwódka w orzechu. Przy szukaniu podpisy grup jak w arkuszu („Polecane”,
-        „Z katalogu · 5”), brak wyników – CompactEmpty, wczytywanie – szare kółka. Komputer: w oknie formularza, odstępy okna 16 px,
-        bez linii i własnego przewijania. Telefon: w arkuszu, wcięcia jak wiersze arkusza, siatka przewija się w arkuszu.
+        „Z katalogu · 5”), brak wyników – CompactEmpty, wczytywanie – szare kółka. Komputer: w oknie formularza, odstępy okna 16 px; okno ma
+        stałą wysokość (zależną od wysokości ekranu), przewija się tylko siatka, pole szukania zostaje u góry. Telefon: w arkuszu, wcięcia jak wiersze arkusza, siatka przewija się w arkuszu.
         Szerokość jak w oknie formularza.
       </Text>
       <div className="ui-gi-grid" role="radiogroup" aria-label="Przykład siatki ikon" style={{ maxWidth: 392 }}>

@@ -76,6 +76,8 @@ import { useDocTitle } from "../lib/docTitle";
 import { MobileHeaderProvider, useEdgeSwipeBack, useMobileHeaderValue, useNavHeightVar } from "./Mobile";
 import { useCases } from "./TodayInbox";
 import { dockLook, dockSplit } from "../lib/dock";
+import { useMessageSound } from "../lib/sound";
+import { setRingVolume } from "../lib/call";
 import { useIsPhone } from "../lib/device";
 import { useLiveConnection } from "../lib/live";
 import { reducedMotion } from "../lib/motion";
@@ -413,6 +415,10 @@ function AppLayoutInner() {
   const canScan = !hasRole("agency", "employee");
   const inbox = !mobile && !hasRole("employee");
   const cases = useCases(inbox);
+  // dźwięki (Ustawienia): głośność dzwonka i sygnał nowej wiadomości przy otwartej aplikacji
+  const ringVol = me?.prefs?.sound_ring ?? 70;
+  useEffect(() => setRingVolume(ringVol), [ringVol]);
+  useMessageSound(hasRole("employee") ? myCount.data?.unread : staff ? count.data?.unread : undefined, me?.prefs?.sound_msg ?? true, ringVol || 70);
   const items: NavItem[] = [
     // pracownik
     { to: "/moje-konto", label: "Start", icon: IconHome, show: hasRole("employee") },

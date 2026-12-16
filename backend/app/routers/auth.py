@@ -327,6 +327,9 @@ class PrefsIn(BaseModel):
     msg_tab: Literal["new", "in_progress", "done"] | None = None
     # „Ogranicz ruch” ręcznie; brak = jak w systemie
     motion: Literal["reduce"] | None = None
+    # dźwięki: głośność dzwonka 0–100 (0 = bez dźwięku), sygnał nowej wiadomości przy otwartej aplikacji
+    sound_ring: int | None = Field(default=None, ge=0, le=100)
+    sound_msg: bool | None = None
     dock_size: int | None = Field(default=None, ge=0, le=100)
     dock_mag: int | None = Field(default=None, ge=0, le=100)
     dock_alpha: int | None = Field(default=None, ge=0, le=100)

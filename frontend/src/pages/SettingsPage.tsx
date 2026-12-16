@@ -29,6 +29,7 @@ import {
 } from "../lib/empCols";
 import { IconCheck } from "@tabler/icons-react";
 import { ColumnsEditor } from "../components/ColumnsEditor";
+import { playChime } from "../lib/sound";
 import { dockLook, dockSplit, type DockPrefs } from "../lib/dock";
 
 /** Ustawienia wyglądu i wygody – zapamiętane na koncie (ekran startowy, strona menu) albo w przeglądarce (motyw, tryb menu). */
@@ -118,6 +119,76 @@ export function SettingsPage() {
       />
     ),
   });
+  if (me) {
+    const ring = me.prefs?.sound_ring ?? 70;
+    const msgOn = me.prefs?.sound_msg ?? true;
+    const ringText = ring === 0 ? t("Bez dźwięku") : `${ring}%`;
+    sections.push({
+      key: "sound",
+      title: t("Dźwięki"),
+      desc: t(
+        "Dzwonek rozmowy głosowej i krótki sygnał nowej wiadomości, gdy aplikacja jest otwarta. Na telefonie przy dzwonieniu jest też wibracja.",
+      ),
+      body: (
+        <>
+          <div>
+            <Group justify="space-between" wrap="nowrap" gap="sm">
+              <Text size="md">{t("Głośność dzwonka")}</Text>
+              <Text size="md" c="dimmed">
+                {ringText}
+              </Text>
+            </Group>
+            <Slider
+              mt="xs"
+              value={ring}
+              label={null}
+              thumbLabel={t("Głośność dzwonka")}
+              onChange={(v) =>
+                setMe({ ...me, prefs: { ...me.prefs, sound_ring: v } })
+              }
+              onChangeEnd={(v) => {
+                void api("/auth/prefs", {
+                  method: "PATCH",
+                  body: { sound_ring: v },
+                }).catch(() => undefined);
+                playChime(v);
+              }}
+            />
+            <Group justify="space-between" mt={4}>
+              <Text size="xs" c="dimmed">
+                {t("Bez dźwięku")}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {t("Najgłośniej")}
+              </Text>
+            </Group>
+          </div>
+          {hasRole("admin", "hr", "employee") && (
+            <Switch
+              size="md"
+              checked={msgOn}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                setMe({ ...me, prefs: { ...me.prefs, sound_msg: on } });
+                void api("/auth/prefs", {
+                  method: "PATCH",
+                  body: { sound_msg: on },
+                }).catch(() => undefined);
+                if (on) playChime(ring || 70);
+              }}
+              label={t("Sygnał nowej wiadomości")}
+              description={t("Gdy aplikacja jest otwarta na ekranie.")}
+              labelPosition="left"
+              styles={{
+                body: { justifyContent: "space-between" },
+                labelWrapper: { flex: 1 },
+              }}
+            />
+          )}
+        </>
+      ),
+    });
+  }
   if (me)
     sections.push({
       key: "motion",

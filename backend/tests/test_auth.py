@@ -292,3 +292,6 @@ def test_prefs_density(client, make_user):
     assert client.patch("/api/auth/prefs", json={"msg_tab": "in_progress"}).json()["msg_tab"] == "in_progress"
     assert client.patch("/api/auth/prefs", json={"msg_tab": "archive"}).status_code == 422
     assert client.patch("/api/auth/prefs", json={"motion": "reduce"}).json()["motion"] == "reduce"
+    r = client.patch("/api/auth/prefs", json={"sound_ring": 0, "sound_msg": False})
+    assert r.json()["sound_ring"] == 0 and r.json()["sound_msg"] is False
+    assert client.patch("/api/auth/prefs", json={"sound_ring": 150}).status_code == 422

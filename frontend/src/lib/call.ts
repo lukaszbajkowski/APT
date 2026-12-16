@@ -133,8 +133,14 @@ export async function toggleSpeaker() {
   }
   set({ speaker: on });
 }
+/** Głośność dzwonka i sygnału oczekiwania (Ustawienia → „Dźwięki”): 0–100, 0 = bez dźwięku. */
+let ringVolume = 70;
+export function setRingVolume(v: number) {
+  ringVolume = v;
+}
 function startTone(kind: "ring" | "back") {
   stopTone();
+  if (ringVolume <= 0) return;
   if (kind === "ring") session("playback");
   const Ctx =
     window.AudioContext ??
@@ -159,10 +165,10 @@ function startTone(kind: "ring" | "back") {
     const t = ctx.currentTime + 0.05;
     if (kind === "ring") {
       for (let i = 0; i < 2; i++) {
-        beep(880, t + i * 0.5, 0.2, 0.18);
-        beep(660, t + i * 0.5 + 0.22, 0.2, 0.18);
+        beep(880, t + i * 0.5, 0.2, (0.26 * ringVolume) / 100);
+        beep(660, t + i * 0.5 + 0.22, 0.2, (0.26 * ringVolume) / 100);
       }
-    } else beep(425, t, 1, 0.08);
+    } else beep(425, t, 1, (0.11 * ringVolume) / 100);
   };
   play();
   tone = {

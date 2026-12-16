@@ -266,7 +266,7 @@ function NoteDialog({
 }
 
 /** Blok rozmowy w menu bocznym kadr (komputer i tablet). */
-export function CallDock({ rail }: { rail: boolean }) {
+export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
   const c = useCall();
   const now = useNow(c.phase === "active");
   const [note, setNote] = useState<number | null>(null);
@@ -328,10 +328,11 @@ export function CallDock({ rail }: { rail: boolean }) {
       <div
         className="ui-call-dock"
         data-rail
+        data-bar={bar || undefined}
         role="region"
         aria-label={`Rozmowa głosowa – ${c.peer.name}`}
       >
-        <Popover position="right-end" withArrow shadow="md">
+        <Popover position={bar ? "top" : "right-end"} withArrow shadow="md">
           <Popover.Target>
             <button
               type="button"

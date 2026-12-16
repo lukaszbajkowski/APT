@@ -1205,7 +1205,7 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
         </Fragment>
       ))}
       <span className="ui-dock-sep" aria-hidden />
-      <CallDock rail />
+      <CallDock rail bar />
       {(rest.length > 0 || dragTo) && (
         <Menu position="top" width={280} withinPortal>
           <Menu.Target>

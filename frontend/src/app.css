@@ -2868,3 +2868,7 @@ button.ui-call-avatar { cursor: pointer; }
 
 /* kod bezpieczeństwa rozmowy głosowej – krój o stałej szerokości, łatwy do przeczytania na głos */
 .ui-call-code { white-space: nowrap; font-family: var(--mantine-font-family-monospace); color: var(--mantine-color-text); letter-spacing: 0.04em; }
+
+/* rozmowa na pasku u dołu: w poziomie, na wysokość ikon paska (nie rozciąga paska) */
+.ui-call-dock[data-bar] { flex-direction: row; width: auto; height: var(--dock-icon, 48px); padding: 0 var(--s-2); margin: 0; gap: var(--s-2); align-self: flex-end; }
+.ui-call-dock[data-bar] .ui-call-time { min-width: 4ch; text-align: center; }

@@ -27,11 +27,16 @@ wydziale, przez 3 tygodnie. Pilot ma odpowiedzieć na trzy pytania:
 - [ ] Wysyłka e-mail włączona i sprawdzona (e-mail testowy dochodzi, nie trafia do spamu).
 - [ ] 2FA włączone dla wszystkich kont personelu.
 - [ ] „Błędy aplikacji” w „Stan systemu” – lista pusta (stare wpisy oznaczone jako rozwiązane).
+- [ ] Rozmowy głosowe: TURN działa (`docker compose ps turn turn-tls` – „Up” od minut), porty 3478 UDP/TCP,
+      49160–49200 UDP i 5349 TCP otwarte także w panelu dostawcy. Próbna rozmowa kadry → pracownik na telefonie
+      **na danych komórkowych, bez Wi-Fi**: dźwięk w obie strony, ten sam „Kod rozmowy” u obu osób.
 
 **Formalności (RODO) – do potwierdzenia z agencją, nie przez aplikację**
 
 - [ ] Umowa powierzenia przetwarzania danych z agencją obejmuje APT iD.
 - [ ] Informacja dla pracowników o przetwarzaniu danych (strona „Prywatność” w aplikacji jest aktualna).
+- [ ] W tej informacji są rozmowy głosowe: bez nagrywania; zapisywane są tylko kto, do kogo, kiedy, jak długo
+      i notatka osoby dzwoniącej (pracownik notatki nie widzi).
 - [ ] Ustalone, kto po stronie agencji ma dostęp i w jakim zakresie (rola „agencja” widzi tylko swoich ludzi).
 
 **Dane**
@@ -51,6 +56,7 @@ wydziale, przez 3 tygodnie. Pilot ma odpowiedzieć na trzy pytania:
 
 - [ ] Konta personelu założone (kadry, kierownik z przypisanym wydziałem, agencja).
 - [ ] Zaproszenia do kont pracowników wysłane (karta pracownika → „Konto pracownika”), albo link przekazany na miejscu.
+- [ ] Kadry: w Ustawieniach ustawione „Godziny ciszy” (bez powiadomień po pracy) i notatki po rozmowie wg uznania.
 
 ## Szkolenie (30 minut, na miejscu)
 
@@ -60,10 +66,15 @@ Kadry i kierownik – na komputerze i telefonie:
 2. Karta pracownika: dane, zdjęcie, druk karty, „Nowy dokument”.
 3. Wiadomości i komunikaty (z potwierdzeniem przeczytania i przypomnieniem).
 4. Na telefonie: przesunięcie wiersza w lewo (szybkie akcje), przytrzymanie (menu), arkusze zamykane ruchem w dół.
-5. Gdzie zgłaszać uwagi (niżej).
+5. Rozmowa głosowa: „Zadzwoń” na karcie pracownika, blok / kapsuła rozmowy, porównanie „Kodu rozmowy” na głos,
+   notatka po rozmowie.
+6. Ustawienia (menu konta): ekran startowy, układ menu (z boku / pasek u dołu), przypięte pozycje, gęstość list,
+   kolumny listy Pracownicy, dźwięki, godziny ciszy.
+7. Gdzie zgłaszać uwagi (niżej).
 
 Pracownicy – 5 minut przy odbiorze karty: założenie konta na telefonie (klucz dostępu / odcisk palca),
-dodanie aplikacji do ekranu głównego, gdzie są wiadomości i dokumenty do podpisu.
+dodanie aplikacji do ekranu głównego, gdzie są wiadomości i dokumenty do podpisu, zgoda na powiadomienia
+(bez niej nie zadzwoni telefon przy rozmowie od kadr, gdy aplikacja jest zamknięta).
 
 ## Tydzień 1–3 – przebieg
 
@@ -87,8 +98,11 @@ Każdy nowy błąd: sprawdzić, poprawić, oznaczyć jako rozwiązany.
 | Braki danych w wydziale („Wymaga uwagi”) | mniej niż na starcie |
 | Błędy aplikacji niewyjaśnione dłużej niż 2 dni | 0 |
 | Przerwy w działaniu (monitoring) | 0 poza zapowiedzianymi pracami |
+| Wiadomości od pracowników z odpowiedzią tego samego dnia roboczego | ≥ 80% |
+| Rozmowy głosowe odebrane (z wykonanych przez personel) | ≥ 60%; nieudane połączenia techniczne – 0 |
 
-Liczby bierzemy z aplikacji (filtr wydziału i agencji pilotu):
+Liczby bierzemy z ekranu **„Pilot”** (administrator; wybór agencji i wydziału) – zbiera wszystkie mierniki w jednym
+miejscu. Bez niego – z poszczególnych ekranów (filtr wydziału i agencji pilotu):
 
 - karty – Pracownicy → „Z brakami” → „Bez wydrukowanej karty” (reszta to osoby z kartą),
 - konta – Konta pracowników: liczniki „Aktywne / Czekają” przy przełączniku i w nagłówku,

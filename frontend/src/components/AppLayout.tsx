@@ -1045,11 +1045,13 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
     const r = document.documentElement.style;
     r.setProperty("--dock-icon", `${look.icon}px`);
     r.setProperty("--dock-extra", look.labels ? "22px" : "0px");
+    // kapsuła rozmowy stoi nad najwyżej powiększoną ikoną i ma to samo tło co pasek
+    r.setProperty("--dock-lift", `${Math.round(look.icon * (look.maxScale - 1))}px`);
+    r.setProperty("--dock-bg", `${look.bg}%`);
     return () => {
-      r.removeProperty("--dock-icon");
-      r.removeProperty("--dock-extra");
+      for (const k of ["--dock-icon", "--dock-extra", "--dock-lift", "--dock-bg"]) r.removeProperty(k);
     };
-  }, [look.icon, look.labels]);
+  }, [look.icon, look.labels, look.maxScale, look.bg]);
   const navRef = useRef<HTMLElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const els = useRef(new Map<string, HTMLElement>());
@@ -1161,6 +1163,8 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
     else groups.push([i]);
   }
   return (
+    <>
+    <CallDock rail bar />
     <nav
       ref={navRef}
       className="ui-dock"
@@ -1205,7 +1209,6 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
         </Fragment>
       ))}
       <span className="ui-dock-sep" aria-hidden />
-      <CallDock rail bar />
       {(rest.length > 0 || dragTo) && (
         <Menu position="top" width={280} withinPortal>
           <Menu.Target>
@@ -1243,5 +1246,6 @@ function DockBar({ items, path, navPref }: { items: NavItem[]; path: string; nav
       )}
       <AccountMenu dock navPref={navPref} />
     </nav>
+    </>
   );
 }

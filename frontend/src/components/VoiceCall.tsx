@@ -27,6 +27,8 @@ import {
   IconPhoneX,
   IconPhoneIncoming,
   IconArrowDownLeft,
+  IconId,
+  IconNote,
 } from "@tabler/icons-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
@@ -323,6 +325,94 @@ export function CallDock({ rail, bar }: { rail: boolean; bar?: boolean }) {
         </ActionIcon>
       </Tooltip>
     );
+  if (bar) {
+    // pasek u dołu: kapsuła nad paskiem (C2) – skaluje się z paskiem, bez powiększania pod kursorem
+    const round = (
+      label: string,
+      icon: React.ReactNode,
+      onClick: () => void,
+      extra?: Record<string, unknown>,
+    ) => (
+      <Tooltip label={label} withArrow position="top">
+        <ActionIcon
+          radius="xl"
+          className="ui-call-cap-btn"
+          variant="default"
+          onClick={onClick}
+          aria-label={label}
+          {...extra}
+        >
+          {icon}
+        </ActionIcon>
+      </Tooltip>
+    );
+    return (
+      <div
+        className="ui-call-cap"
+        role="region"
+        aria-label={`Rozmowa głosowa – ${c.peer.name}`}
+      >
+        <span className="ui-call-avatar ui-call-cap-av" data-live aria-hidden>
+          {initials(c.peer.name)}
+        </span>
+        <div className="ui-call-cap-who">
+          <Text size="sm" fw={600} truncate>
+            {c.peer.name}
+          </Text>
+          <Text size="xs" c="dimmed" aria-live="polite">
+            {c.phase === "active" ? callDuration(c.startedAt, now) : status}
+            {c.code && (
+              <>
+                {" · kod "}
+                <span className="ui-call-code">{c.code}</span>
+              </>
+            )}
+          </Text>
+        </div>
+        <span className="ui-call-cap-sep" aria-hidden />
+        <Tooltip label="Karta pracownika" withArrow position="top">
+          <ActionIcon
+            component={Link}
+            to={card}
+            radius="xl"
+            className="ui-call-cap-btn"
+            variant="default"
+            aria-label="Karta pracownika"
+          >
+            <IconId size={18} />
+          </ActionIcon>
+        </Tooltip>
+        {c.id &&
+          round("Notatka z rozmowy", <IconNote size={18} />, () =>
+            setNote(c.id),
+          )}
+        <span className="ui-call-cap-sep" aria-hidden />
+        {round(
+          c.muted ? "Włącz mikrofon" : "Wycisz",
+          c.muted ? (
+            <IconMicrophoneOff size={18} />
+          ) : (
+            <IconMicrophone size={18} />
+          ),
+          toggleMute,
+          { "aria-pressed": c.muted },
+        )}
+        <Tooltip label="Rozłącz" withArrow position="top">
+          <ActionIcon
+            radius="xl"
+            color="red"
+            variant="filled"
+            className="ui-call-cap-btn"
+            onClick={() => void hangup()}
+            aria-label={`Rozłącz – ${c.peer.name}`}
+          >
+            <IconPhoneEnd size={18} />
+          </ActionIcon>
+        </Tooltip>
+        {noteDialog}
+      </div>
+    );
+  }
   if (rail)
     return (
       <div

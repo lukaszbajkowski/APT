@@ -2872,3 +2872,11 @@ button.ui-call-avatar { cursor: pointer; }
 /* rozmowa na pasku u dołu: w poziomie, na wysokość ikon paska (nie rozciąga paska) */
 .ui-call-dock[data-bar] { flex-direction: row; width: auto; height: var(--dock-icon, 48px); padding: 0 var(--s-2); margin: 0; gap: var(--s-2); align-self: flex-end; }
 .ui-call-dock[data-bar] .ui-call-time { min-width: 4ch; text-align: center; }
+
+/* rozmowa przy pasku u dołu (C2): kapsuła nad paskiem, wielkość z paska, bez powiększania pod kursorem */
+.ui-call-cap { --cap: calc(var(--dock-icon, 48px) * 0.75); position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--s-4) + env(safe-area-inset-bottom) + var(--dock-icon, 48px) + var(--dock-extra, 0px) + var(--s-3) + var(--dock-lift, 0px)); z-index: 191; display: flex; align-items: center; gap: var(--s-2); max-width: calc(100vw - var(--s-6)); padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1); border-radius: 999px; border: 1px solid var(--apt-line); background: color-mix(in srgb, var(--apt-surface) var(--dock-bg, 84%), transparent); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 8px 32px rgb(40 30 20 / 0.16); }
+.ui-call-cap-av { width: var(--cap); height: var(--cap); font-size: 13px; line-height: 18px; margin: 0; flex: none; }
+.ui-call-cap-who { min-width: 0; max-width: 240px; padding-right: var(--s-1); }
+.ui-call-cap-btn { width: var(--cap) !important; height: var(--cap) !important; min-width: var(--cap) !important; min-height: var(--cap) !important; }
+.ui-call-cap-sep { width: 1px; height: 24px; background: var(--apt-line); flex: none; }
+@media (prefers-reduced-transparency: reduce) { .ui-call-cap { background: var(--apt-surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }

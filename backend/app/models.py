@@ -889,6 +889,9 @@ class HrThread(Base):
     subject: Mapped[str] = mapped_column(String(80), nullable=False)
     # rozmowa grupowa: własna nazwa od kadr (widzą ją wszyscy w rozmowie; bez niej – nazwiska)
     group_name: Mapped[str | None] = mapped_column(String(80))
+    # rozmowa grupowa: ikona z listy (nazwa) albo zdjęcie (plik w katalogu zdjęć) – ustawiają kadry
+    icon: Mapped[str | None] = mapped_column(String(40))
+    photo_file: Mapped[str | None] = mapped_column(String(80))
     status: Mapped[str] = mapped_column(String(12), default="new", nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

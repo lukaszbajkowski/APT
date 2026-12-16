@@ -14,8 +14,9 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
-from app import mailer, message_files
+from app import live, mailer, message_files, photos, storage
 from app.audit import audit
+from app.config import get_settings
 from app.deps import Auth, DbSession, StaffAuth, utcnow
 from app.emails import Email
 from app.models import Employee, HrMessage, HrMessageFile, HrThread, HrThreadMember, Role
@@ -80,6 +81,8 @@ class ThreadOut(BaseModel):
     members: list["MemberOut"] = []
     batch_size: int | None = None
     group_name: str | None = None
+    icon: str | None = None
+    photo_version: str | None = None
 
 
 class MemberOut(BaseModel):
@@ -112,6 +115,8 @@ class ThreadRow(BaseModel):
     member_count: int = 0
     batch_size: int | None = None
     group_name: str | None = None
+    icon: str | None = None
+    photo_version: str | None = None
 
 
 def _ename(e: Employee) -> str:
@@ -175,6 +180,10 @@ def _archived(t: HrThread, staff: bool, eid: int | None = None) -> bool:
     return t.employee_archived_at is not None
 
 
+def _photo_version(t: HrThread) -> str | None:
+    return t.photo_file.rsplit("_", 1)[-1][:12] if t.photo_file else None
+
+
 def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = None) -> ThreadOut:
     others_seen = (
         [m.seen_at for m in t.members if m.employee_id != eid]
@@ -185,6 +194,8 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         others_seen = [t.staff_seen_at, *others_seen]
     return ThreadOut(
         id=t.id,
+        icon=t.icon,
+        photo_version=_photo_version(t),
         archived=_archived(t, staff, eid),
         is_group=t.is_group,
         batch_size=t.batch_size if staff else None,
@@ -402,6 +413,8 @@ def _row(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         member_count=len(t.members),
         batch_size=t.batch_size if staff else None,
         group_name=t.group_name,
+        icon=t.icon,
+        photo_version=_photo_version(t),
     )
 
 
@@ -629,6 +642,11 @@ def my_thread(thread_id: int, ctx: Auth, db: DbSession) -> ThreadOut:
         _set_seen(t, False, eid, utcnow())
         db.commit()
     return _out(t, False, ctx.user.id, eid)
+
+
+@me_router.get("/{thread_id}/photo")
+def my_group_photo(thread_id: int, ctx: Auth, db: DbSession) -> Response:
+    return _photo_response(_own_thread(db, _employee_id(ctx), thread_id))
 
 
 @me_router.post("/{thread_id}/archive", response_model=ThreadOut)
@@ -1093,6 +1111,81 @@ def set_group_name(
     db.commit()
     db.refresh(t)
     return _out(t, True)
+
+
+class GroupIconIn(BaseModel):
+    # None – ikona domyślna (ludzie); ustawienie ikony usuwa zdjęcie
+    icon: str | None = Field(default=None, pattern=r"^[a-z0-9-]{1,40}$")
+
+
+def _drop_photo(t: HrThread) -> None:
+    if t.photo_file:
+        photos.delete(t.photo_file)
+        t.photo_file = None
+
+
+@staff_router.post("/{thread_id}/icon", response_model=ThreadOut)
+def set_group_icon(
+    thread_id: int, body: GroupIconIn, ctx: StaffAuth, request: Request, db: DbSession
+) -> ThreadOut:
+    t = _thread(db, thread_id)
+    if not t.is_group:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, detail="Ikonę można ustawić tylko rozmowie grupowej."
+        )
+    _drop_photo(t)
+    t.icon = body.icon
+    audit(db, request, "hr_thread_icon", user=ctx.user, details={"thread": t.id, "icon": t.icon})
+    db.commit()
+    db.refresh(t)
+    live.changed()
+    return _out(t, True)
+
+
+@staff_router.post("/{thread_id}/photo", response_model=ThreadOut)
+async def set_group_photo(
+    thread_id: int, ctx: StaffAuth, request: Request, db: DbSession, file: Annotated[UploadFile, File()]
+) -> ThreadOut:
+    t = _thread(db, thread_id)
+    if not t.is_group:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, detail="Zdjęcie można ustawić tylko rozmowie grupowej."
+        )
+    limit = get_settings().photo_max_upload_mb * 1024 * 1024
+    raw = await file.read(limit + 1)
+    if len(raw) > limit:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Plik jest za duży (maks. {get_settings().photo_max_upload_mb} MB).",
+        )
+    try:
+        processed = photos.process_square(raw)
+    except photos.PhotoError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    _drop_photo(t)
+    t.photo_file = photos.save_named(f"g{t.id}", processed)
+    t.icon = None
+    audit(db, request, "hr_thread_icon", user=ctx.user, details={"thread": t.id, "photo": True})
+    db.commit()
+    db.refresh(t)
+    live.changed()
+    return _out(t, True)
+
+
+def _photo_response(t: HrThread) -> Response:
+    if not t.photo_file:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Brak zdjęcia.")
+    path = photos.path_for(t.photo_file)
+    if not path.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Brak pliku zdjęcia.")
+    return Response(
+        storage.read(path), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
+    )
+
+
+@staff_router.get("/{thread_id}/photo")
+def group_photo(thread_id: int, ctx: StaffAuth, db: DbSession) -> Response:
+    return _photo_response(_thread(db, thread_id))
 
 
 class StaffNewIn(BaseModel):

@@ -96,3 +96,28 @@ def delete(file_name: str) -> None:
         path_for(file_name).unlink(missing_ok=True)
     except PhotoError:
         pass
+
+
+def process_square(raw: bytes, size: int = 256) -> ProcessedPhoto:
+    """Zdjęcie rozmowy grupowej: kwadrat (środek), bez metadanych, JPEG."""
+    try:
+        with Image.open(io.BytesIO(raw)) as probe:
+            probe.verify()
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise PhotoError("Plik nie jest obsługiwanym obrazem (JPG, PNG, WebP).") from exc
+    if img.format not in (None, "JPEG", "PNG", "WEBP", "MPO"):
+        raise PhotoError("Obsługiwane formaty: JPG, PNG, WebP.")
+    side = min(img.size)
+    if side < 64:
+        raise PhotoError("Zdjęcie jest za małe (minimum 64 px).")
+    img = ImageOps.fit(img.convert("RGB"), (min(size, side),) * 2, method=Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=84, optimize=True)
+    return ProcessedPhoto(data=buf.getvalue(), width=img.width, height=img.height)
+
+
+def save_named(prefix: str, photo: ProcessedPhoto) -> str:
+    name = f"{prefix}_{uuid.uuid4().hex}.jpg"
+    storage.write(photos_dir() / name, photo.data)
+    return name

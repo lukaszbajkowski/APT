@@ -5,7 +5,7 @@ import { ActionIcon, Alert, Anchor, Box, Button, Group, Skeleton, Popover, Scrol
 import { Drawer } from "./AptDrawer";
 import { Select } from "./AptSelect";
 import { notifications } from "@mantine/notifications";
-import { IconAddressBook, IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch, IconPhone, IconPhoneOff, IconPhoneX } from "@tabler/icons-react";
+import { IconAddressBook, IconList, IconWifiOff, IconTrash, IconUsers, IconX, IconArchive, IconArchiveOff, IconMessage, IconMicrophone, IconPencil, IconSearch, IconPhone, IconPhoneOff, IconPhoneX, IconPhoto } from "@tabler/icons-react";
 
 import { EmptyState, useChatOfflineBar, useOnline } from "./States";
 import { enqueue, isRetryable, newKey as newMessageKey, post as postQueued, remove as removeQueued, retry as retryQueued, useOutbox, type Queued } from "../lib/outbox";
@@ -14,6 +14,7 @@ import { useAuth } from "../auth";
 import { useT } from "../lib/i18n";
 import { useUrlOpen, useUrlTab } from "../lib/urlState";
 import { CallButton, MyCalls } from "./VoiceCall";
+import { GroupIconDialog, GroupMark } from "./GroupIcon";
 import { startCall } from "../lib/call";
 import { sendTyping, useLive, useLiveInterval } from "../lib/live";
 import { useDraft } from "../lib/draft";
@@ -48,6 +49,8 @@ export interface ThreadRow {
   member_count?: number;
   batch_size?: number | null;
   group_name?: string | null;
+  icon?: string | null;
+  photo_version?: string | null;
 }
 interface Thread {
   id: number;
@@ -59,6 +62,8 @@ interface Thread {
   members?: { employee_id: number | null; name: string; number: string | null; seen_at?: string | null; me?: boolean; has_photo?: boolean; photo_version?: string | null; place?: string | null }[];
   hr_seen_at?: string | null;
   group_name?: string | null;
+  icon?: string | null;
+  photo_version?: string | null;
   batch_size?: number | null;
   employee_name: string | null;
   employee_number: string | null;
@@ -794,6 +799,8 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
   const pending = usePendingFiles();
   const [renaming, setRenaming] = useState(false);
   const renameDialog = staff && t?.is_group ? <GroupNameDialog t={t} base={base} opened={renaming} onClose={() => setRenaming(false)} onSaved={refresh} /> : null;
+  const [iconing, setIconing] = useState(false);
+  const iconDialog = staff && t?.is_group ? <GroupIconDialog t={t} base={base} opened={iconing} onClose={() => setIconing(false)} onSaved={refresh} /> : null;
   const [recUi, setRecUi] = useState<RecUi | null>(null);
   // treść znika z pola od razu i stoi w rozmowie jako przygaszony dymek z zegarem, aż serwer potwierdzi
   const queued = useOutbox(base, id);
@@ -879,8 +886,10 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
     return (
       <>
       {renameDialog}
+      {iconDialog}
       <MobileChat
         rename={renameDialog ? () => setRenaming(true) : undefined}
+        setIcon={iconDialog ? () => setIconing(true) : undefined}
         t={t}
         staff={staff}
         onBack={onBack}
@@ -938,6 +947,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
       }}
     >
       {renameDialog}
+      {iconDialog}
       <div className="ui-dchat-head">
         {showBack && (
           <ActionIcon variant="subtle" color="gray" size="lg" onClick={onBack} aria-label={T("Wróć do wiadomości")} style={{ flex: "none" }}>
@@ -950,6 +960,12 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
             <Skeleton height={12} width={320} />
           </div>
         ) : (
+        <>
+        {t?.is_group && (
+          <span className="ui-thread-avatar ui-gi-head" aria-hidden>
+            <GroupMark t={t} base={base} size={18} />
+          </span>
+        )}
         <div style={{ minWidth: 0, flex: 1 }} className="ui-chat-in">
           {staff && t?.employee_id ? (
             <Anchor component={Link} to={`/pracownicy/${t.employee_id}`} className="ui-chat-name">
@@ -978,6 +994,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
                   : T("Kadry")}
           </Text>
         </div>
+        </>
         )}
         {t && ready && (
           <Group gap={8} wrap="nowrap" style={{ flex: "none" }} className="ui-chat-in">
@@ -1003,6 +1020,7 @@ function Conversation({ base, id, staff, onBack, showBack, mobile }: { base: str
               label={t.subject}
               items={[
                 { label: "Zmień nazwę grupy", icon: <IconPencil size={16} />, onClick: () => setRenaming(true), hidden: !renameDialog },
+                { label: "Ikona rozmowy", icon: <IconPhoto size={16} />, onClick: () => setIconing(true), hidden: !iconDialog },
                 { label: "Oznacz jako w toku", icon: <IconProgress size={16} />, onClick: () => setStatus.mutate("in_progress"), hidden: !staff || t.status === "in_progress" },
                 { label: T("Przywróć z archiwum"), icon: <IconArchiveOff size={16} />, onClick: () => archive.mutate(false), hidden: !t.archived },
                 { label: T("Archiwizuj"), icon: <IconArchive size={16} />, onClick: () => archive.mutate(true), hidden: t.archived || t.status !== "done" },
@@ -1214,6 +1232,7 @@ function useChatViewport(box: React.RefObject<HTMLDivElement>, on = true) {
 function MobileChat(props: {
   /** kadry, rozmowa grupowa: „Zmień nazwę grupy” w menu */
   rename?: () => void;
+  setIcon?: () => void;
   t: Thread | undefined;
   staff: boolean;
   onBack: () => void;
@@ -1270,6 +1289,11 @@ function MobileChat(props: {
         <UnstyledButton className="ui-chat-btn" onClick={props.onBack} aria-label={T("Wróć do wiadomości")}>
           <IconChevronLeft size={26} stroke={2.2} />
         </UnstyledButton>
+        {t?.is_group && (
+          <span className="ui-thread-avatar ui-gi-head" aria-hidden>
+            <GroupMark t={t} base={props.base} size={18} />
+          </span>
+        )}
         <span className={t ? "ui-chat-title ui-chat-in" : "ui-chat-title"}>
           <span className="ui-chat-name" onDoubleClick={props.rename}>
             {staff ? (t?.employee_name ?? "…") : t ? ownTitle(t) : "…"}
@@ -1432,6 +1456,7 @@ function MobileChat(props: {
             ...(staff && t.employee_id ? [{ label: "Otwórz kartę pracownika", icon: <IconUser size={20} />, onClick: () => nav(`/pracownicy/${t.employee_id}`) }] : []),
             ...(staff && t.is_group ? [{ label: "Uczestnicy", icon: <IconUsers size={20} />, onClick: () => setPeople(true) }] : []),
             ...(props.rename ? [{ label: "Zmień nazwę grupy", icon: <IconPencil size={20} />, onClick: props.rename }] : []),
+            ...(props.setIcon ? [{ label: "Ikona rozmowy", icon: <IconPhoto size={20} />, onClick: props.setIcon }] : []),
             ...(t.archived
               ? [{ label: T("Przywróć z archiwum"), icon: <IconArchiveOff size={20} />, onClick: () => props.archive(false) }]
               : t.status === "done"
@@ -2166,7 +2191,7 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                         <SwipeRow key={`${t.id}${bumpOf(t) ?? ""}`} actions={rowActions(t)} menuTitle={name} menuSubtitle={t.subject !== name ? t.subject : undefined}>
                         <UnstyledButton className="ui-thread" data-unread={t.unread || undefined} data-bump={bumpOf(t) ? true : undefined} onPointerDown={() => warmThread(t.id)} onClick={() => { setOpenId(t.id); setComposing(false); }}>
                           {/* u pracownika każda rozmowa jest z kadrami – kółko „K” nic nie mówi i zabiera miejsce na temat */}
-                          {(staff || t.is_group) && <span className="ui-thread-avatar" aria-hidden>{t.is_group ? <IconUsers size={20} /> : initials(name)}</span>}
+                          {(staff || t.is_group) && <span className="ui-thread-avatar" aria-hidden>{t.is_group ? <GroupMark t={t} base={base} /> : initials(name)}</span>}
                           <span className="ui-row-text">
                             <span className="ui-thread-line">
                               <span className="ui-thread-name">{name}</span>
@@ -2318,6 +2343,11 @@ export function Messenger({ staff, preset, presetList }: { staff: boolean; prese
                 >
                   <span className="ui-inrow-name">
                     {t.unread && <span className="ui-inrow-dot" aria-label={T("Nieprzeczytane")} />}
+                    {t.is_group && (
+                      <span className="ui-inrow-gi" aria-hidden>
+                        <GroupMark t={t} base={base} size={14} />
+                      </span>
+                    )}
                     {name}
                   </span>
                   <span className="ui-inrow-time">{shortTime(t.updated_at)}</span>

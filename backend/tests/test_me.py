@@ -444,6 +444,37 @@ def test_group_name(me, hr, emp):  # noqa: F811
     assert hr.post(f"/api/hr-messages/{one['id']}/name", json={"name": "X"}).status_code == 400
 
 
+def test_group_icon_and_photo(me, hr, emp):  # noqa: F811
+    import io
+
+    from PIL import Image
+
+    eid2, _other = _second_account(hr)
+    tid = hr.post(
+        "/api/hr-messages",
+        json={"employee_ids": [emp, eid2], "mode": "group", "subject": "Zmiana", "body": "x"},
+    ).json()["id"]
+    r = hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "helmet"})
+    assert r.status_code == 200 and r.json()["icon"] == "helmet" and r.json()["photo_version"] is None
+    assert hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "<b>"}).status_code == 422
+    # uczestnik widzi ikonę na liście, nie może jej zmienić
+    assert next(x for x in me.get("/api/me/messages").json() if x["id"] == tid)["icon"] == "helmet"
+    assert me.post(f"/api/hr-messages/{tid}/icon", json={"icon": "star"}).status_code == 403
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 300), (40, 90, 160)).save(buf, "PNG")
+    r = hr.post(f"/api/hr-messages/{tid}/photo", files={"file": ("a.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 200 and r.json()["photo_version"] and r.json()["icon"] is None
+    img = me.get(f"/api/me/messages/{tid}/photo")
+    assert img.status_code == 200 and Image.open(io.BytesIO(img.content)).size == (256, 256)
+    assert hr.get(f"/api/hr-messages/{tid}/photo").status_code == 200
+    # domyślna: bez ikony i bez zdjęcia
+    r = hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": None}).json()
+    assert r["icon"] is None and r["photo_version"] is None
+    assert me.get(f"/api/me/messages/{tid}/photo").status_code == 404
+    one = hr.post("/api/hr-messages", json={"employee_ids": [emp], "subject": "Inna", "body": "x"}).json()
+    assert hr.post(f"/api/hr-messages/{one['id']}/icon", json={"icon": "star"}).status_code == 400
+
+
 def test_message_to_several_needs_accounts(me, hr, emp):  # noqa: F811
     no_account = _second_employee()
     r = hr.post(

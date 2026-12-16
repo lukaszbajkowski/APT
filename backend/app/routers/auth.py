@@ -347,7 +347,12 @@ class PrefsIn(BaseModel):
         default=None, max_length=30
     )
 
-    @field_validator("emp_cols", "emp_phones", "dock_items")
+    # przypięte pozycje menu bocznego (komputer), w tej kolejności
+    pins: list[Annotated[str, StringConstraints(pattern=r"^/[a-z0-9/-]{0,40}$")]] | None = Field(
+        default=None, max_length=30
+    )
+
+    @field_validator("emp_cols", "emp_phones", "dock_items", "pins")
     @classmethod
     def _unique(cls, v: list[str] | None) -> list[str] | None:
         if v is not None and len(set(v)) != len(v):

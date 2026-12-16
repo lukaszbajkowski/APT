@@ -2856,3 +2856,12 @@ button.ui-call-avatar { cursor: pointer; }
 
 /* „Ogranicz ruch” wybrane ręcznie (Ustawienia → „Ruch”): bez animacji i przejść, jak przy ustawieniu systemu */
 :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+
+/* przypięte pozycje menu bocznego: gwiazdka po najechaniu, pełna – przypięte */
+.ui-pin-wrap { position: relative; }
+.ui-pin-wrap:has(.ui-pin) .nav-item { padding-right: calc(var(--s-6) + var(--s-1)); }
+.ui-pin { position: absolute; right: var(--s-1); top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--mantine-radius-sm); color: var(--mantine-color-dimmed); opacity: 0; transition: opacity 120ms ease; }
+.ui-pin[data-on] { color: var(--mantine-primary-color-filled); opacity: 1; }
+.ui-pin-wrap:hover .ui-pin, .ui-pin:focus-visible { opacity: 1; }
+.ui-pin:hover { background: var(--mantine-color-default-hover); }
+@media (hover: none) { .ui-pin:not([data-on]) { display: none; } }

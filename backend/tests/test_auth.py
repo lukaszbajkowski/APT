@@ -318,3 +318,12 @@ def test_prefs_quiet(client, make_user):
         {"quiet": {"start": "09:00", "end": "17:00"}}, datetime(2026, 12, 19, 18, 0, tzinfo=TZ)
     )
     assert client.patch("/api/auth/prefs", json={"quiet": None}).status_code == 200
+
+
+def test_prefs_pins(client, make_user):
+    make_user("ewa", Role.hr)
+    login(client, "ewa")
+    r = client.patch("/api/auth/prefs", json={"pins": ["/dokumenty-pobytowe", "/zestawienia"]})
+    assert r.status_code == 200 and r.json()["pins"] == ["/dokumenty-pobytowe", "/zestawienia"]
+    assert client.patch("/api/auth/prefs", json={"pins": ["/a", "/a"]}).status_code == 422
+    assert client.patch("/api/auth/prefs", json={"pins": ["javascript:x"]}).status_code == 422

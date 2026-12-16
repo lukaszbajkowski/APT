@@ -54,6 +54,8 @@ import { IconAddressBook, IconLayoutGrid,
   IconUserPlus,
   IconUsersGroup,
   IconLanguage,
+  IconStar,
+  IconStarFilled,
 } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -86,6 +88,7 @@ export type NavSide = "left" | "right" | "dock";
 type NavItem = { to: string; label: string; icon: typeof IconHome; show: boolean; badge?: number; group?: string; /** krótsza etykieta w dolnym menu telefonu */ tab?: string };
 
 const ADMIN_GROUP = "Administracja";
+const PIN_GROUP = "Przypięte";
 
 function isActivePath(to: string, path: string) {
   return to === "/" || to === "/moje-konto" ? path === to : path === to || path.startsWith(to + "/");
@@ -488,9 +491,16 @@ function AppLayoutInner() {
   const more0 = items.filter((i) => !tabPaths.includes(i.to) && !(canScan && i.to === "/skaner"));
   const moreItems = new Set(more0.map((i) => i.group)).size === 1 ? more0.map((i) => ({ ...i, group: undefined })) : more0;
 
-  const navList = (onNavigate?: () => void, list: NavItem[] = items) => (
-    <NavList items={list} path={location.pathname} collapsed={collapsed} toggleGroup={toggleGroup} onNavigate={onNavigate} />
-  );
+  // przypięte pozycje (komputer, menu z boku): sekcja „Przypięte” pod pozycjami bez grupy, zapis na koncie
+  const pins = me?.prefs?.pins ?? [];
+  const pinned = pins.map(byPath).filter((x): x is NavItem => !!x?.group).map((i) => ({ ...i, group: PIN_GROUP }));
+  const sideItems = [...items.filter((i) => !i.group), ...pinned, ...items.filter((i) => i.group && !pins.includes(i.to))];
+  const togglePin = (to: string) => {
+    if (!me) return;
+    const next = pins.includes(to) ? pins.filter((p) => p !== to) : [...pins, to];
+    setMe({ ...me, prefs: { ...me.prefs, pins: next.length ? next : undefined } });
+    void api("/auth/prefs", { method: "PATCH", body: { pins: next.length ? next : null } }).catch(() => undefined);
+  };
 
   return (
     <AppShell
@@ -524,7 +534,7 @@ function AppLayoutInner() {
               </Tooltip>
             </AppShell.Section>
             <AppShell.Section grow component={ScrollArea} type="never" {...navScroll("rail")}>
-              <RailList items={items} path={location.pathname} />
+              <RailList items={sideItems} path={location.pathname} />
             </AppShell.Section>
             <AppShell.Section pt={8} className="ui-rail-foot">
               {!hasRole("employee") && <CallDock rail />}
@@ -556,7 +566,7 @@ function AppLayoutInner() {
           </Link>
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea} type="auto" scrollbarSize={8} {...navScroll("full")}>
-          {navList()}
+          <NavList items={sideItems} path={location.pathname} collapsed={collapsed} toggleGroup={toggleGroup} pins={pins} onPin={togglePin} />
         </AppShell.Section>
         <AppShell.Section pt="xs" style={{ borderTop: "1px solid var(--apt-line)" }}>
           {!hasRole("employee") && <CallDock rail={false} />}
@@ -730,12 +740,16 @@ function NavList({
   collapsed,
   toggleGroup,
   onNavigate,
+  pins,
+  onPin,
 }: {
   items: NavItem[];
   path: string;
   collapsed: string[];
   toggleGroup: (g: string) => void;
   onNavigate?: () => void;
+  pins?: string[];
+  onPin?: (to: string) => void;
 }) {
   const t = useT();
   return (
@@ -772,19 +786,33 @@ function NavList({
                 </Group>
               </UnstyledButton>
             )}
-            {!closed && (
-              <NavLink
-                component={Link}
-                to={i.to}
-                active={active}
-                aria-current={active ? "page" : undefined}
-                label={t(i.label)}
-                leftSection={<i.icon size={19} stroke={1.8} />}
-                rightSection={i.badge ? <CountBadge n={i.badge} /> : undefined}
-                onClick={onNavigate}
-                className="nav-item"
-              />
-            )}
+            {!closed && (() => {
+              const link = (
+                <NavLink
+                  component={Link}
+                  to={i.to}
+                  active={active}
+                  aria-current={active ? "page" : undefined}
+                  label={t(i.label)}
+                  leftSection={<i.icon size={19} stroke={1.8} />}
+                  rightSection={i.badge ? <CountBadge n={i.badge} /> : undefined}
+                  onClick={onNavigate}
+                  className="nav-item"
+                />
+              );
+              if (!onPin || !i.group) return link;
+              const on = !!pins?.includes(i.to);
+              return (
+                <div className="ui-pin-wrap">
+                  {link}
+                  <Tooltip label={on ? t("Odepnij") : t("Przypnij na górze")} openDelay={300} withArrow>
+                    <UnstyledButton className="ui-pin" data-on={on || undefined} aria-pressed={on} aria-label={`${on ? t("Odepnij") : t("Przypnij")}: ${t(i.label)}`} onClick={() => onPin(i.to)}>
+                      {on ? <IconStarFilled size={16} /> : <IconStar size={16} stroke={1.8} />}
+                    </UnstyledButton>
+                  </Tooltip>
+                </div>
+              );
+            })()}
           </Fragment>
         );
       })}

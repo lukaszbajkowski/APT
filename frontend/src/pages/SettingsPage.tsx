@@ -385,6 +385,41 @@ export function SettingsPage() {
       ),
     });
 
+  // przypięte pozycje menu bocznego (komputer): kolejność i wybór także bez najeżdżania (tablet)
+  if (!phone && me && nav?.items && nav.side !== "dock") {
+    const items = nav.items.filter((i) => i.group);
+    const pins = (me.prefs?.pins ?? []).filter((p) =>
+      items.some((i) => i.to === p),
+    );
+    sections.push({
+      key: "pins",
+      title: t("Przypięte w menu"),
+      desc: t(
+        "Przypięte pozycje stoją na górze menu bocznego. Przypinasz też gwiazdką przy pozycji w menu.",
+      ),
+      body: (
+        <ColumnsEditor
+          on={pins}
+          hidden={items.map((i) => i.to).filter((k) => !pins.includes(k))}
+          label={(k) => t(items.find((i) => i.to === k)!.label)}
+          groups={[t("Przypięte"), t("W swoich grupach")]}
+          ariaLabel={t("Przypięte w menu")}
+          meta={(k) => t(items.find((i) => i.to === k)?.group ?? "")}
+          onChange={(next) => {
+            setMe({
+              ...me,
+              prefs: { ...me.prefs, pins: next.length ? next : undefined },
+            });
+            void api("/auth/prefs", {
+              method: "PATCH",
+              body: { pins: next.length ? next : null },
+            }).catch(() => undefined);
+          }}
+        />
+      ),
+    });
+  }
+
   // pasek u dołu: wygląd i ikony (tylko gdy wybrany)
   if (nav?.side === "dock" && me && nav.items) {
     const look = dockLook(me.prefs);

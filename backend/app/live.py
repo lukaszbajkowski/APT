@@ -23,6 +23,7 @@ class Conn:
     employee_id: int | None
     loop: asyncio.AbstractEventLoop = field(repr=False)
     user_id: int | None = None
+    prefs: dict | None = None
 
 
 _conns: set[Conn] = set()
@@ -37,18 +38,22 @@ def _put(c: Conn, event: dict) -> None:
 
 
 def staff_online() -> bool:
-    return any(c.staff for c in _conns)
+    from app.quiet import in_quiet
+
+    return any(c.staff and not in_quiet(c.prefs) for c in _conns)
 
 
-def connect(staff: bool, employee_id: int | None, user_id: int | None = None) -> Conn:
+def connect(
+    staff: bool, employee_id: int | None, user_id: int | None = None, prefs: dict | None = None
+) -> Conn:
     was = staff_online()
-    c = Conn(asyncio.Queue(maxsize=100), staff, employee_id, asyncio.get_running_loop(), user_id)
+    c = Conn(asyncio.Queue(maxsize=100), staff, employee_id, asyncio.get_running_loop(), user_id, prefs)
     _conns.add(c)
     _put(c, {"t": "presence", "staff": staff_online()})
     for call in list(calls.values()):  # dzwonienie w przerwie połączenia (co 5 min) nie ginie
         if call.state == "ringing" and call.callee == user_id:
             _put(c, call.ring_event())
-    if staff and not was:
+    if staff and not was and staff_online():
         _presence()
     return c
 
@@ -56,6 +61,16 @@ def connect(staff: bool, employee_id: int | None, user_id: int | None = None) ->
 def disconnect(c: Conn) -> None:
     _conns.discard(c)
     if c.staff and not staff_online():
+        _presence()
+
+
+def update_prefs(user_id: int, prefs: dict | None) -> None:
+    """Zmiana godzin ciszy działa od razu w otwartych aplikacjach tej osoby."""
+    was = staff_online()
+    for c in _conns:
+        if c.user_id == user_id:
+            c.prefs = prefs
+    if staff_online() != was:
         _presence()
 
 

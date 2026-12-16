@@ -75,6 +75,13 @@ def notify_users(db: Session, user_ids: list[int], title: str, body: str, url: s
     """Wysyła powiadomienie na wszystkie urządzenia podanych kont (w tle). Zwraca liczbę urządzeń."""
     if not user_ids:
         return 0
+    from app.models import User
+    from app.quiet import in_quiet
+
+    quiet = {u.id for u in db.scalars(select(User).where(User.id.in_(user_ids))) if in_quiet(u.prefs)}
+    user_ids = [i for i in user_ids if i not in quiet]
+    if not user_ids:
+        return 0
     subs = list(db.scalars(select(PushSubscription).where(PushSubscription.user_id.in_(user_ids))))
     if outbox is not None:
         for s in subs:

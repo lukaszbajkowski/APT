@@ -57,7 +57,7 @@ async def stream(ctx: Auth, request: Request) -> StreamingResponse:
     eid = ctx.user.employee_id if not staff else None
 
     async def events():  # type: ignore[no-untyped-def]
-        c = live.connect(staff, eid, ctx.user.id)
+        c = live.connect(staff, eid, ctx.user.id, ctx.user.prefs)
         loop = asyncio.get_running_loop()
         end = loop.time() + MAX_SECONDS
         try:

@@ -295,3 +295,26 @@ def test_prefs_density(client, make_user):
     r = client.patch("/api/auth/prefs", json={"sound_ring": 0, "sound_msg": False})
     assert r.json()["sound_ring"] == 0 and r.json()["sound_msg"] is False
     assert client.patch("/api/auth/prefs", json={"sound_ring": 150}).status_code == 422
+
+
+def test_prefs_quiet(client, make_user):
+    make_user("ewa", Role.hr)
+    login(client, "ewa")
+    from datetime import datetime
+
+    from app.quiet import TZ, in_quiet
+
+    r = client.patch("/api/auth/prefs", json={"quiet": {"start": "17:00", "end": "08:00", "weekend": True}})
+    assert r.status_code == 200 and r.json()["quiet"]["start"] == "17:00"
+    assert (
+        client.patch("/api/auth/prefs", json={"quiet": {"start": "25:00", "end": "08:00"}}).status_code == 422
+    )
+    q = {"quiet": {"start": "17:00", "end": "08:00", "weekend": True}}
+    assert in_quiet(q, datetime(2026, 12, 16, 22, 0, tzinfo=TZ))  # środa wieczorem
+    assert in_quiet(q, datetime(2026, 12, 16, 7, 59, tzinfo=TZ))
+    assert not in_quiet(q, datetime(2026, 12, 16, 12, 0, tzinfo=TZ))
+    assert in_quiet(q, datetime(2026, 12, 19, 12, 0, tzinfo=TZ))  # sobota
+    assert not in_quiet(
+        {"quiet": {"start": "09:00", "end": "17:00"}}, datetime(2026, 12, 19, 18, 0, tzinfo=TZ)
+    )
+    assert client.patch("/api/auth/prefs", json={"quiet": None}).status_code == 200

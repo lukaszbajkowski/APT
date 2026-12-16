@@ -289,6 +289,13 @@ def nav_side(body: NavSideIn, ctx: AuthPwChange, db: DbSession) -> None:
     db.commit()
 
 
+class QuietIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    weekend: bool = False
+
+
 class PrefsIn(BaseModel):
     """Zmieniane ustawienia; null usuwa ustawienie (wraca domyślne)."""
 
@@ -325,6 +332,8 @@ class PrefsIn(BaseModel):
     density: Literal["comfortable", "compact"] | None = None
     # Wiadomości (kadry): zakładka po wejściu; brak = automatycznie
     msg_tab: Literal["new", "in_progress", "done"] | None = None
+    # godziny ciszy (kadry): bez powiadomień push i bez „dostępne teraz”; czas polski, przez północ dozwolone
+    quiet: QuietIn | None = None
     # „Ogranicz ruch” ręcznie; brak = jak w systemie
     motion: Literal["reduce"] | None = None
     # dźwięki: głośność dzwonka 0–100 (0 = bez dźwięku), sygnał nowej wiadomości przy otwartej aplikacji
@@ -358,6 +367,10 @@ def set_prefs(body: PrefsIn, ctx: AuthPwChange, db: DbSession) -> dict:
             prefs[k] = v
     u.prefs = prefs
     db.commit()
+    if "quiet" in body.model_fields_set:
+        from app import live
+
+        live.update_prefs(u.id, prefs)
     return prefs
 
 

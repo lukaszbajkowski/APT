@@ -1,3 +1,4 @@
+import { TimeField } from "../components/TimeField";
 import type { ReactNode } from "react";
 import {
   Anchor,
@@ -217,6 +218,69 @@ export function SettingsPage() {
         />
       ),
     });
+  if (me && hasRole("admin", "hr")) {
+    const quiet = me.prefs?.quiet;
+    const saveQuiet = (q: typeof quiet | null) => {
+      setMe({ ...me, prefs: { ...me.prefs, quiet: q ?? undefined } });
+      void api("/auth/prefs", { method: "PATCH", body: { quiet: q } }).catch(
+        () => undefined,
+      );
+    };
+    sections.push({
+      key: "quiet",
+      title: t("Godziny ciszy"),
+      desc: t(
+        "Po pracy nie dostajesz powiadomień o wiadomościach, a pracownicy nie widzą „Kadry · dostępne teraz”, gdy masz otwartą aplikację. Czas polski.",
+      ),
+      body: (
+        <>
+          <Switch
+            size="md"
+            checked={!!quiet}
+            onChange={(e) =>
+              saveQuiet(
+                e.currentTarget.checked
+                  ? { start: "17:00", end: "08:00", weekend: true }
+                  : null,
+              )
+            }
+            label={t("Włącz godziny ciszy")}
+          />
+          {quiet && (
+            <>
+              <Group gap="sm" wrap="nowrap" align="flex-end">
+                <TimeField
+                  size={size}
+                  label={t("Od")}
+                  minuteStep={15}
+                  value={quiet.start}
+                  onChange={(v) => v && saveQuiet({ ...quiet, start: v })}
+                  style={{ flex: 1 }}
+                />
+                <TimeField
+                  size={size}
+                  label={t("Do")}
+                  minuteStep={15}
+                  value={quiet.end}
+                  onChange={(v) => v && saveQuiet({ ...quiet, end: v })}
+                  style={{ flex: 1 }}
+                />
+              </Group>
+              <Switch
+                size="md"
+                checked={quiet.weekend}
+                onChange={(e) =>
+                  saveQuiet({ ...quiet, weekend: e.currentTarget.checked })
+                }
+                label={t("Cały weekend")}
+                description={t("Sobota i niedziela bez powiadomień.")}
+              />
+            </>
+          )}
+        </>
+      ),
+    });
+  }
   if (!phone && me && hasRole("admin", "hr"))
     sections.push({
       key: "msgtab",

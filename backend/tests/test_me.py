@@ -457,6 +457,15 @@ def test_group_icon_and_photo(me, hr, emp):  # noqa: F811
     r = hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "helmet"})
     assert r.status_code == 200 and r.json()["icon"] == "helmet" and r.json()["photo_version"] is None
     assert hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "<b>"}).status_code == 422
+    pig = [["path", {"d": "M15 11v.01"}], ["circle", {"cx": "12", "cy": "12", "r": "3"}]]
+    r = hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "t:pig", "nodes": pig})
+    assert r.status_code == 200 and r.json()["icon"] == "t:pig" and r.json()["icon_nodes"] == pig
+    for bad in (None, [["script", {}]], [["path", {"onload": "x"}]], [["path", {"d": "url(x)"}]]):
+        assert hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "t:pig", "nodes": bad}).status_code in (
+            400,
+            422,
+        )
+    assert hr.post(f"/api/hr-messages/{tid}/icon", json={"icon": "helmet"}).status_code == 200
     # uczestnik widzi ikonę na liście, nie może jej zmienić
     assert next(x for x in me.get("/api/me/messages").json() if x["id"] == tid)["icon"] == "helmet"
     assert me.post(f"/api/hr-messages/{tid}/icon", json={"icon": "star"}).status_code == 403

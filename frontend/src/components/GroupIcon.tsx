@@ -2,11 +2,12 @@
  * Rozmowa grupowa: ikona z listy albo zdjęcie (ustawiają kadry, widzą wszyscy w rozmowie).
  * Kółko na liście i w nagłówku rozmowy; wybór – arkusz od dołu (telefon) albo okno (komputer).
  */
-import { useRef, useState } from "react";
-import { Alert, Anchor, Text, UnstyledButton } from "@mantine/core";
+import { createElement, useEffect, useRef, useState } from "react";
+import { Alert, Anchor, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation } from "@tanstack/react-query";
 import {
+  IconSearch,
   IconBallFootball,
   IconBarrel,
   IconBell,
@@ -135,10 +136,55 @@ export const GROUP_ICONS: { key: string; Icon: Ic; label: string }[] = [
 ];
 const BY_KEY = new Map(GROUP_ICONS.map((x) => [x.key, x.Icon]));
 
+type Nodes = [string, Record<string, string>][];
+const camel = (k: string) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+
+/** Ikona z pełnego katalogu Tabler – te same linie co wbudowane (obrys 2, kolor tekstu). */
+function CatalogIcon({ nodes, size }: { nodes: Nodes; size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {nodes.map(([tag, attrs], i) =>
+        createElement(tag, {
+          key: i,
+          ...Object.fromEntries(
+            Object.entries(attrs)
+              .filter(([k]) => k !== "key")
+              .map(([k, v]) => [camel(k), v]),
+          ),
+        }),
+      )}
+    </svg>
+  );
+}
+
+type Catalog = Record<string, [string, Nodes]>;
+let catalog: Promise<Catalog> | null = null;
+const loadCatalog = () =>
+  (catalog ??= fetch("/ikony/tabler.json")
+    .then((r) => {
+      if (!r.ok) throw new Error("catalog");
+      return r.json() as Promise<Catalog>;
+    })
+    .catch((e) => {
+      catalog = null;
+      throw e;
+    }));
+
 type GroupLike = {
   id: number;
   is_group?: boolean;
   icon?: string | null;
+  icon_nodes?: [string, Record<string, string>][] | null;
   photo_version?: string | null;
 };
 
@@ -160,6 +206,8 @@ export function GroupMark({
         alt=""
       />
     );
+  if (t.icon?.startsWith("t:") && t.icon_nodes)
+    return <CatalogIcon nodes={t.icon_nodes} size={size} />;
   const Icon = (t.icon && BY_KEY.get(t.icon)) || IconUsers;
   return <Icon size={size} />;
 }
@@ -182,16 +230,61 @@ export function GroupIconDialog<T extends GroupLike>({
   const file = useRef<HTMLInputElement>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<[string, Nodes][] | null>(null);
+  const picked = useRef<Record<string, Nodes>>({});
+  const query = q.trim().toLowerCase();
+  useEffect(() => {
+    if (query.length < 2) return setFound(null);
+    let live = true;
+    const h = setTimeout(() => {
+      loadCatalog()
+        .then((c) => {
+          if (!live) return;
+          const words = query.split(/\s+/);
+          const hit = (name: string, tags: string) =>
+            words.every((w) => name.includes(w) || tags.includes(w));
+          const rank = (name: string) =>
+            name === query
+              ? 0
+              : name.startsWith(query)
+                ? 1
+                : name.includes(query)
+                  ? 2
+                  : 3;
+          const out = Object.entries(c)
+            .filter(([name, [tags]]) => hit(name, tags))
+            .map(([name, [, nodes]]) => [name, nodes] as [string, Nodes])
+            .sort(
+              (x, y) => rank(x[0]) - rank(y[0]) || x[0].length - y[0].length,
+            )
+            .slice(0, 60);
+          setFound(out);
+        })
+        .catch(() => live && setError("Nie udało się wczytać katalogu ikon."));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
+  }, [query]);
   const done = (nt: T, msg: string) => {
     onSaved(nt);
     notifications.show({ color: "green", message: msg });
     setPick(null);
     setError(null);
+    setQ("");
     onClose();
   };
   const setIcon = useMutation({
     mutationFn: (icon: string | null) =>
-      api<T>(`${base}/${t.id}/icon`, { method: "POST", body: { icon } }),
+      api<T>(`${base}/${t.id}/icon`, {
+        method: "POST",
+        body: {
+          icon,
+          nodes: icon?.startsWith("t:") ? picked.current[icon] : null,
+        },
+      }),
     onSuccess: (nt, icon) =>
       done(
         nt,
@@ -211,25 +304,72 @@ export function GroupIconDialog<T extends GroupLike>({
   const current = t.photo_version ? null : (t.icon ?? "users");
   const chosen = pick ?? current;
   const busy = setIcon.isPending || setPhoto.isPending;
+  const choose = (key: string, nodes?: Nodes) => {
+    if (nodes) picked.current[key] = nodes;
+    if (phone) setIcon.mutate(key === "users" ? null : key);
+    else setPick(key);
+  };
+  const cell = (
+    key: string,
+    label: string,
+    icon: React.ReactNode,
+    nodes?: Nodes,
+  ) => (
+    <UnstyledButton
+      key={key}
+      className="ui-gi"
+      role="radio"
+      aria-checked={chosen === key}
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      onClick={() => choose(key, nodes)}
+    >
+      {icon}
+    </UnstyledButton>
+  );
+  const isz = phone ? 24 : 22;
+  const own = GROUP_ICONS.filter(
+    (x) =>
+      !query || x.label.toLowerCase().includes(query) || x.key.includes(query),
+  );
   const grid = (
-    <div className="ui-gi-grid" role="radiogroup" aria-label="Ikona rozmowy">
-      {GROUP_ICONS.map(({ key, Icon, label }) => (
-        <UnstyledButton
-          key={key}
-          className="ui-gi"
-          role="radio"
-          aria-checked={chosen === key}
-          aria-label={label}
-          title={label}
-          disabled={busy}
-          onClick={() =>
-            phone ? setIcon.mutate(key === "users" ? null : key) : setPick(key)
-          }
-        >
-          <Icon size={phone ? 24 : 22} />
-        </UnstyledButton>
-      ))}
-    </div>
+    <>
+      <TextInput
+        mx={phone ? "xs" : undefined}
+        mb={phone ? "sm" : undefined}
+        label="Szukaj ikony"
+        description="Także w pełnym katalogu – po angielsku, np. meat, forklift."
+        leftSection={<IconSearch size={16} />}
+        value={q}
+        onChange={(e) => setQ(e.currentTarget.value)}
+      />
+      <div className="ui-gi-grid" role="radiogroup" aria-label="Ikona rozmowy">
+        {own.map(({ key, Icon, label }) =>
+          cell(key, label, <Icon size={isz} />),
+        )}
+        {found
+          ?.filter(([name]) => !BY_KEY.has(name))
+          .map(([name, nodes]) =>
+            cell(
+              "t:" + name,
+              name,
+              <CatalogIcon nodes={nodes} size={isz} />,
+              nodes,
+            ),
+          )}
+      </div>
+      {query.length >= 2 && found && own.length + found.length === 0 && (
+        <Text size="sm" c="dimmed" mx={phone ? "xs" : undefined}>
+          Nic nie znaleziono. Spróbuj angielskiej nazwy.
+        </Text>
+      )}
+      {query.length >= 2 && !found && (
+        <Text size="sm" c="dimmed" mx={phone ? "xs" : undefined}>
+          Szukam…
+        </Text>
+      )}
+    </>
   );
   const input = (
     <input

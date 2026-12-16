@@ -5,6 +5,7 @@ ustawiają status: new → in_progress → done. Nowa wiadomość pracownika otw
 Kadry mogą też same zacząć rozmowę z pracownikiem, który ma aktywne konto (własny temat, status „w toku”).
 """
 
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -82,6 +83,7 @@ class ThreadOut(BaseModel):
     batch_size: int | None = None
     group_name: str | None = None
     icon: str | None = None
+    icon_nodes: list | None = None
     photo_version: str | None = None
 
 
@@ -116,6 +118,7 @@ class ThreadRow(BaseModel):
     batch_size: int | None = None
     group_name: str | None = None
     icon: str | None = None
+    icon_nodes: list | None = None
     photo_version: str | None = None
 
 
@@ -195,6 +198,7 @@ def _out(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
     return ThreadOut(
         id=t.id,
         icon=t.icon,
+        icon_nodes=t.icon_nodes,
         photo_version=_photo_version(t),
         archived=_archived(t, staff, eid),
         is_group=t.is_group,
@@ -414,6 +418,7 @@ def _row(t: HrThread, staff: bool, uid: int | None = None, eid: int | None = Non
         batch_size=t.batch_size if staff else None,
         group_name=t.group_name,
         icon=t.icon,
+        icon_nodes=t.icon_nodes,
         photo_version=_photo_version(t),
     )
 
@@ -1114,8 +1119,30 @@ def set_group_name(
 
 
 class GroupIconIn(BaseModel):
-    # None – ikona domyślna (ludzie); ustawienie ikony usuwa zdjęcie
-    icon: str | None = Field(default=None, pattern=r"^[a-z0-9-]{1,40}$")
+    # None – ikona domyślna (ludzie); ustawienie ikony usuwa zdjęcie. „t:nazwa” – ikona z katalogu Tabler
+    # z kształtem w `nodes` (rysowany przez aplikację, bez wstawiania surowego SVG)
+    icon: str | None = Field(default=None, pattern=r"^(t:)?[a-z0-9-]{1,40}$")
+    nodes: list[tuple[str, dict[str, str]]] | None = Field(default=None, max_length=30)
+
+
+SVG_TAGS = {"path", "circle", "rect", "line", "polyline", "polygon", "ellipse"}
+SVG_ATTRS = {"d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "points"}
+SVG_VALUE = re.compile(r"^[0-9a-zA-Z .,\-]{1,3000}$")
+
+
+def _clean_nodes(icon: str | None, nodes: list[tuple[str, dict[str, str]]] | None) -> list | None:
+    if not icon or not icon.startswith("t:"):
+        return None
+    if not nodes:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Brak kształtu ikony.")
+    for tag, attrs in nodes:
+        if (
+            tag not in SVG_TAGS
+            or not set(attrs) <= SVG_ATTRS
+            or not all(SVG_VALUE.match(v) for v in attrs.values())
+        ):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Nieprawidłowy kształt ikony.")
+    return [[tag, dict(attrs)] for tag, attrs in nodes]
 
 
 def _drop_photo(t: HrThread) -> None:
@@ -1133,8 +1160,10 @@ def set_group_icon(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, detail="Ikonę można ustawić tylko rozmowie grupowej."
         )
+    nodes = _clean_nodes(body.icon, body.nodes)
     _drop_photo(t)
     t.icon = body.icon
+    t.icon_nodes = nodes
     audit(db, request, "hr_thread_icon", user=ctx.user, details={"thread": t.id, "icon": t.icon})
     db.commit()
     db.refresh(t)
@@ -1165,6 +1194,7 @@ async def set_group_photo(
     _drop_photo(t)
     t.photo_file = photos.save_named(f"g{t.id}", processed)
     t.icon = None
+    t.icon_nodes = None
     audit(db, request, "hr_thread_icon", user=ctx.user, details={"thread": t.id, "photo": True})
     db.commit()
     db.refresh(t)

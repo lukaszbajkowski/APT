@@ -50,6 +50,7 @@ export interface ThreadRow {
   batch_size?: number | null;
   group_name?: string | null;
   icon?: string | null;
+  icon_nodes?: [string, Record<string, string>][] | null;
   photo_version?: string | null;
 }
 interface Thread {
@@ -63,6 +64,7 @@ interface Thread {
   hr_seen_at?: string | null;
   group_name?: string | null;
   icon?: string | null;
+  icon_nodes?: [string, Record<string, string>][] | null;
   photo_version?: string | null;
   batch_size?: number | null;
   employee_name: string | null;

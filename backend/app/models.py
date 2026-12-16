@@ -892,6 +892,8 @@ class HrThread(Base):
     # rozmowa grupowa: ikona z listy (nazwa) albo zdjęcie (plik w katalogu zdjęć) – ustawiają kadry
     icon: Mapped[str | None] = mapped_column(String(40))
     photo_file: Mapped[str | None] = mapped_column(String(80))
+    # ikona spoza wbudowanych („t:nazwa” z katalogu Tabler) – jej kształt (lista elementów SVG)
+    icon_nodes: Mapped[list | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(12), default="new", nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

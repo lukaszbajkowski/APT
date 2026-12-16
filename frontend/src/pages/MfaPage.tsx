@@ -32,7 +32,12 @@ import {
 
 import { useAuth } from "../auth";
 import { api, errorText, type Me } from "../api";
-import { StatusBadge } from "../components/Mobile";
+import {
+  FormDialog,
+  ListRow,
+  Section,
+  StatusBadge,
+} from "../components/Mobile";
 
 interface SetupData {
   secret: string;
@@ -322,6 +327,7 @@ function SetupFlow({ forced }: { forced: boolean }) {
                 p={4}
                 bg="white"
                 style={{ borderRadius: 8, border: "1px solid var(--apt-line)" }}
+                role="img"
                 aria-label="Kod QR do aplikacji uwierzytelniającej"
                 dangerouslySetInnerHTML={{ __html: setup.qr_svg }}
               />
@@ -574,5 +580,66 @@ export function MfaPage() {
         </Stack>
       </Paper>
     </Center>
+  );
+}
+
+/** „Logowanie dwuetapowe” jako sekcja ekranu „Logowanie i powiadomienia” (personel). Komputer: ustawienie w sekcji;
+ *  telefon (rows): wiersz z bieżącym stanem, ustawienie w oknie. Osobny ekran zostaje tylko na wymuszoną konfigurację. */
+export function MfaSetting({ rows }: { rows?: boolean }) {
+  const { me } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (!me || me.user.role === "employee") return null;
+  const on = !!me.user.mfa_enabled;
+  const panel = on ? <EnabledPanel /> : <SetupFlow forced={false} />;
+  const desc =
+    "Przy logowaniu oprócz hasła podajesz kod z aplikacji w telefonie. Nawet jeśli ktoś pozna Twoje hasło, nie zaloguje się bez telefonu.";
+  if (rows)
+    return (
+      <Section title="Logowanie dwuetapowe">
+        <ListRow
+          leading={
+            <span className="ui-row-icon" aria-hidden>
+              <IconShieldLock size={22} />
+            </span>
+          }
+          title={on ? "Włączone" : "Wyłączone"}
+          description={
+            me.user.mfa_required
+              ? "Wymagane dla Twojej roli"
+              : on
+                ? "Kod z aplikacji przy logowaniu"
+                : "Zalecane – chroni dane pracowników"
+          }
+          onClick={() => setOpen(true)}
+        />
+        <FormDialog
+          opened={open}
+          onClose={() => setOpen(false)}
+          title="Logowanie dwuetapowe"
+          subtitle={desc}
+          primary={{ label: "Gotowe", onClick: () => setOpen(false) }}
+          cancel={false}
+        >
+          {panel}
+        </FormDialog>
+      </Section>
+    );
+  return (
+    <section className="ui-acc-sec">
+      <div className="ui-acc-head">
+        <Group gap="xs">
+          <h2 className="ui-dsec-title">Logowanie dwuetapowe</h2>
+          {me.user.mfa_required && (
+            <StatusBadge tone="warn">wymagane dla Twojej roli</StatusBadge>
+          )}
+        </Group>
+        <Text size="sm" c="dimmed">
+          {desc}
+        </Text>
+      </div>
+      <div className="ui-acc-body">
+        <Stack gap="sm">{panel}</Stack>
+      </div>
+    </section>
   );
 }

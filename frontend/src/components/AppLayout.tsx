@@ -45,7 +45,6 @@ import { IconAddressBook,
   IconDatabase,
   IconSelector,
   IconShieldCheck,
-  IconShieldLock,
   IconSignature,
   IconSpeakerphone,
   IconSwitchHorizontal,
@@ -70,7 +69,7 @@ import { ExercisePanel } from "./DemoTraining";
 import { Loading, NetworkBanner } from "./States";
 import { preloadPages } from "../lib/pages";
 import { ServiceNoticeBanner } from "./ServiceNotices";
-import { api, MFA_PATH, ROLE_LABELS } from "../api";
+import { api, ROLE_LABELS } from "../api";
 import { markStartShown } from "../lib/startScreen";
 import { useResponsiveTables } from "../lib/responsiveTables";
 import { useDocTitle } from "../lib/docTitle";
@@ -896,9 +895,6 @@ function AccountMenu({
         )}
         {!hasRole("employee") && (
           <>
-            <Menu.Item leftSection={<IconShieldLock size={16} />} onClick={() => navigate(MFA_PATH)}>
-              Logowanie dwuetapowe
-            </Menu.Item>
             <Menu.Item leftSection={<IconKey size={16} />} onClick={() => navigate("/zmiana-hasla")}>
               Zmień hasło
             </Menu.Item>

@@ -1,4 +1,5 @@
 import { InstallApp } from "../components/InstallApp";
+import { MfaSetting } from "./MfaPage";
 import { PushCard } from "../components/PushCard";
 import { TimezoneSetting } from "../components/TimezoneSetting";
 import { useEffect, useState } from "react";
@@ -504,6 +505,7 @@ export function MyAccountPage() {
         <OtherDeviceSheet opened={otherOpen} onClose={() => setOtherOpen(false)} />
         <AddDeviceDialog opened={deviceOpen} onClose={() => setDeviceOpen(false)} hasKey={!!keys.data?.length} staff={!hasRole("employee")} mfa={!!me?.user.mfa_enabled} />
         <RenameKeyDialog k={renaming} onClose={() => setRenaming(null)} />
+        <MfaSetting rows />
         <PushCard rows />
         <InstallApp rows />
         <TimezoneSetting rows />
@@ -588,6 +590,7 @@ export function MyAccountPage() {
         </Group>
         </div>
       </section>
+      <MfaSetting />
       <PushCard />
       <TimezoneSetting />
       <InstallApp />

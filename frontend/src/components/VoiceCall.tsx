@@ -525,10 +525,9 @@ export function CallsCard({ employeeId }: { employeeId: number }) {
       </Stack>
     </Modal>
   );
-  // więcej niż 3 rozmowy: starsze niż tydzień zwinięte pod „Pokaż starsze”
-  const weekAgo = Date.now() - 7 * 86400000;
+  // więcej niż 3 rozmowy: reszta zwinięta pod „Pokaż starsze”
   const all = q.data;
-  const shown = showOld || all.length <= 3 ? all : all.filter((r, i) => i < 3 || Date.parse(r.started_at) >= weekAgo);
+  const shown = showOld ? all : all.slice(0, 3);
   const older = all.length - shown.length;
   const more =
     older > 0 ? (

@@ -236,7 +236,14 @@ for (const user of users) {
       try {
         await page.goto(base + path);
         await page.waitForLoadState("networkidle").catch(() => {});
-        const target = page.locator(SEL).nth(i);
+        // po przeładowaniu kolejność może się przesunąć (dane wczytują się w różnym tempie) – szukamy po nazwie
+        let idx = -1;
+        for (let k = 0; k < 10 && idx < 0; k++) {
+          const now = await page.locator(SEL).evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ")));
+          idx = labels[i] ? now.indexOf(label) : i;
+          if (idx < 0) await page.waitForTimeout(300);
+        }
+        const target = page.locator(SEL).nth(idx < 0 ? i : idx);
         if (await target.isDisabled().catch(() => false)) throw new Error("przycisk nieaktywny – pomijam");
         await target.click({ timeout: 3000 });
         clicks++;

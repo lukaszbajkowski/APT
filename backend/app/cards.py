@@ -1,4 +1,4 @@
-"""Karty identyfikacyjne w PDF – wariant A (granatowy pasek u góry, zdjęcie z lewej, QR z prawej).
+"""Karty identyfikacyjne w PDF – zapas dla osoby bez telefonu; wygląd jak „Moja karta” (bez kodu QR).
 
 Format karty CR80: 85,6 × 54 mm. Dwa układy wydruku:
 - "cr80": jedna karta na stronę o wymiarach karty (drukarki kart PVC),
@@ -10,9 +10,6 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from reportlab.graphics import renderPDF
-from reportlab.graphics.barcode.qr import QrCodeWidget
-from reportlab.graphics.shapes import Drawing
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -27,12 +24,15 @@ CARD_W = 85.6 * mm
 CARD_H = 54.0 * mm
 CORNER = 3.18 * mm
 
-NAVY = HexColor("#1F3A73")
-INK = HexColor("#141B2D")
-MUTED = HexColor("#5B6577")
-BAR_MUTED = HexColor("#C9D3E6")
-PHOTO_BG = HexColor("#E9EDF4")
-PHOTO_FG = HexColor("#C3CCDB")
+# barwy aplikacji (orzech) – karta wygląda jak „Moja karta” w telefonie
+WALNUT = HexColor("#5C4636")
+WALNUT_LINE = HexColor("#B49B82")
+PAPER = HexColor("#FBF8F3")
+PATTERN = HexColor("#EFE6DA")
+INK = HexColor("#2B2520")
+MUTED = HexColor("#7A6E62")
+PHOTO_BG = HexColor("#EFE8DF")
+PHOTO_FG = HexColor("#D9CDBF")
 CUT = HexColor("#9AA3B2")
 
 FONT_DIR = Path(__file__).parent / "assets" / "fonts"
@@ -63,6 +63,7 @@ class CardData:
     agency: str | None
     department: str | None
     photo: Path | None
+    position: str | None = None
 
 
 def _fit(text: str, font: str, size: float, max_w: float, min_size: float) -> tuple[str, float]:
@@ -110,99 +111,115 @@ def _photo(c: Canvas, x: float, y: float, w: float, h: float, path: Path | None)
     c.restoreState()
 
 
-def _qr(c: Canvas, x: float, y: float, size: float, value: str) -> None:
-    widget = QrCodeWidget(value, barLevel="M", barBorder=0)
-    x0, y0, x1, y1 = widget.getBounds()
-    d = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
-    widget.barFillColor = INK
-    widget.barStrokeColor = INK
-    d.add(widget)
-    renderPDF.draw(d, c, x, y)
+def _lines(
+    text: str, font: str, size: float, max_w: float, max_lines: int, min_size: float
+) -> tuple[list[str], float]:
+    """Dzieli tekst na linie (po słowach i łącznikach), zmniejszając czcionkę, aż zmieści się w max_lines."""
+    words = text.replace("-", "- ").split()
+    while True:
+        lines: list[str] = []
+        cur = ""
+        for w in words:
+            cand = (cur + ("" if cur.endswith("-") or not cur else " ") + w) if cur else w
+            if cur and pdfmetrics.stringWidth(cand, font, size) > max_w:
+                lines.append(cur)
+                cur = w
+            else:
+                cur = cand
+        if cur:
+            lines.append(cur)
+        fits = all(pdfmetrics.stringWidth(x, font, size) <= max_w for x in lines)
+        if (len(lines) <= max_lines and fits) or size <= min_size:
+            break
+        size -= 0.25
+    if len(lines) > max_lines or not all(pdfmetrics.stringWidth(x, font, size) <= max_w for x in lines):
+        lines = lines[: max_lines - 1] + [_fit(" ".join(lines[max_lines - 1 :]), font, size, max_w, size)[0]]
+    return lines or ["—"], size
 
 
 def draw_card(c: Canvas, ox: float, oy: float, card: CardData, valid_until: date | None) -> None:
-    """Rysuje jedną kartę z lewym dolnym rogiem w (ox, oy)."""
+    """Rysuje jedną kartę z lewym dolnym rogiem w (ox, oy) – wygląd jak karta w aplikacji (legitymacja)."""
     c.saveState()
     clip = c.beginPath()
     clip.roundRect(ox, oy, CARD_W, CARD_H, CORNER)
     c.clipPath(clip, stroke=0, fill=0)
 
-    c.setFillColor(white)
+    c.setFillColor(PAPER)
     c.rect(ox, oy, CARD_W, CARD_H, stroke=0, fill=1)
+    # delikatny wzór (koncentryczne okręgi) – jak na ekranie „Moja karta”
+    c.setStrokeColor(PATTERN)
+    c.setLineWidth(0.25)
+    cx, cy = ox + CARD_W * 0.85, oy + CARD_H * 0.8
+    r = 2.2 * mm
+    while r < CARD_W:
+        c.circle(cx, cy, r, stroke=1, fill=0)
+        r += 2.2 * mm
 
-    # Pasek u góry
-    bar_h = 9.2 * mm
     pad = 4.4 * mm
-    c.setFillColor(NAVY)
-    c.rect(ox, oy + CARD_H - bar_h, CARD_W, bar_h, stroke=0, fill=1)
-    c.setFillColor(white)
-    _spaced(
-        c, ox + pad, oy + CARD_H - bar_h / 2 - 2.1, "IDENTYFIKATOR PRACOWNIKA", "Plex-SemiBold", 6.4, 1.05
-    )
-    if valid_until is not None:
-        right = ox + CARD_W - pad
-        label = "WAŻNA DO"
-        c.setFillColor(BAR_MUTED)
-        lw = _spaced_width(label, "Plex-Medium", 3.9, 0.35)
-        _spaced(c, right - lw, oy + CARD_H - bar_h / 2 + 1.2, label, "Plex-Medium", 3.9, 0.35)
-        c.setFillColor(white)
-        c.setFont("Plex-SemiBold", 6.0)
-        c.drawRightString(right, oy + CARD_H - bar_h / 2 - 4.6, valid_until.strftime("%d.%m.%Y"))
+    top = oy + CARD_H - pad
+    # Nagłówek: rodzaj karty po lewej, agencja po prawej, linia pod spodem
+    c.setFillColor(WALNUT)
+    kind = "KARTA PRACOWNIKA"
+    _spaced(c, ox + pad, top - 2.4 * mm, kind, "Plex-SemiBold", 5.6, 0.7)
+    kw = _spaced_width(kind, "Plex-SemiBold", 5.6, 0.7)
+    aw = CARD_W - 2 * pad - kw - 4 * mm
+    agency, asize = _lines(card.agency or "", "Plex-SemiBold", 7.4, aw, 2, 5.6)
+    c.setFillColor(INK)
+    c.setFont("Plex-SemiBold", asize)
+    ay = top - 2.4 * mm
+    for line in agency:
+        c.drawRightString(ox + CARD_W - pad, ay, line)
+        ay -= asize * 1.15
+    rule_y = min(top - 4.6 * mm, ay + asize * 1.15 - 2.0 * mm)
+    c.setStrokeColor(WALNUT_LINE)
+    c.setLineWidth(0.6)
+    c.line(ox + pad, rule_y, ox + CARD_W - pad, rule_y)
 
-    # Zdjęcie 3:4, wyśrodkowane w pionie pod paskiem
-    ph_h = 34.0 * mm
-    body_top = oy + CARD_H - bar_h - (CARD_H - bar_h - ph_h) / 2
-    ph_w = ph_h * 3 / 4
+    # Zdjęcie 4:5, duże
+    body_top = rule_y - 3.0 * mm
+    ph_h = min(body_top - oy - pad, 36.0 * mm)
+    ph_w = ph_h * 4 / 5
+    c.setFillColor(white)
+    c.roundRect(
+        ox + pad - 0.8 * mm,
+        body_top - ph_h - 0.8 * mm,
+        ph_w + 1.6 * mm,
+        ph_h + 1.6 * mm,
+        1.4 * mm,
+        stroke=0,
+        fill=1,
+    )
     _photo(c, ox + pad, body_top - ph_h, ph_w, ph_h, card.photo)
 
-    # QR + numer
-    qr = 16.0 * mm
-    qr_x = ox + CARD_W - pad - qr
-    num_y = body_top - ph_h + 0.6 * mm
-    c.setFillColor(INK)
-    c.setFont("PlexMono-SemiBold", 7.6)
-    c.drawCentredString(qr_x + qr / 2, num_y, card.number)
-    _qr(c, qr_x, num_y + 3.6 * mm, qr, card.number)
-
-    # Tekst
+    # Pola w dwóch kolumnach
     tx = ox + pad + ph_w + 4.0 * mm
-    tw = qr_x - 2.5 * mm - tx
-    c.setFillColor(INK)
-    # Nazwisko: jedna linia, a gdy za długie (np. dwuczłonowe) – dwie linie zamiast obcinania.
-    surname = card.last_name.upper()
-    lines = [surname]
-    size = 13.0
-    while size > 9.0 and pdfmetrics.stringWidth(surname, "Plex-Bold", size) > tw:
-        size -= 0.25
-    if pdfmetrics.stringWidth(surname, "Plex-Bold", size) > tw:
-        sep = "-" if "-" in surname else " " if " " in surname else None
-        if sep:
-            head, tail = surname.split(sep, 1)
-            lines = [head + ("-" if sep == "-" else ""), tail]
-            size = 11.0
-            while size > 7.0 and max(pdfmetrics.stringWidth(x, "Plex-Bold", size) for x in lines) > tw:
-                size -= 0.25
-        lines = [_fit(x, "Plex-Bold", size, tw, 6.5)[0] for x in lines]
-        size = min(_fit(x, "Plex-Bold", size, tw, 6.5)[1] for x in lines)
-    c.setFont("Plex-Bold", size)
-    y = body_top - 4.4 * mm
-    for line in lines:
-        c.drawString(tx, y, line)
-        y -= size * 1.12
-    shift = (len(lines) - 1) * size * 1.12
-    text, size = _fit(card.first_name, "Plex-Medium", 10.5, tw, 7.5)
-    c.setFont("Plex-Medium", size)
-    c.drawString(tx, body_top - 9.2 * mm - shift, text)
-
-    y = body_top - 17.2 * mm - shift
-    for label, value in (("AGENCJA", card.agency), ("WYDZIAŁ", card.department)):
-        c.setFillColor(MUTED)
-        _spaced(c, tx, y, label, "Plex-Medium", 4.6, 0.45)
-        c.setFillColor(INK)
-        text, size = _fit(value or "—", "Plex-Medium", 6.9, tw, 5.2)
-        c.setFont("Plex-Medium", size)
-        c.drawString(tx, y - 2.7 * mm, text)
-        y -= 7.0 * mm
+    col_w = (ox + CARD_W - pad - tx - 3.0 * mm) / 2
+    fields = [
+        ("NAZWISKO", card.last_name, tx, False),
+        ("IMIĘ", card.first_name, tx + col_w + 3.0 * mm, False),
+        ("STANOWISKO", card.position or "—", tx, False),
+        ("WYDZIAŁ", card.department or "—", tx + col_w + 3.0 * mm, False),
+        ("NR KARTY", card.number, tx, True),
+    ]
+    if valid_until is not None:
+        fields.append(("WAŻNA DO", valid_until.strftime("%d.%m.%Y"), tx + col_w + 3.0 * mm, False))
+    y = body_top - 1.6 * mm
+    for i in range(0, len(fields), 2):
+        row = fields[i : i + 2]
+        h = 0.0
+        for label, value, x, mono in row:
+            c.setFillColor(MUTED)
+            _spaced(c, x, y, label, "Plex-Medium", 4.4, 0.4)
+            font = "PlexMono-SemiBold" if mono else "Plex-SemiBold"
+            lines, size = _lines(value, font, 7.6, col_w, 3 if label == "STANOWISKO" else 2, 5.6)
+            c.setFillColor(INK)
+            c.setFont(font, size)
+            ly = y - 3.0 * mm
+            for line in lines:
+                c.drawString(x, ly, line)
+                ly -= size * 1.15
+            h = max(h, 3.0 * mm + size * 1.15 * (len(lines) - 1) + 3.2 * mm)
+        y -= h
 
     c.restoreState()
 

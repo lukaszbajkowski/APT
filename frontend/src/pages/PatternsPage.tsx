@@ -24,6 +24,7 @@ export function PatternsPage() {
 
       <PickListPattern />
       <IconGridPattern />
+      <VirtualCardPattern />
       <SliderPattern />
       <GroupedListPattern />
 
@@ -609,6 +610,44 @@ function GroupedListPattern() {
           },
         ]}
       />
+    </Stack>
+  );
+}
+
+function VirtualCardPattern() {
+  const f = (k: string, v: string, mono = false) => (
+    <div className="ui-vcard-f">
+      <span className="ui-vcard-k">{k}</span>
+      <span className={mono ? "ui-vcard-v ui-mono" : "ui-vcard-v"}>{v}</span>
+    </div>
+  );
+  return (
+    <Stack gap="sm">
+      <Title order={3}>Karta w aplikacji</Title>
+      <Text size="sm" c="dimmed">
+        Ekran pracownika „Moja karta” i wydruk zapasowy wyglądają tak samo: nagłówek „Karta pracownika” w orzechu i agencja po prawej (zawija
+        się do 2 linii), linia pod spodem, duże zdjęcie 4:5 po lewej, pola w dwóch kolumnach (podpis 13, wartość 15 · 600, długie wartości się
+        zawijają). Pod kartą osobna ramka z kodem QR zmienianym co minutę – kod zawsze na białym, także w ciemnym motywie – pasek czasu
+        i „Nowy kod za … s”. Na karcie nie ma kodu QR.
+      </Text>
+      <section className="ui-vcard" aria-label="Przykład karty" style={{ maxWidth: 560 }}>
+        <div className="ui-vcard-head">
+          <span className="ui-vcard-kind">Karta pracownika</span>
+          <span className="ui-vcard-agency">Agencja Pracy Tymczasowej Personel Service</span>
+        </div>
+        <div className="ui-vcard-body">
+          <div className="ui-vcard-photo">
+            <span aria-hidden>AK</span>
+          </div>
+          <div className="ui-vcard-fields">
+            {f("Nazwisko", "Konstantynowicz-Wiśniewska")}
+            {f("Imię", "Aleksandra")}
+            {f("Stanowisko", "Operator wózka widłowego")}
+            {f("Wydział", "Magazyn centralny")}
+            {f("Nr karty", "004217", true)}
+          </div>
+        </div>
+      </section>
     </Stack>
   );
 }

@@ -43,7 +43,7 @@ wydziale, przez 3 tygodnie. Pilot ma odpowiedzieć na trzy pytania:
 
 - [ ] Słowniki: agencja, wydział, stanowiska – uzupełnione.
 - [ ] Import pracowników z arkusza (Pracownicy → Import); błędy z podglądu importu poprawione przed zapisem.
-- [ ] Zdjęcia do kart: kto robi i kiedy (braki widać w kolumnie „Wymaga uwagi”).
+- [ ] Zdjęcia do kart w aplikacji: kto robi i kiedy (braki widać w kolumnie „Wymaga uwagi”).
 - [ ] Szablony dokumentów potrzebnych w pilocie wgrane i sprawdzone na jednym pracowniku (podgląd „Tak zobaczy to
       użytkownik przy »Nowy dokument«”).
 - [ ] Szablony, które pracownik ma podpisać w aplikacji, mają w Wordzie znaczniki `{{ podpis_pracownika }}`
@@ -63,7 +63,7 @@ wydziale, przez 3 tygodnie. Pilot ma odpowiedzieć na trzy pytania:
 Kadry i kierownik – na komputerze i telefonie:
 
 1. Lista pracowników: filtry, „Wymaga uwagi”, zapisane widoki.
-2. Karta pracownika: dane, zdjęcie, druk karty, „Nowy dokument”.
+2. Karta pracownika: dane, zdjęcie, „Nowy dokument”; druk karty tylko jako zapas (w „⋯”) dla osoby bez telefonu.
 3. Wiadomości i komunikaty (z potwierdzeniem przeczytania i przypomnieniem).
 4. Na telefonie: przesunięcie wiersza w lewo (szybkie akcje), przytrzymanie (menu), arkusze zamykane ruchem w dół.
 5. Rozmowa głosowa: „Zadzwoń” na karcie pracownika, blok / kapsuła rozmowy, porównanie „Kodu rozmowy” na głos,
@@ -72,7 +72,7 @@ Kadry i kierownik – na komputerze i telefonie:
    kolumny listy Pracownicy, dźwięki, godziny ciszy.
 7. Gdzie zgłaszać uwagi (niżej).
 
-Pracownicy – 5 minut przy odbiorze karty: założenie konta na telefonie (klucz dostępu / odcisk palca),
+Pracownicy – 5 minut na miejscu: założenie konta na telefonie, otwarcie „Moja karta” i próbne zeskanowanie kodu (klucz dostępu / odcisk palca),
 dodanie aplikacji do ekranu głównego, gdzie są wiadomości i dokumenty do podpisu, zgoda na powiadomienia
 (bez niej nie zadzwoni telefon przy rozmowie od kadr, gdy aplikacja jest zamknięta).
 
@@ -80,7 +80,7 @@ dodanie aplikacji do ekranu głównego, gdzie są wiadomości i dokumenty do pod
 
 | Tydzień | Co robimy | Na co patrzymy |
 |---|---|---|
-| 1 | karty dla wszystkich osób w pilocie, konta pracowników, pierwsze dokumenty | ile kart wydrukowanych, ile kont założonych, pytania na miejscu |
+| 1 | konta pracowników i karty w aplikacji, pierwsze dokumenty | ile kont założonych, ile kart w aplikacji zeskanowanych, pytania na miejscu |
 | 2 | codzienna praca: dokumenty, wiadomości, komunikat do całego wydziału | czy kadry wracają do arkusza; czas odpowiedzi na wiadomości |
 | 3 | praca bez wsparcia na miejscu; podsumowanie z każdą rolą (15 min) | lista uwag, decyzja o dalszym wdrożeniu |
 
@@ -91,7 +91,7 @@ Każdy nowy błąd: sprawdzić, poprawić, oznaczyć jako rozwiązany.
 
 | Miernik | Cel |
 |---|---|
-| Pracownicy pilotu z wydrukowaną kartą | ≥ 90% |
+| Pracownicy pilotu z kartą w aplikacji zeskanowaną choć raz | ≥ 60% |
 | Pracownicy z założonym kontem | ≥ 60% |
 | Komunikat: przeczytało (bez przypomnienia / z przypomnieniem) | ≥ 50% / ≥ 80% |
 | Dokumenty z szablonów zamiast ręcznie | wszystkie, dla których jest szablon |
@@ -104,7 +104,7 @@ Każdy nowy błąd: sprawdzić, poprawić, oznaczyć jako rozwiązany.
 Liczby bierzemy z ekranu **„Pilot”** (administrator; wybór agencji i wydziału) – zbiera wszystkie mierniki w jednym
 miejscu. Bez niego – z poszczególnych ekranów (filtr wydziału i agencji pilotu):
 
-- karty – Pracownicy → „Z brakami” → „Bez wydrukowanej karty” (reszta to osoby z kartą),
+- karty – Skaner kart: odczyty kodu z telefonu (w „Pilot” – „Karta w aplikacji użyta”),
 - konta – Konta pracowników: liczniki „Aktywne / Czekają” przy przełączniku i w nagłówku,
 - komunikaty – „Przeczytało x z y” przy komunikacie, braki – „Wymaga uwagi” na liście, błędy i przerwy – Stan systemu.
 
@@ -117,7 +117,7 @@ miejscu. Bez niego – z poszczególnych ekranów (filtr wydziału i agencji pil
 ## Kiedy przerwać pilot
 
 - Utrata danych albo kopia zapasowa nie działa przez 2 dni z rzędu.
-- Ten sam błąd blokuje pracę (np. druk kart, dokumenty) dłużej niż 1 dzień roboczy.
+- Ten sam błąd blokuje pracę (np. karta w aplikacji, skaner, dokumenty) dłużej niż 1 dzień roboczy.
 - Agencja albo pracownicy zgłaszają problem z ochroną danych.
 
 Wtedy: komunikat techniczny w aplikacji (przerwa techniczna), praca wraca do dotychczasowego trybu,

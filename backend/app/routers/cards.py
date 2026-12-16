@@ -79,6 +79,7 @@ def pdf(body: CardsIn, ctx: PrintAuth, request: Request, db: DbSession) -> Respo
             agency=e.agency.name if e.agency else None,
             department=e.department.name if e.department else None,
             photo=photos.path_for(e.photo.file_name) if e.photo else None,
+            position=e.position.name if e.position else None,
         )
         for e in emps
     ]

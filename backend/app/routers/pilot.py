@@ -91,29 +91,32 @@ def pilot(ctx: AdminAuth, db: DbSession) -> PilotOut:
     )
     out: list[Metric] = []
 
-    # karty
-    printed_rows = db.execute(
-        select(AuditLog.entity_id, AuditLog.ts).where(
-            AuditLog.action == "card_printed",
+    # karta w aplikacji: osoby, których kod z telefonu zeskanowano choć raz od startu pilotu
+    scan_rows = db.execute(
+        select(AuditLog.entity_id, AuditLog.ts, AuditLog.details).where(
+            AuditLog.action == "card_scanned",
             AuditLog.entity_type == "employee",
             AuditLog.entity_id.in_(sid or ["-"]),
+            AuditLog.ts >= datetime.combine(start, time.min, TZ),
         )
     ).all()
     first_print: dict[str, datetime] = {}
-    for eid, ts in printed_rows:
+    for eid, ts, details in scan_rows:
+        if (details or {}).get("source") != "app":
+            continue
         if eid not in first_print or ts < first_print[eid]:
             first_print[eid] = ts
     p = _pct(len(first_print), n)
     out.append(
         Metric(
             key="cards",
-            name="Karty wydrukowane",
-            source="Pracownicy → Bez wydrukowanej karty",
-            url="/pracownicy" + filt + "&missing=card",
+            name="Karta w aplikacji użyta",
+            source="Skaner kart → kod z telefonu",
+            url="/skaner",
             state=f"{len(first_print)} z {n} osób",
             value=f"{p}%" if p is not None else "–",
-            goal="≥ 90%",
-            grade=_grade(p, 90),
+            goal="≥ 60%",
+            grade=_grade(p, 60),
         )
     )
 
@@ -295,7 +298,10 @@ def pilot(ctx: AdminAuth, db: DbSession) -> PilotOut:
         cards = sum(1 for ts in first_print.values() if ts <= end)
         acc = sum(1 for u in active if u.created_at <= end)
         weeks.append(
-            Week(label=label, text=f"Karty {cards} · Konta {acc}" + (" · Trwa" if z >= today else ""))
+            Week(
+                label=label,
+                text=f"Karta w aplikacji {cards} · Konta {acc}" + (" · Trwa" if z >= today else ""),
+            )
         )
 
     day = (today - start).days + 1

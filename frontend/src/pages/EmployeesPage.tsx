@@ -391,16 +391,7 @@ export function EmployeesPage() {
                   icon: <IconMessage size={20} />,
                   onClick: () => navigate(`/wiadomosci?do=${e.id}&nazwa=${encodeURIComponent(`${full} (${e.number_display})`)}`),
                 });
-              if (canPrint)
-                actions.push({
-                  label: "Drukuj",
-                  icon: <IconPrinter size={20} />,
-                  description: "Karta identyfikacyjna",
-                  onClick: () => {
-                    setPrintOne([e.id]);
-                    setPrintOpen(true);
-                  },
-                });
+
               actions.push({ label: "Otwórz kartę", icon: <IconChevronRight size={20} />, menuOnly: true, onClick: () => navigate(`/pracownicy/${e.id}`) });
               if (canPrint)
                 actions.push({

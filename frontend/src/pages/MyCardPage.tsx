@@ -140,8 +140,8 @@ export function MyCardPage() {
     return (
       <Stack gap="md" className="ui-vcard-page">
         {head}
-        <Skeleton className="ui-vcard" h={220} radius="md" />
-        <Skeleton className="ui-vcard-code" h={300} radius="md" />
+        <Skeleton className="ui-vcard" h={184} radius="md" />
+        <Skeleton className="ui-vcard-code" h={268} radius="md" />
       </Stack>
     );
 

@@ -180,7 +180,7 @@ const ABOUT: Record<string, { title: string; text: string; parts?: Part[] }> = {
       {
         sel: ".ui-swipe",
         title: "Osoba",
-        text: "Dotknij, żeby otworzyć kartę. Przesuń w lewo: Napisz albo Drukuj kartę.",
+        text: "Dotknij, żeby otworzyć kartę. Przesuń w lewo: Napisz.",
         only: "phone",
       },
     ],

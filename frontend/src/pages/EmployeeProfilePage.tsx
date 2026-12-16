@@ -31,6 +31,7 @@ import {
   IconTrash,
   IconMessage,
   IconPhone,
+  IconPrinter,
   IconAlertTriangle,
   IconChevronRight,
 } from "@tabler/icons-react";
@@ -405,6 +406,8 @@ export function EmployeeProfilePage() {
         icon: <IconMessage size={20} />,
         onClick: () => navigate(`/wiadomosci?do=${e.id}&nazwa=${encodeURIComponent(`${e.last_name} ${e.first_name} (${e.number})`)}`),
       });
+    if (canEdit)
+      moreActions.push({ label: "Drukuj kartę", description: "Zapas dla osoby bez telefonu.", icon: <IconPrinter size={20} />, onClick: () => setPrintOpen(true) });
     if (staff && e.status === "active")
       moreActions.push({ label: "Przenieś do archiwum", description: "Zwolnienie – utworzy checklistę odejścia.", icon: <IconArchive size={20} />, onClick: () => setTerminateOpen(true) });
     if (staff && e.status !== "active") {
@@ -460,12 +463,7 @@ export function EmployeeProfilePage() {
         {(canEdit || canCall || moreActions.length > 0) && (
           <Group gap="sm" wrap="nowrap">
             {canEdit && (
-              <Button size="md" px="sm" style={{ flex: 1 }} onClick={() => setPrintOpen(true)}>
-                Drukuj kartę
-              </Button>
-            )}
-            {canEdit && (
-              <Button size="md" px="sm" variant="default" style={{ flex: 1 }} component={Link} to={`/pracownicy/${e.id}/edycja`}>
+              <Button size="md" px="sm" style={{ flex: 1 }} component={Link} to={`/pracownicy/${e.id}/edycja`}>
                 Edytuj
               </Button>
             )}
@@ -681,11 +679,6 @@ export function EmployeeProfilePage() {
             </Button>
           )}
           {canCall && <CallButton peer={callPeer} />}
-          {canEdit && (
-            <Button variant="default" onClick={() => setPrintOpen(true)}>
-              Drukuj kartę
-            </Button>
-          )}
           {staff && (
             <Menu position="bottom-end">
               <Menu.Target>
@@ -694,6 +687,11 @@ export function EmployeeProfilePage() {
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
+                {canEdit && (
+                  <Menu.Item leftSection={<IconPrinter size={16} />} onClick={() => setPrintOpen(true)}>
+                    Drukuj kartę (zapas dla osoby bez telefonu)
+                  </Menu.Item>
+                )}
                 {e.status === "active" ? (
                   <Menu.Item leftSection={<IconArchive size={16} />} onClick={() => setTerminateOpen(true)}>
                     Przenieś do archiwum (zwolnienie)

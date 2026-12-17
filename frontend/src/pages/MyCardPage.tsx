@@ -217,13 +217,15 @@ export function MyCardPage() {
   }, [phone]);
   useLayoutEffect(() => {
     const r = document.documentElement;
-    if (lock) r.dataset.lock = String(lock);
+    // powiększona karta idzie za obrotem telefonu (w poziomie – karta na całą szerokość), reszta ekranu stoi w pionie
+    const active = zoom === "card" ? 0 : lock;
+    if (active) r.dataset.lock = String(active);
     else delete r.dataset.lock;
     window.dispatchEvent(new Event("resize"));
     return () => {
       delete r.dataset.lock;
     };
-  }, [lock]);
+  }, [lock, zoom]);
   const d = mine.data ?? (mine.isError ? stored : null);
   const loading = (mine.isLoading && !d) || (keyQ.isLoading && !key);
   const head = phone ? null : <PageTitle title={t("Moja karta")} description={t("Pokaż kod przy skanerze kart.")} />;

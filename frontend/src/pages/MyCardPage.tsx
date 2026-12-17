@@ -153,20 +153,25 @@ export function MyCardPage() {
       // to, co zostało pod spodem (marginesy układu, bezpieczny obszar) – odejmij, żeby strona się nie przewijała
       requestAnimationFrame(() => {
         const over = locked && root ? root.scrollHeight - root.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
-        if (over > 0) setFit(h - over);
+        if (over > 1) setFit((f) => (f === h ? h - over : f));
       });
       // karta mniejsza, gdy razem z kodem (min. 180 px) nie mieści się na ekranie – w poziomie obok kodu
       if (cardEl) {
-        const natural = cardEl.offsetHeight / cardZoom;
+        // wysokość bez pomniejszenia – mierzona wprost (Safari inaczej liczy element z „zoom”, a dzielenie wpadało w pętlę)
+        const prev = cardEl.style.zoom;
+        cardEl.style.zoom = "";
+        const natural = cardEl.offsetHeight || 1;
+        cardEl.style.zoom = prev;
         // zawsze układ pionowy (karta nad kodem), także gdy telefon leży w poziomie
         const room = h - Math.max(Math.min(180, h * 0.45), h * 0.55) - 12;
-        setCardZoom(Math.min(1, Math.max(0.35, room / natural)));
+        const next = Math.round(Math.min(1, Math.max(0.35, room / natural)) * 50) / 50;
+        setCardZoom((z) => (Math.abs(z - next) < 0.03 ? z : next));
       }
     };
     on();
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
-  }, [phone, cardZoom, mine.data, keyQ.data]);
+  }, [phone, mine.data, keyQ.data]);
   // powiększona karta: na pionowym telefonie obrócona, żeby zajęła cały ekran
   const bigRef = useRef<HTMLSpanElement>(null);
   const [big, setBig] = useState({ rotate: false, scale: 1 });

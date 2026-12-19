@@ -74,6 +74,7 @@ export function App() {
     time: string;
   } | null>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const checkUpdateRef = useRef<((force?: boolean) => Promise<void>) | null>(null);
   const seenScan = useRef<number | null | undefined>(undefined);
 
   // Referencje do płynnego 60fps efektu 3D żyroskopu bez re-renderów Reacta
@@ -123,6 +124,7 @@ export function App() {
         const json = new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0)));
         const obj = JSON.parse(json) as { photo?: string | null; base?: string };
         if (obj.base) localStorage.setItem("apt-proto-base", obj.base);
+        window.setTimeout(() => void checkUpdateRef.current?.(true), 500);
         const parsed = parseAptImportJson(json);
         if (parsed.cardKey) saveCardKey({ ...DEFAULT_CARD_KEY, ...parsed.cardKey } as CardKey);
         if (parsed.profile) saveProfile({ ...DEFAULT_PROFILE, ...parsed.profile, photoDataUrl: obj.photo || null } as CardProfile);
@@ -277,33 +279,40 @@ export function App() {
       .then((i) => setAppVersion(i.version))
       .catch(() => undefined);
   }, []);
-  useEffect(() => {
-    let last = 0;
-    const check = async () => {
-      const base = localStorage.getItem("apt-proto-base");
-      if (!base || !isNativeAndroid || Date.now() - last < 60_000) return;
-      last = Date.now();
-      try {
-        const [info, r] = await Promise.all([
-          CapApp.getInfo(),
-          fetch(`${base}/api/app-updates/android`).then((x) => x.json() as Promise<{ version_code: number | null; version_name: string | null; url: string | null }>),
-        ]);
-        if (r.version_code && r.url && r.version_code > Number(info.build)) {
-          setUpdate({ name: r.version_name ?? String(r.version_code), url: base + r.url });
-        } else setUpdate(null);
-      } catch {
-        /* bez sieci – sprawdzimy później */
+  // adres serwera z parowania; bez niego – serwer produkcyjny (aktualizacja działa także przed połączeniem karty)
+  const [updState, setUpdState] = useState<string>("");
+  const lastCheck = useRef(0);
+  const checkUpdate = useCallback(async (force = false) => {
+    if (!isNativeAndroid || (!force && Date.now() - lastCheck.current < 60_000)) return;
+    lastCheck.current = Date.now();
+    const base = localStorage.getItem("apt-proto-base") || "https://aptid.pl";
+    setUpdState("Sprawdzanie…");
+    try {
+      const [info, res] = await Promise.all([CapApp.getInfo(), fetch(`${base}/api/app-updates/android`)]);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const r = (await res.json()) as { version_code: number | null; version_name: string | null; url: string | null };
+      if (r.version_code && r.url && r.version_code > Number(info.build)) {
+        setUpdate({ name: r.version_name ?? String(r.version_code), url: base + r.url });
+        setUpdState(`Dostępna wersja ${r.version_name ?? r.version_code}`);
+      } else {
+        setUpdate(null);
+        setUpdState(`Masz najnowszą wersję (serwer: ${r.version_name ?? "brak"})`);
       }
-    };
-    void check();
-    const onVis = () => document.visibilityState === "visible" && void check();
+    } catch (e) {
+      setUpdState(`Nie udało się sprawdzić (${base}): ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, []);
+  checkUpdateRef.current = checkUpdate;
+  useEffect(() => {
+    void checkUpdate();
+    const onVis = () => document.visibilityState === "visible" && void checkUpdate();
     document.addEventListener("visibilitychange", onVis);
-    const h = window.setInterval(check, 6 * 3600_000);
+    const h = window.setInterval(() => void checkUpdate(), 6 * 3600_000);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(h);
     };
-  }, []);
+  }, [checkUpdate]);
   const runUpdate = async () => {
     if (!update) return;
     setUpdating(true);
@@ -873,6 +882,8 @@ export function App() {
 
       <PrototypeDrawer
         appVersion={appVersion}
+        updateState={updState}
+        onCheckUpdate={() => void checkUpdate(true)}
         opened={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         profile={profile}

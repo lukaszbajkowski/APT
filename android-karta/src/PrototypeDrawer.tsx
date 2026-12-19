@@ -36,6 +36,8 @@ export type CardAccessStatus = "valid" | "blocked" | "invalid";
 
 interface PrototypeDrawerProps {
   appVersion?: string | null;
+  updateState?: string;
+  onCheckUpdate?: () => void;
   opened: boolean;
   onClose: () => void;
   profile: CardProfile;
@@ -75,6 +77,8 @@ async function resizePhotoToDataUrl(file: File): Promise<string> {
 
 export function PrototypeDrawer({
   appVersion,
+  updateState,
+  onCheckUpdate,
   opened,
   onClose,
   profile,
@@ -230,6 +234,14 @@ export function PrototypeDrawer({
 
   return (
     <Drawer opened={opened} onClose={onClose} position="bottom" size="88%" title={`APT Karta + NFC · wersja ${appVersion ?? "—"}`}>
+      <Group justify="space-between" wrap="nowrap" mb="md" gap="sm">
+        <Text size="sm" c="dimmed">
+          {updateState || "Aktualizacje sprawdzane przy starcie aplikacji"}
+        </Text>
+        <Button size="xs" variant="default" onClick={onCheckUpdate}>
+          Sprawdź aktualizacje
+        </Button>
+      </Group>
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List grow mb="md">
           <Tabs.Tab value="nfc" leftSection={<IconNfc size={16} />}>

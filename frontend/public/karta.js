@@ -56,42 +56,50 @@
   $("card").setAttribute("aria-label", lab("zoomCard", "Powiększ kartę"));
   $("qrbox").setAttribute("aria-label", lab("zoomCode", "Powiększ kod"));
 
+  var status = who.card_status || "valid";
   function cardNode() {
     var f = document.createDocumentFragment();
-    var head = el("span", "head");
-    head.appendChild(el("span", "kind", lab("kind", "Karta pracownika")));
-    head.appendChild(el("span", "agency", who.agency || ""));
-    var body = el("span", "body");
-    var ph = el("span", "photo");
     if (photo) {
-      var img = el("img");
+      var img = el("img", "ph");
       img.alt = "";
       img.src = photo;
-      ph.appendChild(img);
+      f.appendChild(img);
     } else {
-      ph.setAttribute("aria-hidden", "true");
-      ph.textContent = (who.first_name || " ")[0] + (who.last_name || " ")[0];
+      var ini = el("span", "ini", (who.first_name || " ")[0] + (who.last_name || " ")[0]);
+      ini.setAttribute("aria-hidden", "true");
+      f.appendChild(ini);
     }
-    body.appendChild(ph);
-    var fl = el("span", "fields");
-    [
-      [lab("last", "Nazwisko"), who.last_name],
-      [lab("first", "Imię"), who.first_name],
-      [lab("position", "Stanowisko"), who.position],
-      [lab("department", "Wydział"), who.department],
-      [lab("number", "Nr karty"), who.number, true],
-    ].forEach(function (r) {
-      var x = el("span", "f");
-      x.appendChild(el("span", "k", r[0]));
-      x.appendChild(el("span", r[2] ? "v mono" : "v", r[1] || "—"));
-      fl.appendChild(x);
-    });
-    body.appendChild(fl);
-    f.appendChild(head);
-    f.appendChild(body);
+    f.appendChild(el("span", "scrim"));
+    var tops = el("span", "tops");
+    var net = el("span", "pill warn");
+    net.appendChild(el("i"));
+    net.appendChild(document.createTextNode(lab("noNet", "Brak internetu")));
+    var st = el("span", "pill" + (status === "blocked" ? " warn" : status === "invalid" ? " bad" : ""));
+    st.appendChild(el("i"));
+    st.appendChild(document.createTextNode(lab(status, status === "blocked" ? "Karta zablokowana" : status === "invalid" ? "Karta nieważna" : "Karta ważna")));
+    tops.appendChild(net);
+    tops.appendChild(st);
+    f.appendChild(tops);
+    var id = el("span", "id");
+    id.appendChild(el("span", "org", [who.agency, who.department].filter(Boolean).join(" · ") || lab("kind", "Karta pracownika")));
+    id.appendChild(el("span", "nm", (who.first_name || "") + " " + (who.last_name || "")));
+    var sub = el("span", "sub");
+    sub.appendChild(el("span", "", who.position || ""));
+    sub.appendChild(el("span", "mono", "Nr " + (who.number || "")));
+    id.appendChild(sub);
+    f.appendChild(id);
     return f;
   }
+  $("card").classList.add("pass");
   $("card").appendChild(cardNode());
+  if (status !== "valid") {
+    $("off").hidden = false;
+    $("offT").textContent = lab(status, status === "blocked" ? "Karta zablokowana" : "Karta nieważna");
+    $("offD").textContent = lab(status + "Text", "");
+    ["qrbox", "left", "hint"].forEach(function (i) { $(i).hidden = true; });
+    document.querySelector(".bar").hidden = true;
+    $("state").textContent = lab("noNet", "Brak internetu");
+  }
 
   function base32(b) {
     var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits = 0, val = 0, out = "";
@@ -166,7 +174,7 @@
       tap.appendChild(l);
       if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
     } else {
-      var c = el("span", "card");
+      var c = el("span", "card pass");
       c.appendChild(cardNode());
       tap.appendChild(c);
     }
@@ -183,7 +191,7 @@
     (was === "code" ? $("qrbox") : $("card")).focus();
   }
   $("card").addEventListener("click", function () { open("card"); });
-  $("qrbox").addEventListener("click", function () { if (code) open("code"); });
+  $("qrbox").addEventListener("click", function () { if (code && status === "valid") open("code"); });
   $("ztap").addEventListener("click", close);
   $("zclose").addEventListener("click", close);
   document.addEventListener("keydown", function (e) {

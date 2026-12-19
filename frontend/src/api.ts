@@ -98,6 +98,8 @@ export type EmployeeStatus = "active" | "terminated";
 
 export interface Employee {
   id: number;
+  /** czasowa blokada karty w aplikacji (kadry) */
+  card_blocked?: boolean;
   contact_phone?: string | null;
   contact_email?: string | null;
   contact_phone_verified?: boolean;
@@ -644,6 +646,8 @@ export const ACTION_LABELS: Record<string, string> = {
   cards_printed: "Druk kart",
   card_printed: "Druk karty",
   card_scanned: "Skanowanie karty",
+  card_blocked: "Blokada karty",
+  card_unblocked: "Odblokowanie karty",
   password_reset_requested: "Prośba o reset hasła e-mailem",
   password_set_by_link: "Ustawienie hasła przez link z e-maila",
   password_link_sent: "Wysłanie linku do ustawienia hasła",

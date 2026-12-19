@@ -32,6 +32,8 @@ import {
   IconMessage,
   IconPhone,
   IconPrinter,
+  IconLock,
+  IconLockOpen,
   IconAlertTriangle,
   IconChevronRight,
 } from "@tabler/icons-react";
@@ -208,6 +210,17 @@ export function EmployeeProfilePage() {
     qc.invalidateQueries({ queryKey: ["employee-history", id] });
   };
 
+  const cardBlock = useMutation({
+    mutationFn: (blocked: boolean) => api<Employee>(`/employees/${id}/card-block`, { method: "POST", body: { blocked } }),
+    onSuccess: (e) => {
+      refresh(e);
+      notifications.show({
+        color: "green",
+        message: e.card_blocked ? "Karta zablokowana – skaner nie przyjmie kodu z aplikacji." : "Karta odblokowana.",
+      });
+    },
+    onError: (err) => notifications.show({ color: "red", message: errorText(err) }),
+  });
   const terminate = useMutation({
     mutationFn: () =>
       api<Employee>(`/employees/${id}/terminate`, { method: "POST", body: { termination_date: terminationDate } }),
@@ -408,6 +421,12 @@ export function EmployeeProfilePage() {
       });
     if (canEdit)
       moreActions.push({ label: "Drukuj kartę", description: "Zapas dla osoby bez telefonu.", icon: <IconPrinter size={20} />, onClick: () => setPrintOpen(true) });
+    if (staff && e.status === "active")
+      moreActions.push(
+        e.card_blocked
+          ? { label: "Odblokuj kartę", icon: <IconLockOpen size={20} />, onClick: () => cardBlock.mutate(false) }
+          : { label: "Zablokuj kartę", description: "Czasowo, np. na urlop – skaner nie przyjmie kodu.", icon: <IconLock size={20} />, onClick: () => cardBlock.mutate(true) },
+      );
     if (staff && e.status === "active")
       moreActions.push({ label: "Przenieś do archiwum", description: "Zwolnienie – utworzy checklistę odejścia.", icon: <IconArchive size={20} />, onClick: () => setTerminateOpen(true) });
     if (staff && e.status !== "active") {
@@ -692,6 +711,16 @@ export function EmployeeProfilePage() {
                     Drukuj kartę (zapas dla osoby bez telefonu)
                   </Menu.Item>
                 )}
+                {e.status === "active" &&
+                  (e.card_blocked ? (
+                    <Menu.Item leftSection={<IconLockOpen size={16} />} onClick={() => cardBlock.mutate(false)}>
+                      Odblokuj kartę
+                    </Menu.Item>
+                  ) : (
+                    <Menu.Item leftSection={<IconLock size={16} />} onClick={() => cardBlock.mutate(true)}>
+                      Zablokuj kartę (czasowo, np. urlop)
+                    </Menu.Item>
+                  ))}
                 {e.status === "active" ? (
                   <Menu.Item leftSection={<IconArchive size={16} />} onClick={() => setTerminateOpen(true)}>
                     Przenieś do archiwum (zwolnienie)

@@ -72,6 +72,14 @@ class MyEmployeeOut(BaseModel):
     email: str | None
     email_verified: bool
     has_passkey: bool
+    # karta w aplikacji: valid / blocked (czasowo, przez kadry) / invalid (koniec zatrudnienia)
+    card_status: str
+
+
+def card_status(e: Employee) -> str:
+    if e.status.value == "terminated":
+        return "invalid"
+    return "blocked" if e.card_blocked else "valid"
 
 
 class CardKeyOut(BaseModel):
@@ -128,6 +136,7 @@ def my_employee(ctx: Auth, db: DbSession) -> MyEmployeeOut:
         hire_date=e.hire_date.isoformat() if e.hire_date else None,
         termination_date=e.termination_date.isoformat() if e.termination_date else None,
         status=e.status.value,
+        card_status=card_status(e),
         has_photo=e.photo is not None,
         photo_version=str(e.photo.id) if e.photo else None,
         phone=contacts.get_phone(e, False)[0],

@@ -456,6 +456,16 @@ def test_virtual_card_code(hr, client, make_user):
     other = TestClient(client.app)
     login(other, "kier")
     assert other.get(f"/api/employees/by-card-code/{code(w)}").status_code == 410
+    # blokada karty: tylko kadry; skaner odrzuca kod, pracownik widzi stan „blocked”
+    assert emp.get("/api/me/employee").json()["card_status"] == "valid"
+    assert other.post(f"/api/employees/{e['id']}/card-block", json={"blocked": True}).status_code == 403
+    assert (
+        hr.post(f"/api/employees/{e['id']}/card-block", json={"blocked": True}).json()["card_blocked"] is True
+    )
+    assert hr.get(f"/api/employees/by-card-code/{code(w)}").status_code == 423
+    assert emp.get("/api/me/employee").json()["card_status"] == "blocked"
+    hr.post(f"/api/employees/{e['id']}/card-block", json={"blocked": False})
+    assert hr.get(f"/api/employees/by-card-code/{code(w)}").status_code == 200
     # zwolniony: bez klucza i bez ważnego kodu
     with SessionLocal() as db:
         from app.models import EmployeeStatus
@@ -464,3 +474,4 @@ def test_virtual_card_code(hr, client, make_user):
         db.commit()
     assert hr.get(f"/api/employees/by-card-code/{code(w)}").status_code == 410
     assert emp.get("/api/me/card-key").status_code == 403
+    assert emp.get("/api/me/employee").json()["card_status"] == "invalid"

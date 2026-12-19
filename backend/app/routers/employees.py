@@ -71,6 +71,7 @@ class EmployeeOut(BaseModel):
     hire_date: date | None
     termination_date: date | None
     status: EmployeeStatus
+    card_blocked: bool = False
     notes: str | None
     has_photo: bool
     photo_version: str | None
@@ -238,6 +239,7 @@ def to_out(e: Employee, user: User, today: date | None = None) -> EmployeeOut:
         hire_date=e.hire_date,
         termination_date=e.termination_date,
         status=e.status,
+        card_blocked=e.card_blocked,
         notes=e.notes if user.role != Role.agency else None,  # uwagi wewnętrzne – nie dla agencji
         has_photo=e.photo is not None,
         photo_version=str(e.photo.id) if e.photo else None,
@@ -705,6 +707,8 @@ def get_by_card_code(code: str, ctx: Auth, request: Request, db: DbSession) -> E
     e = db.scalar(apply_scope(select(Employee).where(Employee.number == number), ctx.user))
     if e is None or e.status.value == "terminated" or not vcard.verify(number, c):
         raise bad
+    if e.card_blocked:
+        raise HTTPException(status.HTTP_423_LOCKED, detail="Karta jest czasowo zablokowana przez kadry.")
     audit(
         db,
         request,
@@ -715,6 +719,41 @@ def get_by_card_code(code: str, ctx: Auth, request: Request, db: DbSession) -> E
         details={"number": format_number(e.number), "source": "app"},
     )
     db.commit()
+    # otwarta karta na telefonie pracownika pokazuje „Karta zeskanowana poprawnie”
+    _live_card(db, e, {"t": "card", "scan": "qr"})
+    return to_out(e, ctx.user)
+
+
+def _live_card(db, e: Employee, event: dict) -> None:
+    from app import live
+
+    for uid in db.scalars(select(User.id).where(User.employee_id == e.id)):
+        live.to_user(uid, event)
+
+
+class CardBlockIn(BaseModel):
+    blocked: bool
+
+
+@router.post("/{employee_id}/card-block", response_model=EmployeeOut)
+def set_card_block(
+    employee_id: int, body: CardBlockIn, ctx: StaffAuth, request: Request, db: DbSession
+) -> EmployeeOut:
+    """Czasowa blokada karty (urlop, decyzja kadr) – kod z aplikacji nie przechodzi przez skaner."""
+    e = get_visible(db, ctx.user, employee_id)
+    if e.card_blocked != body.blocked:
+        e.card_blocked = body.blocked
+        audit(
+            db,
+            request,
+            "card_blocked" if body.blocked else "card_unblocked",
+            user=ctx.user,
+            entity_type="employee",
+            entity_id=e.id,
+            details={"number": format_number(e.number)},
+        )
+        db.commit()
+        _live_card(db, e, {"t": "card", "status": "blocked" if body.blocked else "valid"})
     return to_out(e, ctx.user)
 
 

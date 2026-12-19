@@ -63,15 +63,16 @@ function ScanResult({
   fromApp?: boolean;
 }) {
   const active = employee.status === "active";
+  const blocked = active && !!employee.card_blocked;
   return (
     <div className="ui-scan-res">
       <div className="ui-scan-who">
         <div
           className="ui-acct-state ui-scan-state"
-          data-tone={active ? "ok" : "bad"}
+          data-tone={blocked ? "warn" : active ? "ok" : "bad"}
         >
           <span className="ui-acct-dot" aria-hidden />
-          {active ? "Aktywny pracownik" : "Nieaktywny – archiwum"}
+          {blocked ? "Karta zablokowana przez kadry" : active ? "Aktywny pracownik" : "Nieaktywny – archiwum"}
           {fromApp && " · karta w aplikacji"}
         </div>
         <Group wrap="nowrap" align="center" gap="md">
@@ -153,6 +154,7 @@ export function ScannerPage() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lockedCard, setLockedCard] = useState(false);
   const [loading, setLoading] = useState(false);
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [fromApp, setFromApp] = useState(false);
@@ -218,6 +220,8 @@ export function ScannerPage() {
       });
     } catch (err) {
       setLookupError(errorText(err));
+      const locked = (err as { status?: number })?.status === 423;
+      setLockedCard(locked);
       setSheet(true);
       navigator.vibrate?.([200]);
       setRecent((l) => {
@@ -226,7 +230,7 @@ export function ScannerPage() {
             at: Date.now(),
             name: /^APT2\./i.test(code.trim()) ? "Karta w aplikacji" : `Nr ${code.trim()}`,
             ok: false,
-            note: "Nie rozpoznano",
+            note: locked ? "Zablokowana" : "Nie rozpoznano",
           },
           ...l,
         ];
@@ -421,9 +425,9 @@ export function ScannerPage() {
   );
   const failure = lookupError && (
     <div className="ui-scan-res">
-      <div className="ui-acct-state ui-scan-state" data-tone="bad">
+      <div className="ui-acct-state ui-scan-state" data-tone={lockedCard ? "warn" : "bad"}>
         <span className="ui-acct-dot" aria-hidden />
-        Nie rozpoznano karty
+        {lockedCard ? "Karta zablokowana" : "Nie rozpoznano karty"}
       </div>
       <Text size="sm">{lookupError}</Text>
     </div>

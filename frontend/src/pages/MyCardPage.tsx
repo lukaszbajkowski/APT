@@ -8,6 +8,10 @@ import { PageTitle } from "../components/Mobile";
 import type { MyEmployee } from "../components/MyDataCards";
 import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
+import { reducedMotion } from "../lib/motion";
+import { playChime } from "../lib/sound";
+import { useLive } from "../lib/live";
+import { IconBan, IconCheck, IconLock } from "@tabler/icons-react";
 
 /** Klucz karty w aplikacji – telefon liczy kod sam, więc karta działa też bez zasięgu. */
 interface CardKey {
@@ -79,8 +83,9 @@ export function MyCardPage() {
   useEffect(() => {
     if (!mine.data) return;
     const { number, first_name, last_name, agency, department, position, has_photo, photo_version } = mine.data;
+    const card_status = (mine.data as MyEmployee & { card_status?: string }).card_status ?? "valid";
     try {
-      localStorage.setItem(STORE + "-who", JSON.stringify({ number, first_name, last_name, agency, department, position, has_photo, photo_version }));
+      localStorage.setItem(STORE + "-who", JSON.stringify({ number, first_name, last_name, agency, department, position, has_photo, photo_version, card_status }));
     } catch {
       /* bez zapisu */
     }
@@ -111,6 +116,12 @@ export function MyCardPage() {
           zoomCode: t("Powiększ kod"),
           zoomCard: t("Powiększ kartę"),
           title: t("Moja karta"),
+          valid: t("Karta ważna"),
+          blocked: t("Karta zablokowana"),
+          invalid: t("Karta nieważna"),
+          blockedText: t("Wejście wstrzymane przez kadry, np. na czas urlopu. W razie pytań napisz do kadr."),
+          invalidText: t("Zatrudnienie zakończone – kod do skanera jest wyłączony."),
+          noNet: t("Brak internetu"),
         }),
       );
     } catch {
@@ -304,6 +315,50 @@ export function MyCardPage() {
       delete r.dataset.lock;
     };
   }, [lock, zoom]);
+  const live = useLive();
+  // skan przy wejściu: serwer daje znać przez połączenie na żywo – potwierdzenie na cały ekran
+  const [scan, setScan] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const ev = (e as CustomEvent<{ scan?: string }>).detail;
+      if (!ev?.scan) return;
+      setZoom(null);
+      setScan(new Date().toLocaleTimeString("pl-PL"));
+      navigator.vibrate?.([60, 40, 120]);
+      playChime(0.7);
+    };
+    window.addEventListener("apt-card", on);
+    return () => window.removeEventListener("apt-card", on);
+  }, []);
+  useEffect(() => {
+    if (!scan) return;
+    const h = window.setTimeout(() => setScan(null), 5000);
+    return () => window.clearTimeout(h);
+  }, [scan]);
+  // hologram: odblask na zdjęciu idzie za przechyleniem telefonu (iPhone pyta raz o zgodę – przy pierwszym dotknięciu karty)
+  const [motionAsked, setMotionAsked] = useState(false);
+  const askMotion = () => {
+    if (motionAsked) return;
+    setMotionAsked(true);
+    const D = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    D?.requestPermission?.().catch(() => undefined);
+  };
+  useEffect(() => {
+    if (!phone || reducedMotion()) return;
+    let base: [number, number] | null = null;
+    const on = (e: DeviceOrientationEvent) => {
+      if (e.beta == null || e.gamma == null) return;
+      if (!base) base = [e.beta, e.gamma];
+      const x = Math.max(-1, Math.min(1, (e.gamma - base[1]) / 25));
+      const y = Math.max(-1, Math.min(1, (e.beta - base[0]) / 25));
+      for (const el of document.querySelectorAll<HTMLElement>(".ui-pass")) {
+        el.style.setProperty("--gx", `${50 + x * 40}%`);
+        el.style.setProperty("--gy", `${30 + y * 40}%`);
+      }
+    };
+    window.addEventListener("deviceorientation", on);
+    return () => window.removeEventListener("deviceorientation", on);
+  }, [phone, motionAsked]);
   const d = mine.data ?? (mine.isError ? stored : null);
   const loading = (mine.isLoading && !d) || (keyQ.isLoading && !key);
   const head = phone ? null : <PageTitle title={t("Moja karta")} description={t("Pokaż kod przy skanerze kart.")} />;
@@ -320,66 +375,103 @@ export function MyCardPage() {
     return (
       <Stack gap="md" className="ui-vcard-page">
         {head}
-        <Skeleton className="ui-vcard" h={184} radius="md" />
+        <Skeleton className="ui-vcard" h={232} radius="lg" />
         <Skeleton className="ui-vcard-code" h={268} radius="md" />
       </Stack>
     );
 
-  const field = (label: string, value: string | null, mono = false) => (
-    <div className="ui-vcard-f">
-      <span className="ui-vcard-k">{label}</span>
-      <span className={mono ? "ui-vcard-v ui-mono" : "ui-vcard-v"}>{value || "—"}</span>
-    </div>
+  const status = (d as MyEmployee & { card_status?: string }).card_status ?? "valid";
+  const valid = status === "valid";
+  const online = live.connected || (navigator.onLine && !mine.isError);
+  const clock = new Date(now + (key?.offset ?? 0)).toLocaleTimeString("pl-PL");
+  const statusPill = (
+    <span className="ui-pass-pill" data-tone={valid ? "ok" : status === "blocked" ? "warn" : "bad"}>
+      <i aria-hidden />
+      {valid ? t("Karta ważna") : status === "blocked" ? t("Karta zablokowana") : t("Karta nieważna")}
+    </span>
   );
   const card = (
     <>
-      <span className="ui-vcard-head">
-        <span className="ui-vcard-kind">{t("Karta pracownika")}</span>
-        <span className="ui-vcard-agency">{d.agency ?? ""}</span>
-      </span>
-      <span className="ui-vcard-body">
-        <span className="ui-vcard-photo">
-          {d.has_photo ? <img src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt="" /> : <span aria-hidden>{d.first_name[0]}{d.last_name[0]}</span>}
+      {d.has_photo ? (
+        <img className="ui-pass-photo" src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt="" />
+      ) : (
+        <span className="ui-pass-initials" aria-hidden>
+          {d.first_name[0]}
+          {d.last_name[0]}
         </span>
-        <span className="ui-vcard-fields">
-          {field(t("Nazwisko"), d.last_name)}
-          {field(t("Imię"), d.first_name)}
-          {field(t("Stanowisko"), d.position)}
-          {field(t("Wydział"), d.department)}
-          {field(t("Nr karty"), d.number, true)}
+      )}
+      <span className="ui-pass-glare" aria-hidden />
+      <span className="ui-pass-scrim" aria-hidden />
+      <span className="ui-pass-top">
+        <span className="ui-pass-pill" data-tone={online ? "ok" : "warn"}>
+          <i aria-hidden />
+          {online ? t("Online") : t("Brak internetu")}
+        </span>
+        {statusPill}
+      </span>
+      <span className="ui-pass-id">
+        <span className="ui-pass-org">{[d.agency, d.department].filter(Boolean).join(" · ") || t("Karta pracownika")}</span>
+        <span className="ui-pass-name">
+          {d.first_name} {d.last_name}
+        </span>
+        <span className="ui-pass-sub">
+          <span>{d.position ?? ""}</span>
+          <span className="ui-mono">
+            {t("Nr")} {d.number}
+          </span>
         </span>
       </span>
     </>
   );
-  const countdown = key && (
-    <>
-      <div className="ui-vcard-bar" aria-hidden>
-        <i style={{ width: `${(left / key.window) * 100}%` }} />
-      </div>
-      <span className="ui-vcard-left" aria-live="off">
-        {t("Nowy kod za {s} s", { s: left })}
-      </span>
-    </>
+  const R = 9;
+  const C = 2 * Math.PI * R;
+  const urgent = left <= 10;
+  const ring = key && (
+    <span className="ui-pass-ring" data-urgent={urgent || undefined}>
+      <svg viewBox="0 0 24 24" aria-hidden>
+        <circle cx="12" cy="12" r={R} className="ui-pass-ring-bg" />
+        <circle cx="12" cy="12" r={R} className="ui-pass-ring-arc" strokeDasharray={C} strokeDashoffset={C * (1 - left / key.window)} />
+      </svg>
+      <span aria-live="off">{t("Nowy kod za {s} s", { s: left })}</span>
+    </span>
   );
+  const countdown = ring;
 
   return (
-    <div className="ui-vcard-page" ref={fitRef} style={fit ? { height: fit } : undefined}>
+    <div className="ui-vcard-page" ref={fitRef} style={fit ? { height: fit } : undefined} data-short={fit && fit < 480 ? "" : undefined}>
       {phone ? <h1 className="ui-sr-only">{t("Moja karta")}</h1> : head}
-      <button type="button" ref={cardRef} className="ui-vcard" style={cardZoom < 1 ? { zoom: cardZoom } : undefined} aria-label={t("Powiększ kartę")} onClick={() => setZoom("card")}>
+      <button type="button" ref={cardRef} className="ui-vcard ui-pass" onPointerDown={askMotion} style={cardZoom < 1 ? { zoom: cardZoom } : undefined} aria-label={t("Powiększ kartę")} onClick={() => setZoom("card")}>
         {card}
       </button>
       <section className="ui-vcard-code" aria-label={t("Kod do skanera")}>
-        {key && code ? (
+        {!valid ? (
+          <div className="ui-pass-off" data-tone={status === "blocked" ? "warn" : "bad"}>
+            {status === "blocked" ? <IconLock size={32} aria-hidden /> : <IconBan size={32} aria-hidden />}
+            <strong>{status === "blocked" ? t("Karta jest czasowo zablokowana") : t("Karta jest nieważna")}</strong>
+            <span>
+              {status === "blocked"
+                ? t("Wejście wstrzymane przez kadry, np. na czas urlopu. W razie pytań napisz do kadr.")
+                : t("Zatrudnienie zakończone – kod do skanera jest wyłączony.")}
+            </span>
+          </div>
+        ) : key && code ? (
           <>
             <button type="button" className="ui-vcard-qrbox" aria-label={t("Powiększ kod")} onClick={() => setZoom("code")}>
               <QrSvg value={code} />
             </button>
-            {countdown}
+            {ring}
             <span className="ui-vcard-left ui-vcard-hint">{t("Dotknij kodu, żeby go powiększyć")}</span>
           </>
         ) : (
           <span className="ui-vcard-left">{t("Nie udało się wczytać kodu. Połącz się z internetem i otwórz kartę jeszcze raz.")}</span>
         )}
+        <div className="ui-pass-strip" data-tone={online ? "ok" : "warn"}>
+          <span>
+            <i aria-hidden />
+            {online ? t("Czas zsynchronizowany") : t("Brak internetu – karta działa")}
+          </span>
+          <span className="ui-mono">{clock}</span>
+        </div>
       </section>
       {!phone && <p className="ui-vcard-note">{t("Kod zmienia się co minutę, więc stare zrzuty ekranu nie zadziałają. Karta działa także bez zasięgu.")}</p>}
       <Modal
@@ -400,7 +492,7 @@ export function MyCardPage() {
         )}
         {zoom === "card" && (
           <button type="button" className="ui-vcard-zoom-tap" aria-label={t("Zamknij")} onClick={() => setZoom(null)}>
-            <span className="ui-vcard ui-vcard-big" style={{ transform: `rotate(${big.rotate ? 90 : 0}deg) scale(${big.scale})` }} ref={bigRef}>
+            <span className="ui-vcard ui-pass ui-vcard-big" style={{ transform: `rotate(${big.rotate ? 90 : 0}deg) scale(${big.scale})` }} ref={bigRef}>
               {card}
             </span>
           </button>
@@ -409,6 +501,19 @@ export function MyCardPage() {
           {t("Zamknij")}
         </Button>
       </Modal>
+      {scan && (
+        <button type="button" className="ui-pass-ok" role="status" aria-live="assertive" onClick={() => setScan(null)}>
+          <span className="ui-pass-ok-mark" aria-hidden>
+            <IconCheck size={56} stroke={2.5} />
+          </span>
+          <span className="ui-pass-ok-title">{t("Karta zeskanowana poprawnie")}</span>
+          <span className="ui-pass-ok-desc">{t("Skaner przy wejściu potwierdził Twój kod.")}</span>
+          <span className="ui-pass-ok-who">
+            {d.first_name} {d.last_name} · <span className="ui-mono">{scan}</span>
+          </span>
+          <span className="ui-pass-ok-close">{t("Dotknij, żeby wrócić do karty")}</span>
+        </button>
+      )}
     </div>
   );
 }

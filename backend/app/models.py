@@ -20,6 +20,9 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import (
+    false as sa_false,
+)
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -289,6 +292,10 @@ class Employee(TimestampMixin, Base):
     )
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # czasowa blokada karty (urlop, decyzja kadr): kod z aplikacji nie przechodzi przez skaner
+    card_blocked: Mapped[bool] = mapped_column(
+        Boolean, server_default=sa_false(), default=False, nullable=False
+    )
     sex: Mapped[Sex | None] = mapped_column(
         Enum(Sex, name="employee_sex", values_callable=lambda e: [m.value for m in e])
     )

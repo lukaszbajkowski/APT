@@ -44,6 +44,10 @@ export function useLiveConnection(enabled: boolean, qc: QueryClient, key: string
       else if (ev.t === "msg") {
         qc.invalidateQueries({ predicate: (q) => MSG_KEYS.has(String(q.queryKey[0])) });
         set({ typing: {} }); // wiadomość wysłana – „pisze…” znika
+      } else if (ev.t === "card") {
+        // karta w aplikacji: skan przy wejściu albo zmiana stanu przez kadry
+        if ("status" in ev) qc.invalidateQueries({ queryKey: ["my-employee"] });
+        window.dispatchEvent(new CustomEvent("apt-card", { detail: ev }));
       } else if (ev.t === "presence") set({ staffOnline: !!ev.staff });
       else if (ev.t === "typing" && ev.thread) {
         const id = ev.thread;

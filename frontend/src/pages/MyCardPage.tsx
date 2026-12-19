@@ -276,28 +276,12 @@ export function MyCardPage() {
       /* bez zapisu */
     }
   }, [appQ.data, appUrl]);
-  const [noApp, setNoApp] = useState(() => {
-    try {
-      if (new URLSearchParams(location.search).has("bez-aplikacji")) {
-        localStorage.setItem("apt-app-missing", "1");
-        return true;
-      }
-      return localStorage.getItem("apt-app-missing") === "1";
-    } catch {
-      return false;
-    }
-  });
+  // prośba o instalację tylko zaraz po nieudanym otwarciu aplikacji (Chrome wrócił z ?bez-aplikacji=1) – bez zapamiętywania
+  const [noApp, setNoApp] = useState(() => new URLSearchParams(location.search).has("bez-aplikacji"));
   const openApp = () => {
     // telefon przeszedł do aplikacji – jest zainstalowana
     const onHide = () => {
-      if (document.hidden) {
-        try {
-          localStorage.removeItem("apt-app-missing");
-        } catch {
-          /* bez zapisu */
-        }
-        setNoApp(false);
-      }
+      if (document.hidden) setNoApp(false);
     };
     document.addEventListener("visibilitychange", onHide);
     window.setTimeout(() => document.removeEventListener("visibilitychange", onHide), 3000);

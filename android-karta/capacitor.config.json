@@ -1,0 +1,8 @@
+{
+  "appId": "pl.apt.karta.proto",
+  "appName": "APT Karta",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

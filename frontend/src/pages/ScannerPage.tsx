@@ -16,6 +16,7 @@ import {
   IconCamera,
   IconChevronLeft,
   IconKeyboard,
+  IconNfc,
   IconScan,
   IconUser,
 } from "@tabler/icons-react";
@@ -395,6 +396,62 @@ export function ScannerPage() {
       </Text>
     </Box>
   );
+  // NFC (Chrome na Androidzie): telefon z aplikacją „APT Karta” nadaje ten sam kod co QR – odczyt jak skan kodu
+  const nfcOk = typeof window !== "undefined" && "NDEFReader" in window;
+  const [nfc, setNfc] = useState<"off" | "on" | "error">("off");
+  const nfcStop = useRef<AbortController | null>(null);
+  useEffect(() => () => nfcStop.current?.abort(), []);
+  const startNfc = async () => {
+    if (nfc === "on") {
+      nfcStop.current?.abort();
+      setNfc("off");
+      return;
+    }
+    try {
+      const ctrl = new AbortController();
+      nfcStop.current = ctrl;
+      type Rec = { recordType: string; data?: DataView; encoding?: string };
+      const Reader = (window as unknown as { NDEFReader: new () => {
+        scan: (o: { signal: AbortSignal }) => Promise<void>;
+        onreading: ((e: { message: { records: Rec[] } }) => void) | null;
+        onreadingerror: (() => void) | null;
+      } }).NDEFReader;
+      const r = new Reader();
+      let last = "";
+      let lastAt = 0;
+      r.onreading = (e) => {
+        for (const rec of e.message.records) {
+          if (rec.recordType !== "text" || !rec.data) continue;
+          const text = new TextDecoder(rec.encoding || "utf-8").decode(rec.data).trim();
+          if (!text) continue;
+          if (text === last && Date.now() - lastAt < 3000) return;
+          last = text;
+          lastAt = Date.now();
+          lookup(text);
+          return;
+        }
+      };
+      r.onreadingerror = () => setNfc("error");
+      await r.scan({ signal: ctrl.signal });
+      setNfc("on");
+    } catch {
+      setNfc("error");
+    }
+  };
+  const nfcBlock = nfcOk && (
+    <Stack gap={4} align="flex-start">
+      <Button variant="default" leftSection={<IconNfc size={18} />} onClick={startNfc}>
+        {nfc === "on" ? "Zatrzymaj odczyt NFC" : "Czytaj NFC"}
+      </Button>
+      <Text size="xs" c="dimmed" role="status" aria-live="polite">
+        {nfc === "on"
+          ? "Przyłóż telefon pracownika z aplikacją APT Karta do tyłu tego telefonu."
+          : nfc === "error"
+            ? "Nie udało się włączyć NFC. Sprawdź, czy NFC jest włączone w ustawieniach telefonu."
+            : "Odczyt karty z telefonu pracownika przez NFC."}
+      </Text>
+    </Stack>
+  );
   const manualForm = (
     <form onSubmit={submitManual} className="ui-scan-manual">
       <Group align="flex-end" gap="xs" wrap="nowrap">
@@ -421,6 +478,7 @@ export function ScannerPage() {
           Czytnik kodów podłączony do komputera wpisze numer sam.
         </Text>
       )}
+      {nfcBlock && <div style={{ marginTop: "var(--s-3)" }}>{nfcBlock}</div>}
     </form>
   );
   const failure = lookupError && (

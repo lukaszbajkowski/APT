@@ -255,6 +255,21 @@ export function MyCardPage() {
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, [phone, mine.data, keyQ.data]);
+  // Android: aplikacja „APT Karta” (NFC) dostaje klucz karty i dane z tego ekranu – potem nadaje kod przez NFC także bez internetu
+  const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const pairLink = () => {
+    let who: unknown = null;
+    let photo: string | null = null;
+    try {
+      who = JSON.parse(localStorage.getItem(STORE + "-who") || "null");
+      photo = localStorage.getItem(STORE + "-photo");
+    } catch {
+      /* bez zapisu */
+    }
+    const json = JSON.stringify({ key: keyQ.data, who, photo });
+    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return `aptkarta://pair?d=${b64}`;
+  };
   // powiększony kod: ekran nie gaśnie (Wake Lock), tło białe na całym ekranie
   useEffect(() => {
     if (zoom !== "code" || !("wakeLock" in navigator)) return;
@@ -481,6 +496,11 @@ export function MyCardPage() {
                 <IconQrcode size={15} aria-hidden />
                 {t("Kod QR do skanera")}
               </span>
+              {android && valid && keyQ.data && (
+                <a className="pv-qr-token pv-qr-pair" href={pairLink()}>
+                  {t("Połącz z aplikacją NFC")}
+                </a>
+              )}
               <span className="pv-qr-token">{valid ? (code ?? "—") : status === "blocked" ? t("ZABLOKOWANA") : t("NIEWAŻNA")}</span>
             </div>
             {!valid ? (

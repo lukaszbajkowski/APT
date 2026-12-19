@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wizualizacja telefonu (9:19) — Aktualny projekt APK</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.45); opacity: 0.35; }
+    }
+    .pulse-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+
+    /* Świetlista obwódka wokół ikony NFC */
+    @keyframes orbitSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .nfc-orbit-ring {
+      background: conic-gradient(from 0deg, transparent 0deg, transparent 245deg, #10b981 315deg, #6ee7b7 360deg);
+      animation: orbitSpin 2.5s linear infinite;
+    }
+
+    @keyframes nfcSweep {
+      0% { transform: translateX(-140%); }
+      100% { transform: translateX(260%); }
+    }
+    .nfc-sweep { animation: nfcSweep 3.8s ease-in-out infinite; }
+
+    @keyframes cardShimmer {
+      0% { transform: translateX(-150%) skewX(-18deg); opacity: 0; }
+      35% { opacity: 0.24; }
+      65% { opacity: 0.24; }
+      100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+    }
+    .card-shimmer { animation: cardShimmer 5s ease-in-out infinite; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) scale(1.02); }
+      50% { transform: translateY(-5px) scale(1.045); }
+    }
+    .float-slow { animation: floatSlow 6s ease-in-out infinite; }
+
+    @keyframes barGlow {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .bar-live {
+      background: linear-gradient(90deg, #059669 0%, #34d399 45%, #059669 90%);
+      background-size: 200% 100%;
+      animation: barGlow 2.2s linear infinite;
+    }
+
+    @keyframes secTick {
+      0% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .sec-tick { display: inline-block; animation: secTick 0.25s ease-out; }
+
+    @keyframes qrRefresh {
+      0% { transform: scale(0.86) rotate(-3deg); opacity: 0.35; }
+      65% { transform: scale(1.04) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .qr-refresh { animation: qrRefresh 0.42s cubic-bezier(.34, 1.56, .64, 1); }
+
+    @keyframes successBgIn {
+      0% { opacity: 0; transform: scale(1.06); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .success-bg-in { animation: successBgIn 0.26s cubic-bezier(.22, 1, .36, 1); }
+
+    @keyframes circlePop {
+      0% { opacity: 0; transform: scale(0.3); }
+      70% { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .circle-pop { animation: circlePop 0.42s cubic-bezier(.34, 1.56, .64, 1); }
+
+    @keyframes checkDraw {
+      0% { stroke-dashoffset: 48; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .check-draw {
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: checkDraw 0.36s 0.16s ease-out forwards;
+    }
+
+    @keyframes successCardUp {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .success-card-up {
+      opacity: 0;
+      animation: successCardUp 0.38s 0.18s cubic-bezier(.22, 1, .36, 1) forwards;
+    }
+
+    @keyframes ringExpand {
+      0% { transform: scale(0.85); opacity: 0.78; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .ring-expand-1 { animation: ringExpand 1.4s ease-out infinite; }
+    .ring-expand-2 { animation: ringExpand 1.4s ease-out 0.5s infinite; }
+
+    @keyframes burstDot {
+      0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+    }
+    .burst-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #a7f3d0;
+      animation: burstDot 0.75s cubic-bezier(.16, 1, .3, 1) forwards;
+    }
+
+    @keyframes zoomIn {
+      0% { opacity: 0; transform: scale(0.93); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .zoom-in { animation: zoomIn 0.24s cubic-bezier(.22, 1, .36, 1); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-4xl mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+
+    <!-- Panel sterowania wizualizacją -->
+    <div class="w-full lg:w-76 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-4">
+      <div>
+        <h1 class="text-base font-bold">Aktualny projekt APK (360 × 760)</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          Zsynchronizowana z APK: 3 stany karty (<b>Ważna</b>, <b>Zablokowana</b>, <b>Nieważna</b>) oraz animacja zbliżenia karty do czytnika NFC zamiast fal Wi-Fi.
+        </p>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <div class="font-semibold text-[var(--muted-foreground)]">Symulacja zdarzeń</div>
+        <button id="btnScanNfc" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer hover:opacity-90">
+          Symuluj udany skan NFC
+        </button>
+        <button id="btnScanQr" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 text-white font-semibold cursor-pointer hover:opacity-90">
+          Symuluj udany skan kodu QR
+        </button>
+        <button id="btnRefreshQr" type="button" class="w-full py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] font-semibold cursor-pointer hover:opacity-90">
+          Przelicz nowy kod QR (animacja)
+        </button>
+
+        <div class="font-semibold text-[var(--muted-foreground)] pt-2">Status karty</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-st="valid" type="button" class="st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer bg-emerald-600 text-white">
+            Ważna
+          </button>
+          <button data-st="blocked" type="button" class="st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer border border-[var(--border)] bg-[var(--content)]">
+            Zablokowana
+          </button>
+          <button data-st="invalid" type="button" class="st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer border border-[var(--border)] bg-[var(--content)]">
+            Nieważna
+          </button>
+        </div>
+
+        <div class="font-semibold text-[var(--muted-foreground)] pt-2">Warunki telefonu</div>
+        <button id="btnNetwork" type="button" class="w-full py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] font-semibold cursor-pointer hover:opacity-90">
+          Sieć: Online (czas zsynchronizowany)
+        </button>
+        <button id="btnNfc" type="button" class="w-full py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] font-semibold cursor-pointer hover:opacity-90">
+          NFC w Androidzie: Włączone
+        </button>
+        <button id="btnTheme" type="button" class="w-full py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] font-semibold cursor-pointer hover:opacity-90">
+          Motyw arkusza: Jasny
+        </button>
+        <button id="btnPhoto" type="button" class="w-full py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] font-semibold cursor-pointer hover:opacity-90">
+          Zdjęcie: Portret przykładowy
+        </button>
+        <button id="btnZoomQr" type="button" class="w-full py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] font-semibold cursor-pointer hover:opacity-90">
+          Podgląd powiększonego QR
+        </button>
+      </div>
+    </div>
+
+    <!-- RAMKA TELEFONU 360x760 -->
+    <div class="relative w-[360px] h-[760px] rounded-[42px] border-[8px] border-stone-800 shadow-2xl overflow-hidden bg-slate-950 flex flex-col flex-none">
+
+      <!-- GÓRA: SZTYWNA WYSOKOŚĆ 312px -->
+      <div id="heroZone" class="relative h-[312px] flex-none flex flex-col justify-between text-white overflow-hidden" style="perspective: 900px;">
+        <div id="heroTilt" class="absolute inset-0 transition-transform duration-150 ease-out bg-gradient-to-br from-slate-700 via-slate-800 to-slate-950">
+          <div id="portraitWrap" class="absolute inset-0 transition-opacity duration-500 opacity-100">
+            <svg viewBox="0 0 360 360" class="w-full h-full object-cover float-slow" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1e3a5f"/>
+                  <stop offset="55%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+                <radialGradient id="glow" cx="50%" cy="38%" r="55%">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+                  <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="360" height="360" fill="url(#bgGrad)"/>
+              <rect width="360" height="360" fill="url(#glow)"/>
+              <circle cx="180" cy="136" r="52" fill="#cbd5e1" fill-opacity="0.9"/>
+              <path d="M76 340 C76 250, 122 214, 180 214 C238 214, 284 250, 284 340 Z" fill="#94a3b8" fill-opacity="0.82"/>
+            </svg>
+          </div>
+          <div id="initialsWrap" class="absolute inset-0 transition-opacity duration-500 opacity-0 flex items-center justify-center bg-gradient-to-br from-indigo-700 via-slate-800 to-slate-950">
+            <span class="text-6xl font-black tracking-tight text-white/30">JT</span>
+          </div>
+
+          <div id="holoGlare" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-200" style="background:radial-gradient(circle 140px at 50% 50%, rgba(255,255,255,0.24), transparent 70%);"></div>
+          <div class="card-shimmer absolute inset-y-0 w-28 bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/25 to-slate-950/50"></div>
+        </div>
+
+        <!-- Pasek statusu + górne pille -->
+        <div class="relative z-10 px-4 pt-3 space-y-2.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-white/90 px-1 h-5">
+            <span id="topClock">20:30</span>
+            <div class="w-16 h-4 rounded-full bg-black/75"></div>
+            <span id="statusNetLabel" class="font-bold">Online</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 h-8">
+            <span id="offlineBadge" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 h-8 rounded-full border transition-colors">
+              <span id="offlineDot" class="w-2 h-2 rounded-full"></span>
+              <span id="offlineText">Online</span>
+            </span>
+
+            <div class="flex items-center gap-1.5 h-8">
+              <span id="validPill" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 h-8 rounded-full shadow transition-colors">
+                <span id="validDot" class="w-2 h-2 rounded-full pulse-dot"></span>
+                <span id="validText">Karta ważna</span>
+              </span>
+              <button type="button" class="w-8 h-8 rounded-full bg-black/50 backdrop-blur border border-white/20 flex items-center justify-center text-xs font-bold" title="Ustawienia">
+                ⚙
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dane pracownika -->
+        <div class="relative z-10 px-5 pb-7 space-y-1">
+          <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
+            <span>Złoty Indyk</span>
+            <span>·</span>
+            <span>Ubój</span>
+          </div>
+          <div class="text-3xl font-black leading-tight tracking-tight">Jan Testowy</div>
+          <div class="flex items-center justify-between text-sm text-slate-200/90 pt-0.5">
+            <span>Prace pomocnicze</span>
+            <span class="font-mono font-bold text-white bg-black/40 px-2 py-0.5 rounded-lg border border-white/15">Nr 000001</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DÓŁ: SZTYWNA WYSOKOŚĆ -->
+      <div id="sheet" class="relative z-10 -mt-5 h-[452px] flex-none rounded-t-[30px] px-4 pt-3 pb-4 shadow-[0_-10px_30px_rgba(0,0,0,0.35)] flex flex-col justify-between transition-colors" style="background:#ffffff;color:#0f172a;">
+        <div class="w-10 h-1 rounded-full bg-slate-400/40 mx-auto flex-none"></div>
+
+        <!-- STREFA NFC Z ANIMACJĄ ZBLIŻENIA KARTY -->
+        <div id="nfcPanel" class="relative overflow-hidden h-[76px] flex-none rounded-2xl px-3 flex items-center justify-between gap-2.5 border transition-colors">
+          <div id="nfcSweepBar" class="nfc-sweep absolute inset-y-0 w-20 bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none"></div>
+          <div class="flex items-center gap-3 min-w-0 flex-1 relative z-10">
+            <div id="nfcIconWrap" class="relative w-10 h-10 rounded-xl p-[2px] overflow-hidden flex items-center justify-center flex-none">
+              <span id="nfcOrbitRing" class="nfc-orbit-ring absolute inset-[-8px]"></span>
+              <div id="nfcOrbitInner" class="relative z-10 w-full h-full rounded-[10px] flex items-center justify-center">
+                <!-- Ikona kłódki (zablokowana) -->
+                <svg id="nfcLockIcon" viewBox="0 0 24 24" class="hidden w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                </svg>
+
+                <!-- Ikona zakazu (nieważna) -->
+                <svg id="nfcBanIcon" viewBox="0 0 24 24" class="hidden w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/>
+                </svg>
+
+                <!-- Ikona IconNfc -->
+                <svg id="nfcTapIcon" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 20a3 3 0 0 1 -3 -3v-11l5 5"/><path d="M13 4a3 3 0 0 1 3 3v11l-5 -5"/><path d="M4 4m0 3a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="nfcHead" class="text-sm font-extrabold leading-tight">Zbliż do czytnika NFC</div>
+              <div id="nfcSub" class="text-xs leading-tight opacity-90 mt-0.5">Działa także bez internetu</div>
+            </div>
+          </div>
+          <span id="nfcBadge" class="relative z-10 text-xs font-bold px-2.5 py-1.5 rounded-xl flex-none">Gotowe</span>
+        </div>
+
+        <!-- STREFA QR -->
+        <div id="qrBoxOuter" class="h-[314px] flex-none rounded-2xl border p-3 flex flex-col items-center justify-between transition-colors">
+          <div class="w-full flex items-center justify-between text-xs gap-2 h-6 flex-none">
+            <span class="font-bold uppercase tracking-wider opacity-70">Kod QR do skanera</span>
+            <span id="codeMain" class="font-mono font-bold px-2 py-0.5 rounded-md bg-slate-500/15">APT2.1.75UCQ6GH</span>
+          </div>
+
+          <!-- Widok ważnej karty -->
+          <div id="qrActiveBody" class="w-full flex-1 flex flex-col items-center justify-between py-1">
+            <button id="qrTap" type="button" class="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm cursor-pointer active:scale-95 transition-transform flex-none">
+              <div id="qrMain" class="w-36 h-36"></div>
+            </button>
+
+            <div class="w-full space-y-1.5 flex flex-col items-center flex-none">
+              <div id="qrRingPill" class="w-full h-6 px-1 flex items-center justify-between gap-2 text-xs">
+                <span class="opacity-80">Dotknij kodu, aby powiększyć</span>
+                <span class="inline-flex items-center gap-1.5 font-mono font-extrabold flex-none">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5 -rotate-90">
+                    <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(148,163,184,0.32)" stroke-width="3"/>
+                    <circle id="ringArcMain" cx="12" cy="12" r="9" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.55" stroke-dashoffset="14" style="transition:stroke-dashoffset 0.7s linear,stroke 0.25s ease"/>
+                  </svg>
+                  <b id="secMain" class="sec">45</b>s
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Widok karty zablokowanej / nieważnej -->
+          <div id="qrBlockedBody" class="hidden w-full flex-1 flex items-center justify-center">
+            <div id="qrBlockedBox" class="w-full rounded-2xl border border-dashed p-4 text-center space-y-1.5">
+              <div id="qrBlockedTitle" class="text-sm font-extrabold">Karta jest czasowo zablokowana</div>
+              <div id="qrBlockedDesc" class="text-xs opacity-85">Wejście wstrzymane (np. urlop lub decyzja kadr).</div>
+            </div>
+          </div>
+
+          <!-- PASEK OPCJI A -->
+          <div id="connStrip" class="w-full h-[38px] flex-none rounded-xl px-2.5 pl-3 flex items-center justify-between gap-2 text-xs font-bold border transition-colors">
+            <span class="flex items-center gap-2 min-w-0">
+              <span id="connDot" class="w-2 h-2 rounded-full flex-none pulse-dot"></span>
+              <span id="connLabel">Czas zsynchronizowany</span>
+            </span>
+            <span id="connChip" class="font-mono tabular-nums text-xs font-bold px-2 py-0.5 rounded-lg border flex-none">20:30:15</span>
+          </div>
+        </div>
+
+        <div class="w-28 h-1 rounded-full bg-slate-400/40 mx-auto flex-none"></div>
+      </div>
+
+      <!-- POWIĘKSZONY QR -->
+      <div id="qrZoomOverlay" class="hidden zoom-in absolute inset-0 z-30 bg-white text-slate-900 flex flex-col items-center justify-between p-6">
+        <div class="w-full flex items-center justify-between text-xs font-semibold text-slate-500 pt-2">
+          <span>Pełna jasność ekranu</span>
+          <span class="font-mono font-bold text-slate-900">Nr 000001</span>
+        </div>
+        <div class="flex flex-col items-center gap-4">
+          <div id="qrZoomSlot" class="w-72 h-72"></div>
+          <div class="w-64 h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 flex items-center justify-between gap-2 text-xs">
+            <span id="codeZoom" class="font-mono font-bold text-slate-900">APT2.1.75UCQ6GH</span>
+            <span class="inline-flex items-center gap-1.5 font-mono font-extrabold text-slate-900">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 -rotate-90">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(148,163,184,0.35)" stroke-width="3"/>
+                <circle id="ringArcZoom" cx="12" cy="12" r="9" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.55" stroke-dashoffset="14" style="transition:stroke-dashoffset 0.7s linear,stroke 0.25s ease"/>
+              </svg>
+              <span class="sec">45</span>s
+            </span>
+          </div>
+        </div>
+        <button id="closeZoomBtn" type="button" class="w-full py-3 rounded-2xl bg-slate-100 text-slate-900 font-bold text-sm cursor-pointer active:scale-95 transition-transform">
+          Zamknij
+        </button>
+      </div>
+
+      <!-- EKRAN SUKCESU SKANOWANIA -->
+      <div id="scanSuccessOverlay" class="hidden success-bg-in absolute inset-0 z-40 flex flex-col justify-between p-5 text-white cursor-pointer overflow-hidden" style="background:linear-gradient(180deg,#064e3b 0%,#047857 52%,#022c22 100%);">
+        <div class="pt-4 flex items-center justify-between text-xs font-semibold text-emerald-100 relative z-10">
+          <span id="succChannelBadge" class="px-3 py-1 rounded-full bg-white/15 border border-white/25 font-bold">
+            Odczyt przez NFC
+          </span>
+          <span id="succTime" class="font-mono">20:30:15</span>
+        </div>
+
+        <div class="flex flex-col items-center text-center gap-4 my-auto relative z-10">
+          <div id="burstAnchor" class="relative w-24 h-24 rounded-full bg-white text-emerald-700 flex items-center justify-center shadow-2xl circle-pop">
+            <span class="ring-expand-1 absolute inset-0 rounded-full border-4 border-white/60"></span>
+            <span class="ring-expand-2 absolute inset-0 rounded-full border-4 border-white/40"></span>
+            <svg viewBox="0 0 36 36" class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+              <path class="check-draw" d="M8 19l7 7 13-14"/>
+            </svg>
+          </div>
+
+          <div class="space-y-1 success-card-up">
+            <div class="text-2xl font-black tracking-tight">Karta zeskanowana poprawnie</div>
+            <div id="succDesc" class="text-sm text-emerald-100">Czytnik przyjął kod karty pracownika</div>
+          </div>
+
+          <div class="w-full rounded-2xl bg-black/25 border border-white/20 p-3.5 flex items-center gap-3 text-left success-card-up">
+            <div class="w-12 h-14 rounded-xl bg-white/20 border border-white/40 flex items-center justify-center text-base font-extrabold flex-none">
+              JT
+            </div>
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="text-base font-bold leading-tight">Jan Testowy</div>
+              <div class="text-xs text-emerald-100/90">Złoty Indyk · Ubój</div>
+              <div id="succCode" class="text-xs font-mono text-emerald-200">Nr 000001 · APT2.1.75UCQ6GH</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pb-3 space-y-2 text-center success-card-up relative z-10">
+          <div class="w-full py-3 rounded-2xl bg-white text-emerald-900 font-extrabold text-sm shadow active:scale-95 transition-transform">
+            Wróć do karty
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function makeQrSvg(seed) {
+      const n = 17;
+      let r = "";
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          const tl = x < 5 && y < 5, tr = x >= n - 5 && y < 5, bl = x < 5 && y >= n - 5;
+          let on = false;
+          if (tl || tr || bl) {
+            const lx = tr ? x - (n - 5) : x;
+            const ly = bl ? y - (n - 5) : y;
+            on = lx === 0 || lx === 4 || ly === 0 || ly === 4 || (lx === 2 && ly === 2);
+          } else {
+            on = ((x * (5 + seed) + y * (11 + seed) + x * y) % 3) !== 0;
+          }
+          if (on) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="#0f172a"/>`;
+        }
+      }
+      return `<svg viewBox="0 0 ${n} ${n}" class="w-full h-full" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#FFFFFF"/>${r}</svg>`;
+    }
+
+    let seed = 2;
+    const sampleCodes = ["APT2.1.75UCQ6GH", "APT2.1.K9M4P2VX", "APT2.1.W3R8T6BN"];
+    const qrMain = document.getElementById("qrMain");
+    const qrZoomSlot = document.getElementById("qrZoomSlot");
+    function renderQr(animate) {
+      const svg = makeQrSvg(seed);
+      qrMain.innerHTML = svg;
+      qrZoomSlot.innerHTML = svg;
+      const code = sampleCodes[seed % sampleCodes.length];
+      document.getElementById("codeMain").textContent = cardStatus === "valid" ? code : cardStatus === "blocked" ? "ZABLOKOWANA" : "NIEWAŻNA";
+      document.getElementById("codeZoom").textContent = code;
+      document.getElementById("succCode").textContent = "Nr 000001 · " + code;
+      if (animate) {
+        qrMain.classList.remove("qr-refresh");
+        void qrMain.offsetWidth;
+        qrMain.classList.add("qr-refresh");
+      }
+    }
+
+    const heroZone = document.getElementById("heroZone");
+    const heroTilt = document.getElementById("heroTilt");
+    const holoGlare = document.getElementById("holoGlare");
+    heroZone.addEventListener("pointermove", (e) => {
+      const rect = heroZone.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const rx = (0.5 - py) * 7;
+      const ry = (px - 0.5) * 9;
+      heroTilt.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale(1.03)`;
+      holoGlare.style.opacity = "1";
+      holoGlare.style.background = `radial-gradient(circle 150px at ${px * 100}% ${py * 100}%, rgba(255,255,255,0.28), transparent 70%)`;
+    });
+    heroZone.addEventListener("pointerleave", () => {
+      heroTilt.style.transform = "rotateX(0deg) rotateY(0deg) scale(1)";
+      holoGlare.style.opacity = "0";
+    });
+
+    let dark = false;
+    let showPhoto = true;
+    let nfcOn = true;
+    let isOffline = false;
+    let cardStatus = "valid";
+
+    const sheet = document.getElementById("sheet");
+    const qrBoxOuter = document.getElementById("qrBoxOuter");
+    const nfcPanel = document.getElementById("nfcPanel");
+    const nfcIconWrap = document.getElementById("nfcIconWrap");
+    const nfcOrbitRing = document.getElementById("nfcOrbitRing");
+    const nfcOrbitInner = document.getElementById("nfcOrbitInner");
+    const nfcLockIcon = document.getElementById("nfcLockIcon");
+    const nfcBanIcon = document.getElementById("nfcBanIcon");
+    const nfcTapIcon = document.getElementById("nfcTapIcon");
+    const nfcSweepBar = document.getElementById("nfcSweepBar");
+    const nfcHead = document.getElementById("nfcHead");
+    const nfcSub = document.getElementById("nfcSub");
+    const nfcBadge = document.getElementById("nfcBadge");
+    const validPill = document.getElementById("validPill");
+    const validDot = document.getElementById("validDot");
+    const validText = document.getElementById("validText");
+    const offlineBadge = document.getElementById("offlineBadge");
+    const offlineDot = document.getElementById("offlineDot");
+    const offlineText = document.getElementById("offlineText");
+    const statusNetLabel = document.getElementById("statusNetLabel");
+    const connStrip = document.getElementById("connStrip");
+    const connDot = document.getElementById("connDot");
+    const connLabel = document.getElementById("connLabel");
+    const connChip = document.getElementById("connChip");
+
+    function updateClockText() {
+      const now = new Date();
+      document.getElementById("topClock").textContent = now.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+      if (!isOffline) {
+        connChip.textContent = now.toLocaleTimeString("pl-PL");
+      }
+    }
+
+    function updateUI() {
+      sheet.style.background = dark ? "#111827" : "#ffffff";
+      sheet.style.color = dark ? "#f8fafc" : "#0f172a";
+      qrBoxOuter.style.background = dark ? "#1e293b" : "#f8fafc";
+      qrBoxOuter.style.borderColor = dark ? "#334155" : "#e2e8f0";
+      document.getElementById("btnTheme").textContent = "Motyw arkusza: " + (dark ? "Ciemny" : "Jasny");
+
+      document.getElementById("portraitWrap").style.opacity = showPhoto ? "1" : "0";
+      document.getElementById("initialsWrap").style.opacity = showPhoto ? "0" : "1";
+      document.getElementById("btnPhoto").textContent = "Zdjęcie: " + (showPhoto ? "Portret przykładowy" : "Inicjały JT");
+
+      // Przyciski wyboru stanu karty
+      document.querySelectorAll(".st-btn").forEach((b) => {
+        const active = b.dataset.st === cardStatus;
+        if (!active) {
+          b.className = "st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer border border-[var(--border)] bg-[var(--content)]";
+        } else if (cardStatus === "valid") {
+          b.className = "st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer bg-emerald-600 text-white";
+        } else if (cardStatus === "blocked") {
+          b.className = "st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer bg-amber-500 text-slate-950";
+        } else {
+          b.className = "st-btn py-2 px-1.5 rounded-lg font-semibold cursor-pointer bg-red-600 text-white";
+        }
+      });
+
+      if (cardStatus === "valid") {
+        validPill.className = "inline-flex items-center gap-1.5 text-xs font-bold px-2.5 h-8 rounded-full shadow bg-emerald-500 text-slate-950 transition-colors";
+        validDot.className = "w-2 h-2 rounded-full bg-slate-950 pulse-dot";
+        validText.textContent = "Karta ważna";
+      } else if (cardStatus === "blocked") {
+        validPill.className = "inline-flex items-center gap-1.5 text-xs font-bold px-2.5 h-8 rounded-full shadow bg-amber-500 text-slate-950 transition-colors";
+        validDot.className = "w-2 h-2 rounded-full bg-slate-950 pulse-dot";
+        validText.textContent = "Karta zablokowana";
+      } else {
+        validPill.className = "inline-flex items-center gap-1.5 text-xs font-bold px-2.5 h-8 rounded-full shadow bg-red-500 text-white transition-colors";
+        validDot.className = "w-2 h-2 rounded-full bg-white pulse-dot";
+        validText.textContent = "Karta nieważna";
+      }
+
+      const isValid = cardStatus === "valid";
+      document.getElementById("qrActiveBody").classList.toggle("hidden", !isValid);
+      document.getElementById("qrBlockedBody").classList.toggle("hidden", isValid);
+      const qrBlockedBox = document.getElementById("qrBlockedBox");
+      const qrBlockedTitle = document.getElementById("qrBlockedTitle");
+      const qrBlockedDesc = document.getElementById("qrBlockedDesc");
+      if (cardStatus === "blocked") {
+        qrBlockedBox.className = "w-full rounded-2xl border border-dashed border-amber-500 bg-amber-500/10 p-4 text-center space-y-1.5";
+        qrBlockedTitle.className = "text-sm font-extrabold text-amber-700";
+        qrBlockedTitle.textContent = "Karta jest czasowo zablokowana";
+        qrBlockedDesc.textContent = "Wejście wstrzymane (np. urlop lub decyzja kadr). Skontaktuj się z kadrami.";
+      } else if (cardStatus === "invalid") {
+        qrBlockedBox.className = "w-full rounded-2xl border border-dashed border-red-400 bg-red-500/10 p-4 text-center space-y-1.5";
+        qrBlockedTitle.className = "text-sm font-extrabold text-red-600";
+        qrBlockedTitle.textContent = "Karta jest nieważna";
+        qrBlockedDesc.textContent = "Konto nieaktywne po zakończeniu zatrudnienia. Kod QR i NFC są wyłączone.";
+      }
+      document.getElementById("codeMain").textContent = isValid ? sampleCodes[seed % sampleCodes.length] : cardStatus === "blocked" ? "ZABLOKOWANA" : "NIEWAŻNA";
+
+      // Sieć
+      document.getElementById("btnNetwork").textContent = isOffline
+        ? "Sieć: Brak internetu (tryb offline)"
+        : "Sieć: Online (czas zsynchronizowany)";
+      statusNetLabel.textContent = isOffline ? "Brak sieci" : "Online";
+      statusNetLabel.style.color = isOffline ? "#fbbf24" : "rgba(255,255,255,0.9)";
+
+      if (isOffline) {
+        offlineBadge.className = "inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 h-8 rounded-full border border-amber-300 bg-amber-400 text-slate-950 shadow transition-colors";
+        offlineDot.className = "w-2 h-2 rounded-full bg-slate-950 pulse-dot";
+        offlineText.textContent = "Brak internetu";
+
+        connStrip.style.background = dark ? "#78350f" : "#fef3c7";
+        connStrip.style.borderColor = "#f59e0b";
+        connStrip.style.color = dark ? "#fef3c7" : "#78350f";
+        connDot.style.background = "#d97706";
+        connLabel.textContent = "Brak internetu — karta i NFC działają";
+        connChip.textContent = "Offline";
+        connChip.style.background = "rgba(180,83,9,0.14)";
+        connChip.style.borderColor = "rgba(180,83,9,0.25)";
+      } else {
+        offlineBadge.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 h-8 rounded-full border border-white/20 bg-black/50 backdrop-blur text-white transition-colors";
+        offlineDot.className = "w-2 h-2 rounded-full bg-sky-400";
+        offlineText.textContent = "Online";
+
+        connStrip.style.background = dark ? "#0f172a" : "#f1f5f9";
+        connStrip.style.borderColor = dark ? "#334155" : "#cbd5e1";
+        connStrip.style.color = dark ? "#e2e8f0" : "#0f172a";
+        connDot.style.background = dark ? "#38bdf8" : "#0284c7";
+        connLabel.textContent = "Czas zsynchronizowany";
+        connChip.style.background = dark ? "#1e293b" : "#ffffff";
+        connChip.style.borderColor = dark ? "#334155" : "#cbd5e1";
+        updateClockText();
+      }
+
+      // NFC
+      document.getElementById("btnNfc").textContent = "NFC w Androidzie: " + (nfcOn ? "Włączone" : "Wyłączone");
+      const showOrbit = cardStatus === "valid" && nfcOn;
+      nfcOrbitRing.style.display = showOrbit ? "block" : "none";
+      nfcOrbitInner.style.background = showOrbit ? (dark ? "#065f46" : "#d1fae5") : "transparent";
+      if (cardStatus === "blocked") {
+        nfcSweepBar.style.display = "none";
+        nfcLockIcon.classList.remove("hidden");
+        nfcBanIcon.classList.add("hidden");
+        nfcTapIcon.classList.add("hidden");
+        nfcIconWrap.style.background = "rgba(217,119,6,0.18)";
+        nfcPanel.style.background = dark ? "#451a03" : "#fffbeb";
+        nfcPanel.style.borderColor = dark ? "#d97706" : "#f59e0b";
+        nfcPanel.style.color = dark ? "#fde68a" : "#92400e";
+        nfcHead.textContent = "Karta czasowo zablokowana";
+        nfcSub.textContent = "Wstrzymana przez kadry lub urlop";
+        nfcBadge.textContent = "Wstrzymana";
+        nfcBadge.className = "relative z-10 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-600 text-white flex-none";
+      } else if (cardStatus === "invalid") {
+        nfcSweepBar.style.display = "none";
+        nfcLockIcon.classList.add("hidden");
+        nfcBanIcon.classList.remove("hidden");
+        nfcTapIcon.classList.add("hidden");
+        nfcIconWrap.style.background = "rgba(220,38,38,0.18)";
+        nfcPanel.style.background = dark ? "#450a0a" : "#fef2f2";
+        nfcPanel.style.borderColor = dark ? "#dc2626" : "#f87171";
+        nfcPanel.style.color = dark ? "#fecaca" : "#991b1b";
+        nfcHead.textContent = "Karta nieważna — brak dostępu";
+        nfcSub.textContent = "Zakończenie zatrudnienia";
+        nfcBadge.textContent = "Nieaktywna";
+        nfcBadge.className = "relative z-10 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-red-600 text-white flex-none";
+      } else if (nfcOn) {
+        nfcSweepBar.style.display = "block";
+        nfcLockIcon.classList.add("hidden");
+        nfcBanIcon.classList.add("hidden");
+        nfcTapIcon.classList.remove("hidden");
+        nfcIconWrap.style.background = "rgba(16,185,129,0.18)";
+        nfcPanel.style.background = dark ? "#064e3b" : "#ecfdf5";
+        nfcPanel.style.borderColor = dark ? "#10b981" : "#a7f3d0";
+        nfcPanel.style.color = dark ? "#d1fae5" : "#065f46";
+        nfcHead.textContent = "Zbliż do czytnika NFC";
+        nfcSub.textContent = "Działa także bez internetu";
+        nfcBadge.textContent = "Gotowe";
+        nfcBadge.className = "relative z-10 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white flex-none";
+      } else {
+        nfcSweepBar.style.display = "none";
+        nfcLockIcon.classList.add("hidden");
+        nfcBanIcon.classList.add("hidden");
+        nfcTapIcon.classList.remove("hidden");
+        nfcIconWrap.style.background = "rgba(217,119,6,0.2)";
+        nfcPanel.style.background = dark ? "#451a03" : "#fffbeb";
+        nfcPanel.style.borderColor = dark ? "#d97706" : "#fcd34d";
+        nfcPanel.style.color = dark ? "#fde68a" : "#92400e";
+        nfcHead.textContent = "NFC jest wyłączone";
+        nfcSub.textContent = "Włącz NFC lub pokaż kod QR";
+        nfcBadge.textContent = "Włącz";
+        nfcBadge.className = "relative z-10 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-600 text-white flex-none";
+      }
+    }
+
+    renderQr(false);
+    document.querySelectorAll(".st-btn").forEach((b) => {
+      b.addEventListener("click", () => { cardStatus = b.dataset.st; updateUI(); });
+    });
+    document.getElementById("btnTheme").addEventListener("click", () => { dark = !dark; updateUI(); });
+    document.getElementById("btnPhoto").addEventListener("click", () => { showPhoto = !showPhoto; updateUI(); });
+    document.getElementById("btnNfc").addEventListener("click", () => { nfcOn = !nfcOn; updateUI(); });
+    document.getElementById("btnNetwork").addEventListener("click", () => { isOffline = !isOffline; updateUI(); });
+
+    const qrZoomOverlay = document.getElementById("qrZoomOverlay");
+    document.getElementById("qrTap").addEventListener("click", () => { if (cardStatus === "valid") qrZoomOverlay.classList.remove("hidden"); });
+    document.getElementById("btnZoomQr").addEventListener("click", () => { if (cardStatus === "valid") qrZoomOverlay.classList.remove("hidden"); });
+    document.getElementById("closeZoomBtn").addEventListener("click", () => qrZoomOverlay.classList.add("hidden"));
+
+    const scanSuccessOverlay = document.getElementById("scanSuccessOverlay");
+    const burstAnchor = document.getElementById("burstAnchor");
+    const succChannelBadge = document.getElementById("succChannelBadge");
+    const succDesc = document.getElementById("succDesc");
+    const succTime = document.getElementById("succTime");
+    let scanTimer = null;
+
+    function spawnBurst() {
+      burstAnchor.querySelectorAll(".burst-dot").forEach((el) => el.remove());
+      for (let i = 0; i < 12; i++) {
+        const angle = (Math.PI * 2 * i) / 12;
+        const dist = 70 + (i % 3) * 18;
+        const dot = document.createElement("span");
+        dot.className = "burst-dot";
+        dot.style.setProperty("--tx", `${Math.round(Math.cos(angle) * dist)}px`);
+        dot.style.setProperty("--ty", `${Math.round(Math.sin(angle) * dist)}px`);
+        burstAnchor.appendChild(dot);
+      }
+    }
+
+    function hideScan() {
+      if (scanTimer) clearTimeout(scanTimer);
+      scanSuccessOverlay.classList.add("hidden");
+    }
+    function showSuccess(channel) {
+      hideScan();
+      qrZoomOverlay.classList.add("hidden");
+      succChannelBadge.textContent = channel === "nfc" ? "Odczyt przez NFC" : "Odczyt kodu QR";
+      succDesc.textContent = channel === "nfc"
+        ? "Czytnik zbliżeniowy odebrał ważny kod karty"
+        : "Skaner przy bramce potwierdził Twój kod QR";
+      succTime.textContent = new Date().toLocaleTimeString("pl-PL");
+      scanSuccessOverlay.classList.remove("hidden");
+      scanSuccessOverlay.querySelectorAll(".circle-pop, .check-draw, .success-card-up").forEach((el) => {
+        el.style.animation = "none";
+        void el.offsetWidth;
+        el.style.animation = "";
+      });
+      spawnBurst();
+      scanTimer = setTimeout(hideScan, 3200);
+    }
+    document.getElementById("btnScanNfc").addEventListener("click", () => showSuccess("nfc"));
+    document.getElementById("btnScanQr").addEventListener("click", () => showSuccess("qr"));
+    scanSuccessOverlay.addEventListener("click", hideScan);
+
+    function syncRings() {
+      const offset = String(56.55 * (1 - s / 60));
+      const stroke = s <= 10 ? "#f59e0b" : "#059669";
+      ["ringArcMain", "ringArcZoom"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute("stroke-dashoffset", offset);
+        el.setAttribute("stroke", stroke);
+      });
+    }
+
+    let s = 45;
+    document.getElementById("btnRefreshQr").addEventListener("click", () => {
+      seed++;
+      s = 60;
+      renderQr(true);
+      document.querySelectorAll(".sec").forEach((el) => { el.textContent = "60"; });
+      syncRings();
+    });
+
+    updateUI();
+    syncRings();
+
+    setInterval(() => {
+      updateClockText();
+      if (s <= 1) {
+        s = 60;
+        seed++;
+        renderQr(true);
+      } else {
+        s -= 1;
+      }
+      document.querySelectorAll(".sec").forEach((el) => {
+        el.textContent = String(s);
+        el.classList.remove("sec-tick");
+        void el.offsetWidth;
+        el.classList.add("sec-tick");
+      });
+      syncRings();
+    }, 1000);
+  </script>
+</body>
+</html>

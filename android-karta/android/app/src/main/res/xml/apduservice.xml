@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/hce_service_desc"
+    android:requireDeviceUnlock="true">
+    <aid-group
+        android:description="@string/hce_aid_group"
+        android:category="other">
+        <!-- Standard NFC Forum Type 4 Tag (NDEF) -->
+        <aid-filter android:name="D2760000850101" />
+        <!-- Dedykowany AID prototypu APT2 ("F0APT2CARD") -->
+        <aid-filter android:name="F04150543243415244" />
+    </aid-group>
+</host-apdu-service>

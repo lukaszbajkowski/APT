@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">APT Karta</string>
+    <string name="title_activity_main">APT Karta</string>
+    <string name="package_name">pl.apt.karta.proto</string>
+    <string name="custom_url_scheme">pl.apt.karta.proto</string>
+    <string name="hce_service_desc">Karta pracownika APT (NFC HCE)</string>
+    <string name="hce_aid_group">APT Karta pracownika</string>
+    <string name="tile_label">APT Karta</string>
+</resources>

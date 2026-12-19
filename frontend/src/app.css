@@ -3705,3 +3705,6 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 :where(:root[data-motion="reduce"]) .pv-up { opacity: 1; }
 :where(:root[data-motion="reduce"]) :is(.pv-burst, .pv-shimmer) { display: none; }
 :where(:root[data-device="phone"]) .pv-qr-frame { max-height: none; max-width: 100%; }
+
+.pv-qr-pair { text-decoration: none; margin-left: auto; color: var(--pv-sheet-fg); white-space: nowrap; }
+.pv-qr-pair + .pv-qr-token { display: none; }

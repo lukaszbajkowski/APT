@@ -157,6 +157,45 @@ public class AptNfcPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Aktualizacja z serwera APT iD: pobranie .apk i systemowe okno „Zaktualizować aplikację?”. */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String url = call.getString("url", "");
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:" + ctx.getPackageName()));
+            perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(perm);
+            call.reject("Zezwól aplikacji APT Karta na instalowanie aplikacji i dotknij „Zaktualizuj” jeszcze raz.");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                java.io.File dir = new java.io.File(ctx.getCacheDir(), "updates");
+                dir.mkdirs();
+                java.io.File out = new java.io.File(dir, "apt-karta.apk");
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(60000);
+                if (c.getResponseCode() != 200) throw new java.io.IOException("HTTP " + c.getResponseCode());
+                try (java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", out);
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Nie udało się pobrać aktualizacji. Sprawdź internet i spróbuj ponownie.");
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void setMaxBrightness(PluginCall call) {
         Boolean max = call.getBoolean("max", false);

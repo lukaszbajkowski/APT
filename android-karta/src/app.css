@@ -993,3 +993,36 @@ button, a, [role="button"] {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
   cursor: pointer;
 }
+
+/* pasek aktualizacji z serwera APT iD – nad kartą, kolory APT */
+.upd-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  background: #FCFBFA;
+  color: #1C1917;
+  border: 1px solid #D6D3D1;
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.18);
+  font-size: 14px;
+  line-height: 20px;
+}
+.upd-bar span { flex: 1; min-width: 0; }
+.upd-btn {
+  flex: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  min-height: 40px;
+  background: #5C4636;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+}
+.upd-btn:disabled { opacity: 0.7; }

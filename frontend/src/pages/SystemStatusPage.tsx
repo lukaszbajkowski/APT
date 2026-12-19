@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
+  FileButton,
   Paper,
   Progress,
   SegmentedControl,
@@ -343,6 +344,7 @@ export function SystemStatusPage() {
             }
             to={s.retention_due ? "/retencja" : undefined}
           />
+          <AndroidAppRow phone />
         </Section>
         <ActionSheet
           opened={mailSheet}
@@ -577,6 +579,7 @@ export function SystemStatusPage() {
                 </Text>
               )}
             </div>
+            <AndroidAppRow phone={false} />
             {row(
               "Dane po okresie przechowywania",
               "",
@@ -592,6 +595,53 @@ export function SystemStatusPage() {
       </div>
       <OpenDemoLink />
     </Stack>
+  );
+}
+
+interface AndroidRelease {
+  version_code: number | null;
+  version_name: string | null;
+  size: number | null;
+  uploaded_at: string | null;
+}
+
+/** Aplikacja „APT Karta” (Android, poza sklepem): wgrana wersja i wgranie nowej – telefony same proponują aktualizację. */
+function AndroidAppRow({ phone }: { phone: boolean }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["app-android"], queryFn: () => api<AndroidRelease>("/app-updates/android") });
+  const up = useMutation({
+    mutationFn: (file: File) => {
+      const f = new FormData();
+      f.append("file", file);
+      return api<AndroidRelease>("/app-updates/android", { method: "POST", form: f });
+    },
+    onSuccess: (r) => {
+      qc.setQueryData(["app-android"], r);
+      notifications.show({ color: "teal", message: `Wgrano wersję ${r.version_name ?? r.version_code}. Telefony zaproponują aktualizację.` });
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
+  });
+  const r = q.data;
+  const info =
+    r && r.version_code !== null
+      ? `Wersja ${r.version_name ?? r.version_code}${r.uploaded_at ? ` · wgrana ${formatDateTime(r.uploaded_at)}` : ""}`
+      : "Brak wgranej wersji";
+  const button = (
+    <FileButton accept=".apk,application/vnd.android.package-archive" onChange={(f) => f && up.mutate(f)}>
+      {(props) => (
+        <Button {...props} size="xs" variant="default" loading={up.isPending}>
+          Wgraj nową .apk
+        </Button>
+      )}
+    </FileButton>
+  );
+  if (phone) return <ListRow title="Aplikacja APT Karta (Android)" description={info} trailing={button} />;
+  return (
+    <div className="ui-st-row">
+      <span>Aplikacja APT Karta (Android)</span>
+      <span className="ui-cnt-dim">{info}</span>
+      <span className="ui-st-mailact">{button}</span>
+    </div>
   );
 }
 

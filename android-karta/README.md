@@ -95,3 +95,11 @@ Budowanie: `npm install && npx vite build && npx cap sync android && cd android 
 Podpis: `android/app/apt-test.keystore` (hasło `android`, alias `androiddebugkey`) – stały **klucz testowy**, publiczny
 w repozytorium. Każda kolejna .apk z tym kluczem instaluje się na poprzednią wersję (dane i sparowana karta zostają).
 Do Google Play potrzebny będzie osobny klucz, trzymany poza repozytorium.
+
+## Aktualizacje (bez sklepu)
+
+1. Zbuduj nową .apk z wyższym `versionCode` w `android/app/build.gradle` (podpis tym samym kluczem testowym).
+2. Administrator wgrywa ją w APT iD: „Stan systemu” → „Aplikacja APT Karta (Android)” → „Wgraj nową .apk”
+   (serwer sam odczyta wersję; plik leży w katalogu danych, `data/apk`).
+3. Aplikacja na telefonie sprawdza wersję przy starcie, po powrocie na ekran i co 6 godzin; pokazuje „Dostępna aktualizacja”
+   → „Zaktualizuj” → systemowe okno instalacji (za pierwszym razem zgoda na instalowanie aplikacji).

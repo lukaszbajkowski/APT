@@ -267,6 +267,48 @@ export function App() {
     };
   }, [code, isOnline, cardValid, triggerScanSuccess]);
 
+  // aktualizacja z serwera APT iD: przy starcie, po powrocie na ekran i co 6 godzin
+  const [update, setUpdate] = useState<{ name: string; url: string } | null>(null);
+  const [updating, setUpdating] = useState(false);
+  useEffect(() => {
+    let last = 0;
+    const check = async () => {
+      const base = localStorage.getItem("apt-proto-base");
+      if (!base || !isNativeAndroid || Date.now() - last < 60_000) return;
+      last = Date.now();
+      try {
+        const [info, r] = await Promise.all([
+          CapApp.getInfo(),
+          fetch(`${base}/api/app-updates/android`).then((x) => x.json() as Promise<{ version_code: number | null; version_name: string | null; url: string | null }>),
+        ]);
+        if (r.version_code && r.url && r.version_code > Number(info.build)) {
+          setUpdate({ name: r.version_name ?? String(r.version_code), url: base + r.url });
+        } else setUpdate(null);
+      } catch {
+        /* bez sieci – sprawdzimy później */
+      }
+    };
+    void check();
+    const onVis = () => document.visibilityState === "visible" && void check();
+    document.addEventListener("visibilitychange", onVis);
+    const h = window.setInterval(check, 6 * 3600_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.clearInterval(h);
+    };
+  }, []);
+  const runUpdate = async () => {
+    if (!update) return;
+    setUpdating(true);
+    try {
+      await AptNfc.installUpdate({ url: update.url });
+    } catch (e) {
+      notifications.show({ color: "orange", message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   // Wykrywanie stanu sieci online / offline (natywny Android ConnectivityManager + fallback Web)
   useEffect(() => {
     const onOnline = () => {
@@ -502,6 +544,14 @@ export function App() {
 
   return (
     <main className="pass-root">
+      {update && (
+        <div className="upd-bar" role="status">
+          <span>Dostępna aktualizacja aplikacji ({update.name})</span>
+          <button type="button" className="upd-btn" onClick={runUpdate} disabled={updating}>
+            {updating ? "Pobieranie…" : "Zaktualizuj"}
+          </button>
+        </div>
+      )}
       {/* GÓRA: FULL-BLEED PORTRET + ŻYROSKOP 3D (STAŁA WYSOKOŚĆ) */}
       <section className="hero-zone" ref={heroZoneRef} aria-label="Dane pracownika">
         <div className="hero-tilt" ref={heroTiltRef}>

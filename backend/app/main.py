@@ -11,6 +11,7 @@ from app.routers import (
     agency_portal,
     agency_reports,
     app_errors,
+    app_updates,
     audit_log,
     auth,
     broadcasts,
@@ -201,6 +202,7 @@ app.include_router(agency_portal.router)
 app.include_router(service_notices.router)
 app.include_router(site_info.router)
 app.include_router(pilot.router)
+app.include_router(app_updates.router)
 
 
 @app.get("/api/health", tags=["system"])

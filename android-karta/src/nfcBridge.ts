@@ -36,6 +36,7 @@ export interface AptNfcPlugin {
   stopReader(): Promise<{ active: boolean }>;
   openNfcSettings(): Promise<void>;
   setMaxBrightness(options: { max: boolean }): Promise<void>;
+  installUpdate(options: { url: string }): Promise<void>;
   addListener(eventName: "nfcTap", listenerFunc: (event: NfcTapEvent) => void): Promise<PluginListenerHandle>;
   addListener(eventName: "nfcTagRead", listenerFunc: (event: NfcTagReadEvent) => void): Promise<PluginListenerHandle>;
   addListener(eventName: "networkChange", listenerFunc: (event: { online: boolean }) => void): Promise<PluginListenerHandle>;
@@ -82,6 +83,9 @@ export const AptNfc: AptNfcPlugin = isNativeAndroid
       },
       async setMaxBrightness() {
         return;
+      },
+      async installUpdate({ url }) {
+        window.open(url, "_blank");
       },
       async addListener() {
         return { remove: async () => undefined };

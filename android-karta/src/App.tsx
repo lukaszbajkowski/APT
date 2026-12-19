@@ -692,7 +692,7 @@ export function App() {
           {!cardValid ? (
             <>
               <div className={cardStatus === "blocked" ? "qr-invalid-box is-blocked" : "qr-invalid-box"}>
-                {cardStatus === "blocked" ? <IconLock size={32} color="#d97706" /> : <IconBan size={32} color="#dc2626" />}
+                {cardStatus === "blocked" ? <IconLock size={32} color="var(--nfc-warn-border)" /> : <IconBan size={32} color="#A3322A" />}
                 <div style={{ fontSize: 15, fontWeight: 800 }}>
                   {cardStatus === "blocked" ? "Karta jest czasowo zablokowana" : "Karta jest nieważna"}
                 </div>
@@ -733,7 +733,7 @@ export function App() {
                           cy="12"
                           r="9"
                           fill="none"
-                          stroke={left <= 10 ? "#f59e0b" : "#059669"}
+                          style={{ stroke: left <= 10 ? "var(--ring-urgent)" : "var(--ring)" }}
                           strokeWidth="3"
                           strokeLinecap="round"
                           strokeDasharray="56.55"
@@ -786,11 +786,11 @@ export function App() {
               <QrSvg value={code} />
             </div>
             {cardKey.mode !== "static" && (
-              <div className="qr-ring-pill" style={{ maxWidth: 260, background: "#f8fafc", borderColor: "#e2e8f0", color: "#334155" }}>
-                <span className="ui-mono" style={{ fontWeight: 700, color: "#0f172a" }}>
+              <div className="qr-ring-pill" style={{ maxWidth: 260, background: "var(--qr-box-bg)", borderColor: "var(--qr-box-border)", color: "var(--sheet-muted)" }}>
+                <span className="ui-mono" style={{ fontWeight: 700, color: "var(--sheet-fg)" }}>
                   {code}
                 </span>
-                <span className={left <= 10 ? "qr-ring-right is-urgent" : "qr-ring-right"} style={{ color: left <= 10 ? "#d97706" : "#0f172a" }}>
+                <span className={left <= 10 ? "qr-ring-right is-urgent" : "qr-ring-right"} style={{ color: left <= 10 ? "var(--ring-urgent)" : "var(--sheet-fg)" }}>
                   <svg viewBox="0 0 24 24" className="qr-ring-svg" aria-hidden>
                     <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(148,163,184,0.35)" strokeWidth="3" />
                     <circle
@@ -799,7 +799,7 @@ export function App() {
                       cy="12"
                       r="9"
                       fill="none"
-                      stroke={left <= 10 ? "#f59e0b" : "#059669"}
+                      style={{ stroke: left <= 10 ? "var(--ring-urgent)" : "var(--ring)" }}
                       strokeWidth="3"
                       strokeLinecap="round"
                       strokeDasharray="56.55"
@@ -867,11 +867,11 @@ export function App() {
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, lineHeight: "20px" }}>{fullName}</div>
-                <div style={{ fontSize: 12, color: "#d1fae5", marginTop: 2 }}>
+                <div style={{ fontSize: 12, color: "#D5E5D4", marginTop: 2 }}>
                   {profile.agency || "Agencja"}
                   {profile.department ? ` · ${profile.department}` : ""}
                 </div>
-                <div className="ui-mono" style={{ fontSize: 12, color: "#a7f3d0", marginTop: 3 }}>
+                <div className="ui-mono" style={{ fontSize: 12, color: "#AFCFB0", marginTop: 3 }}>
                   Nr {profile.number || "—"} · {scanSuccess.code}
                 </div>
               </div>

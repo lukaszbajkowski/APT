@@ -1,49 +1,53 @@
 :root[data-mantine-color-scheme="light"] {
-  --sheet-bg: #ffffff;
-  --sheet-fg: #0f172a;
-  --sheet-muted: #475569;
-  --qr-box-bg: #f8fafc;
-  --qr-box-border: #e2e8f0;
-  --conn-bg: #f1f5f9;
-  --conn-border: #cbd5e1;
-  --conn-fg: #0f172a;
-  --conn-chip-bg: #ffffff;
-  --conn-dot: #0284c7;
-  --offline-bg: #fef3c7;
-  --offline-border: #f59e0b;
-  --offline-fg: #78350f;
-  --nfc-bg: #ecfdf5;
-  --nfc-border: #a7f3d0;
-  --nfc-fg: #065f46;
-  --nfc-icon-bg: #d1fae5;
-  --nfc-warn-bg: #fffbeb;
-  --nfc-warn-border: #fcd34d;
-  --nfc-warn-fg: #92400e;
+  --sheet-bg: #FCFBFA;
+  --sheet-fg: #1C1917;
+  --sheet-muted: #57534E;
+  --qr-box-bg: #F5F4F2;
+  --qr-box-border: #E7E5E4;
+  --conn-bg: #EFECE8;
+  --conn-border: #D6D3D1;
+  --conn-fg: #1C1917;
+  --conn-chip-bg: #FCFBFA;
+  --conn-dot: #5C4636;
+  --offline-bg: #FCEFE3;
+  --offline-border: #F2A65E;
+  --offline-fg: #6C3408;
+  --nfc-bg: #EEF5ED;
+  --nfc-border: #AFCFB0;
+  --nfc-fg: #2C3F2E;
+  --nfc-icon-bg: #D5E5D4;
+  --nfc-warn-bg: #FCEFE3;
+  --nfc-warn-border: #F2A65E;
+  --nfc-warn-fg: #6C3408;
+  --ring: #3F5A41;
+  --ring-urgent: #D68843;
   --mantine-color-body: #FCFBFA;
 }
 
 :root[data-mantine-color-scheme="dark"] {
-  --sheet-bg: #111827;
-  --sheet-fg: #f8fafc;
-  --sheet-muted: #94a3b8;
-  --qr-box-bg: #1e293b;
-  --qr-box-border: #334155;
-  --conn-bg: #0f172a;
-  --conn-border: #334155;
-  --conn-fg: #e2e8f0;
-  --conn-chip-bg: #1e293b;
-  --conn-dot: #38bdf8;
-  --offline-bg: #78350f;
-  --offline-border: #f59e0b;
-  --offline-fg: #fef3c7;
-  --nfc-bg: #064e3b;
-  --nfc-border: #10b981;
-  --nfc-fg: #d1fae5;
-  --nfc-icon-bg: #065f46;
-  --nfc-warn-bg: #451a03;
-  --nfc-warn-border: #d97706;
-  --nfc-warn-fg: #fde68a;
-  --mantine-color-body: #181c24;
+  --sheet-bg: #1E1A17;
+  --sheet-fg: #F0EAE3;
+  --sheet-muted: #ABA197;
+  --qr-box-bg: #272220;
+  --qr-box-border: #383230;
+  --conn-bg: #171412;
+  --conn-border: #383230;
+  --conn-fg: #F0EAE3;
+  --conn-chip-bg: #272220;
+  --conn-dot: #D9BFA3;
+  --offline-bg: #6C3408;
+  --offline-border: #F2A65E;
+  --offline-fg: #FCEFE3;
+  --nfc-bg: #2C3F2E;
+  --nfc-border: #AFCFB0;
+  --nfc-fg: #D5E5D4;
+  --nfc-icon-bg: #3F5A41;
+  --nfc-warn-bg: #6C3408;
+  --nfc-warn-border: #F2A65E;
+  --nfc-warn-fg: #FCEFE3;
+  --ring: #AFCFB0;
+  --ring-urgent: #F4B172;
+  --mantine-color-body: #171412;
 }
 
 :root {
@@ -54,7 +58,7 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: #0b1120;
+  background: #241B15;
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
@@ -76,7 +80,7 @@ button, a, [role="button"] {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  background: #0b1120;
+  background: #241B15;
   overflow: hidden;
 }
 
@@ -100,7 +104,7 @@ button, a, [role="button"] {
   transform-style: preserve-3d;
   transition: transform 90ms ease-out;
   will-change: transform;
-  background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 55%, #0f172a 100%);
+  background: linear-gradient(135deg, #403126 0%, #272220 55%, #1C1917 100%);
 }
 
 .hero-photo {
@@ -117,8 +121,8 @@ button, a, [role="button"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.28), transparent 62%),
-              linear-gradient(145deg, #1e3a5f 0%, #1e293b 55%, #0f172a 100%);
+  background: radial-gradient(circle at 50% 38%, rgba(217, 191, 163, 0.28), transparent 62%),
+              linear-gradient(145deg, #403126 0%, #272220 55%, #1C1917 100%);
   font-size: 72px;
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -158,7 +162,7 @@ button, a, [role="button"] {
 .hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(11, 17, 32, 0.54) 0%, rgba(11, 17, 32, 0.16) 44%, rgba(11, 17, 32, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(36, 27, 21, 0.54) 0%, rgba(36, 27, 21, 0.16) 44%, rgba(36, 27, 21, 0.92) 100%);
   pointer-events: none;
 }
 
@@ -195,23 +199,23 @@ button, a, [role="button"] {
 }
 
 .net-pill.is-offline {
-  background: #fbbf24;
-  border-color: #fde68a;
-  color: #0f172a;
+  background: #F4B172;
+  border-color: #FCEFE3;
+  color: #1C1917;
   font-weight: 800;
-  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.35);
+  box-shadow: 0 4px 14px rgba(244, 177, 114, 0.35);
 }
 
 .net-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #38bdf8;
+  background: #D9BFA3;
   flex: none;
 }
 
 .net-pill.is-offline .net-dot {
-  background: #0f172a;
+  background: #1C1917;
   animation: pulseDot 1.6s ease-in-out infinite;
 }
 
@@ -224,22 +228,22 @@ button, a, [role="button"] {
   gap: 6px;
   font-size: 12px;
   font-weight: 800;
-  background: #10b981;
-  color: #052e16;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32);
+  background: #AFCFB0;
+  color: #1C2A1D;
+  box-shadow: 0 4px 14px rgba(175, 207, 176, 0.32);
   white-space: nowrap;
 }
 
 .valid-pill.is-blocked {
-  background: #f59e0b;
+  background: #F2A65E;
   color: #1c1917;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.36);
+  box-shadow: 0 4px 14px rgba(242, 166, 94, 0.36);
 }
 
 .valid-pill.is-invalid {
-  background: #ef4444;
+  background: #D87B72;
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.38);
+  box-shadow: 0 4px 14px rgba(216, 123, 114, 0.38);
 }
 
 .valid-dot {
@@ -284,7 +288,7 @@ button, a, [role="button"] {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #7dd3fc;
+  color: #D9BFA3;
 }
 
 .hero-name {
@@ -303,7 +307,7 @@ button, a, [role="button"] {
   padding-top: 2px;
   font-size: 14px;
   line-height: 19px;
-  color: rgba(226, 232, 240, 0.94);
+  color: rgba(231, 229, 228, 0.94);
 }
 
 .hero-num {
@@ -345,7 +349,7 @@ button, a, [role="button"] {
   width: 40px;
   height: 4px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(168, 162, 158, 0.45);
   margin: 0 auto;
   flex: none;
 }
@@ -369,7 +373,7 @@ button, a, [role="button"] {
 }
 
 .nfc-zone.is-ready {
-  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(175, 207, 176, 0.12);
 }
 
 .nfc-zone.is-warn {
@@ -379,27 +383,27 @@ button, a, [role="button"] {
 }
 
 .nfc-zone.is-blocked {
-  border-color: #f59e0b;
-  background: #fffbeb;
-  color: #92400e;
+  border-color: #F2A65E;
+  background: #FCEFE3;
+  color: #9A4A0B;
 }
 
 :root[data-mantine-color-scheme="dark"] .nfc-zone.is-blocked {
-  border-color: #d97706;
-  background: #451a03;
-  color: #fde68a;
+  border-color: #D68843;
+  background: #4A2406;
+  color: #FCEFE3;
 }
 
 .nfc-zone.is-invalid {
-  border-color: #f87171;
-  background: #fef2f2;
-  color: #991b1b;
+  border-color: #D87B72;
+  background: #FBEDEB;
+  color: #7E2620;
 }
 
 :root[data-mantine-color-scheme="dark"] .nfc-zone.is-invalid {
-  border-color: #dc2626;
-  background: #450a0a;
-  color: #fecaca;
+  border-color: #A3322A;
+  background: #3A1411;
+  color: #F3D2CE;
 }
 
 .nfc-sweep {
@@ -434,7 +438,7 @@ button, a, [role="button"] {
   border-radius: 13px;
   padding: 2px;
   overflow: hidden;
-  background: rgba(16, 185, 129, 0.18);
+  background: rgba(175, 207, 176, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -445,7 +449,7 @@ button, a, [role="button"] {
 .nfc-orbit-ring {
   position: absolute;
   inset: -8px;
-  background: conic-gradient(from 0deg, transparent 0deg, transparent 245deg, #10b981 315deg, #6ee7b7 360deg);
+  background: conic-gradient(from 0deg, transparent 0deg, transparent 245deg, #AFCFB0 315deg, #D5E5D4 360deg);
   animation: nfcOrbitSpin 2.5s linear infinite;
 }
 
@@ -467,7 +471,7 @@ button, a, [role="button"] {
 }
 
 .nfc-zone.is-warn .nfc-sonar {
-  background: rgba(217, 119, 6, 0.2);
+  background: rgba(214, 136, 67, 0.2);
 }
 
 .nfc-zone.is-warn .nfc-orbit-inner {
@@ -475,7 +479,7 @@ button, a, [role="button"] {
 }
 
 .nfc-zone.is-blocked .nfc-sonar {
-  background: rgba(217, 119, 6, 0.18);
+  background: rgba(214, 136, 67, 0.18);
 }
 
 .nfc-zone.is-blocked .nfc-orbit-inner {
@@ -483,7 +487,7 @@ button, a, [role="button"] {
 }
 
 .nfc-zone.is-invalid .nfc-sonar {
-  background: rgba(220, 38, 38, 0.18);
+  background: rgba(163, 50, 42, 0.18);
 }
 
 .nfc-zone.is-invalid .nfc-orbit-inner {
@@ -511,30 +515,30 @@ button, a, [role="button"] {
   border: none;
   font-size: 12px;
   font-weight: 700;
-  background: #059669;
+  background: #3F5A41;
   color: #ffffff;
   flex: none;
   cursor: pointer;
 }
 
 .nfc-zone.is-warn .nfc-action-pill {
-  background: #d97706;
+  background: #D68843;
 }
 
 .nfc-zone.is-blocked .nfc-action-pill {
-  background: #d97706;
+  background: #D68843;
 }
 
 .nfc-zone.is-invalid .nfc-action-pill {
-  background: #dc2626;
+  background: #A3322A;
 }
 
 .qr-invalid-box {
   margin: auto;
   padding: 18px 16px;
   border-radius: 16px;
-  border: 1.5px dashed #f87171;
-  background: rgba(239, 68, 68, 0.08);
+  border: 1.5px dashed #D87B72;
+  background: rgba(216, 123, 114, 0.08);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -543,8 +547,8 @@ button, a, [role="button"] {
 }
 
 .qr-invalid-box.is-blocked {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.1);
+  border-color: #F2A65E;
+  background: rgba(242, 166, 94, 0.1);
 }
 
 /* STREFA QR */
@@ -589,7 +593,7 @@ button, a, [role="button"] {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 7px;
-  background: rgba(148, 163, 184, 0.16);
+  background: rgba(168, 162, 158, 0.16);
   color: var(--sheet-fg);
 }
 
@@ -612,8 +616,8 @@ button, a, [role="button"] {
   background: #ffffff;
   border-radius: 16px;
   padding: 8px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  border: 1px solid #E7E5E4;
+  box-shadow: 0 4px 12px rgba(28, 25, 23, 0.06);
   box-sizing: border-box;
   transition: transform 0.16s ease;
 }
@@ -677,7 +681,7 @@ button, a, [role="button"] {
 }
 
 .qr-ring-right.is-urgent {
-  color: #d97706;
+  color: #D68843;
 }
 
 .qr-ring-svg {
@@ -758,19 +762,19 @@ button, a, [role="button"] {
 }
 
 .conn-strip.is-offline .conn-dot {
-  background: #d97706;
+  background: #D68843;
 }
 
 .conn-strip.is-offline .conn-chip {
-  background: rgba(180, 83, 9, 0.14);
-  border-color: rgba(180, 83, 9, 0.25);
+  background: rgba(154, 74, 11, 0.14);
+  border-color: rgba(154, 74, 11, 0.25);
   color: inherit;
 }
 
 /* POWIĘKSZENIE QR NA PEŁNY EKRAN */
 .ui-vcard-zoom-code {
   background: #ffffff;
-  color: #0f172a;
+  color: #1C1917;
   animation: zoomIn 0.24s cubic-bezier(.22, 1, .36, 1);
 }
 
@@ -796,7 +800,7 @@ button, a, [role="button"] {
   justify-content: space-between;
   font-size: 12px;
   font-weight: 700;
-  color: #475569;
+  color: #57534E;
 }
 
 .zoom-center-tap {
@@ -827,7 +831,7 @@ button, a, [role="button"] {
   justify-content: space-between;
   padding: calc(var(--apt-safe-top) + 20px) 20px calc(var(--apt-safe-bottom) + 22px);
   color: #ffffff;
-  background: linear-gradient(180deg, #064e3b 0%, #047857 52%, #022c22 100%);
+  background: linear-gradient(180deg, #2C3F2E 0%, #3F5A41 52%, #1C2A1D 100%);
   animation: successBgIn 0.26s cubic-bezier(.22, 1, .36, 1);
   cursor: pointer;
   overflow: hidden;
@@ -845,7 +849,7 @@ button, a, [role="button"] {
   justify-content: space-between;
   font-size: 12px;
   font-weight: 700;
-  color: #d1fae5;
+  color: #D5E5D4;
 }
 
 .success-channel-pill {
@@ -870,7 +874,7 @@ button, a, [role="button"] {
   height: 104px;
   border-radius: 50%;
   background: #ffffff;
-  color: #047857;
+  color: #3F5A41;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -916,7 +920,7 @@ button, a, [role="button"] {
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: #a7f3d0;
+  background: #AFCFB0;
   animation: burstDot 0.75s cubic-bezier(.16, 1, .3, 1) forwards;
 }
 
@@ -944,7 +948,7 @@ button, a, [role="button"] {
 
 .success-desc {
   font-size: 14px;
-  color: #d1fae5;
+  color: #D5E5D4;
   margin-top: 4px;
 }
 
@@ -987,7 +991,7 @@ button, a, [role="button"] {
   border-radius: 16px;
   border: none;
   background: #ffffff;
-  color: #064e3b;
+  color: #2C3F2E;
   font-size: 15px;
   font-weight: 800;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);

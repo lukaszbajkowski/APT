@@ -91,3 +91,7 @@ npm run android:install
 
 Budowanie: `npm install && npx vite build && npx cap sync android && cd android && ./gradlew assembleDebug`
 (potrzebny Android SDK w `android/local.properties`: `sdk.dir=…`).
+
+Podpis: `android/app/apt-test.keystore` (hasło `android`, alias `androiddebugkey`) – stały **klucz testowy**, publiczny
+w repozytorium. Każda kolejna .apk z tym kluczem instaluje się na poprzednią wersję (dane i sparowana karta zostają).
+Do Google Play potrzebny będzie osobny klucz, trzymany poza repozytorium.

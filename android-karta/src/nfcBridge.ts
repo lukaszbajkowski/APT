@@ -40,6 +40,7 @@ export interface AptNfcPlugin {
   addListener(eventName: "nfcTap", listenerFunc: (event: NfcTapEvent) => void): Promise<PluginListenerHandle>;
   addListener(eventName: "nfcTagRead", listenerFunc: (event: NfcTagReadEvent) => void): Promise<PluginListenerHandle>;
   addListener(eventName: "networkChange", listenerFunc: (event: { online: boolean }) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "nfcState", listenerFunc: (event: NfcStatus) => void): Promise<PluginListenerHandle>;
 }
 
 const NativeAptNfc = registerPlugin<AptNfcPlugin>("AptNfc");

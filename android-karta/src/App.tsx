@@ -64,7 +64,8 @@ export function App() {
   const [nativeOnline, setNativeOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
   // serwer odpowiedział w ostatnich 30 s – to pewniejsze niż stan sieci z Androida
   const [serverAt, setServerAt] = useState(0);
-  const isOnline = !forceOffline && (nativeOnline || Date.now() - serverAt < 30_000);
+  // Android mówi „offline” → od razu offline; serwer odpowiedział w ostatnich 10 s → online mimo fałszywego „offline”
+  const isOnline = !forceOffline && (nativeOnline || Date.now() - serverAt < 10_000);
   const [now, setNow] = useState(() => Date.now());
   const [code, setCode] = useState<string | null>(null);
   const [qrRefreshing, setQrRefreshing] = useState(false);
@@ -261,7 +262,7 @@ export function App() {
           triggerScanSuccess(d.channel === "nfc" ? "nfc" : "qr", code);
         }
       } catch {
-        /* bez sieci – spróbujemy za chwilę */
+        setServerAt(0); // bez odpowiedzi serwera – stan sieci tylko z Androida
       }
     };
     void tick();
@@ -341,11 +342,17 @@ export function App() {
     window.addEventListener("offline", onOffline);
     const netSub = AptNfc.addListener("networkChange", (ev) => {
       setNativeOnline(ev.online);
+      if (!ev.online) setServerAt(0);
+    });
+    const nfcSub = AptNfc.addListener("nfcState", (st) => {
+      setNfcStatus(st);
+      setNativeOnline(st.online);
     });
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       void netSub.then((h) => h.remove());
+      void nfcSub.then((h) => h.remove());
     };
   }, []);
 

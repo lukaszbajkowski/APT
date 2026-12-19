@@ -42,6 +42,7 @@ public class AptNfcPlugin extends Plugin {
     private volatile boolean readerActive = false;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
+    private android.content.BroadcastReceiver nfcReceiver;
 
     @Override
     public void load() {
@@ -56,18 +57,33 @@ public class AptNfcPlugin extends Plugin {
 
                 @Override
                 public void onLost(Network network) {
-                    emitNetwork();
+                    // utrata domyślnej sieci: od razu offline (getActiveNetwork bywa jeszcze starą siecią)
+                    emitNetwork(false);
                 }
 
                 @Override
                 public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
-                    emitNetwork();
+                    emitNetwork(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET));
                 }
             };
             try {
                 connectivityManager.registerDefaultNetworkCallback(networkCallback);
             } catch (Exception ignored) {}
         }
+        nfcReceiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                notifyListeners("nfcState", buildStatusObject());
+            }
+        };
+        try {
+            android.content.IntentFilter f = new android.content.IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) {
+                getContext().registerReceiver(nfcReceiver, f, Context.RECEIVER_EXPORTED);
+            } else {
+                getContext().registerReceiver(nfcReceiver, f);
+            }
+        } catch (Exception ignored) {}
         AptNfcStore.setTapListener((code, command, tapCount, timestamp) -> {
             vibrateSuccess();
             JSObject data = new JSObject();
@@ -80,10 +96,22 @@ public class AptNfcPlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        emitNetwork();
+        notifyListeners("nfcState", buildStatusObject());
+    }
+
+    @Override
     protected void handleOnDestroy() {
         if (connectivityManager != null && networkCallback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {}
+        }
+        if (nfcReceiver != null) {
+            try {
+                getContext().unregisterReceiver(nfcReceiver);
             } catch (Exception ignored) {}
         }
         AptNfcStore.setTapListener(null);
@@ -332,8 +360,12 @@ public class AptNfcPlugin extends Plugin {
     }
 
     private void emitNetwork() {
+        emitNetwork(isNetworkOnline());
+    }
+
+    private void emitNetwork(boolean online) {
         JSObject ev = new JSObject();
-        ev.put("online", isNetworkOnline());
+        ev.put("online", online);
         notifyListeners("networkChange", ev);
     }
 

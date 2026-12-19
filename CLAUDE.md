@@ -80,6 +80,9 @@ bez czekania na komendę `/ui-ux-pro-max`. Jego wyniki to rekomendacje: reguły 
   „ładowanie” z `ui-check` – treść po wczytaniu w tym samym miejscu.
 - Paski telefonu (górny i dolny) półprzezroczyste z rozmyciem jak w iOS – zaakceptowany wyjątek od zasady „rozmycie tylko
   z wyraźną ramką” (decyzja właściciela, 12.2026); pełne tło zostaje dla „Zmniejsz przezroczystość” i bez obsługi rozmycia.
+- „Moja karta” (`pages/MyCardPage.tsx`, klasy `.pv-*`, strona `public/karta.html`) – zaakceptowany wyjątek (decyzja właściciela,
+  12.2026): wygląd, animacje i rozmiary tekstu 1:1 z prototypu „Portret + Arkusz”, tylko kolory z palety APT. Uwag skryptu stylu
+  o rozmiarach w tych klasach nie poprawiaj.
 - Żywa dokumentacja: ekran „Wzornik” (`/wzornik`).
 
 ## Samodzielna praca (prośba właściciela)

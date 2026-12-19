@@ -85,6 +85,84 @@ export function MyCardPage() {
       /* bez zapisu */
     }
   }, [mine.data]);
+  // kopia strony karty bez internetu w pamięci telefonu (service worker odświeża ją przy każdym pobraniu)
+  useEffect(() => {
+    if (!navigator.onLine) return;
+    for (const f of ["/karta.html", "/karta.js", "/qrcode.js", "/offline.html"])
+      fetch(f).catch(() => undefined);
+  }, []);
+  // karta bez internetu (public/karta.html): małe zdjęcie i napisy w języku pracownika zapisane w telefonie
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORE + "-labels",
+        JSON.stringify({
+          kind: t("Karta pracownika"),
+          last: t("Nazwisko"),
+          first: t("Imię"),
+          position: t("Stanowisko"),
+          department: t("Wydział"),
+          number: t("Nr karty"),
+          left: t("Nowy kod za {s} s"),
+          hint: t("Dotknij kodu, żeby go powiększyć"),
+          offline: t("Bez internetu – karta działa, kod jest ważny."),
+          retry: t("Sprawdź połączenie"),
+          close: t("Zamknij"),
+          zoomCode: t("Powiększ kod"),
+          zoomCard: t("Powiększ kartę"),
+          title: t("Moja karta"),
+        }),
+      );
+    } catch {
+      /* bez zapisu */
+    }
+  }, [t]);
+  useEffect(() => {
+    const d = mine.data;
+    if (!d) return;
+    const tag = d.has_photo ? String(d.photo_version) : "";
+    let cur: string | null = null;
+    try {
+      cur = localStorage.getItem(STORE + "-photo-v");
+    } catch {
+      return;
+    }
+    if (cur === tag) return;
+    if (!d.has_photo) {
+      try {
+        localStorage.removeItem(STORE + "-photo");
+        localStorage.setItem(STORE + "-photo-v", "");
+      } catch {
+        /* bez zapisu */
+      }
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const w = 192;
+      const h = 240;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      if (!g) return;
+      const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      g.drawImage(
+        img,
+        (w - img.naturalWidth * s) / 2,
+        (h - img.naturalHeight * s) / 2,
+        img.naturalWidth * s,
+        img.naturalHeight * s,
+      );
+      try {
+        localStorage.setItem(STORE + "-photo", c.toDataURL("image/jpeg", 0.8));
+        localStorage.setItem(STORE + "-photo-v", tag);
+      } catch {
+        /* bez zapisu */
+      }
+    };
+    img.src = withAcct(`/api/me/photo?v=${d.photo_version}`);
+  }, [mine.data]);
   const keyQ = useQuery({
     queryKey: ["my-card-key"],
     queryFn: async () => {

@@ -113,6 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // ręczne wylogowanie: wiadomości czekające na sieć znikają z tego urządzenia (po bezczynności – zostają)
     clearOutbox(getAccountId());
     forgetStartRedirect();
+    // karta bez internetu (klucz, dane, zdjęcie) znika z telefonu razem z ręcznym wylogowaniem
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("apt-card-key")) localStorage.removeItem(k);
+    } catch {
+      /* bez dostępu do pamięci */
+    }
     try {
       await api("/auth/logout", { method: "POST" });
     } finally {

@@ -257,27 +257,11 @@ export function MyCardPage() {
   }, [phone, mine.data, keyQ.data]);
   // Android: aplikacja „APT Karta” (NFC) dostaje klucz karty i dane z tego ekranu – potem nadaje kod przez NFC także bez internetu
   const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-  // po pierwszym połączeniu przycisk znika z karty (zostaje „Połącz ponownie” w powiększonym kodzie)
-  const [paired, setPaired] = useState(() => {
-    try {
-      return localStorage.getItem(STORE + "-paired") === "1";
-    } catch {
-      return false;
-    }
-  });
-  const markPaired = () => {
-    try {
-      localStorage.setItem(STORE + "-paired", "1");
-    } catch {
-      /* bez zapisu */
-    }
-    window.setTimeout(() => setPaired(true), 1500);
-  };
   // aplikacja APT Karta (Android) do pobrania – wtedy pobranie i połączenie karty na pierwszym planie
   const appQ = useQuery({
     queryKey: ["app-android-latest"],
     queryFn: () => api<{ version_code: number | null; url: string | null }>("/app-updates/android"),
-    enabled: android && !paired,
+    enabled: android,
     staleTime: 3600_000,
   });
   const appUrl = appQ.data?.version_code ? (appQ.data.url ?? "/api/app-updates/android/apt-karta.apk") : null;
@@ -294,6 +278,51 @@ export function MyCardPage() {
     const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     return `aptkarta://pair?d=${b64}`;
   };
+  // otwarcie aplikacji APT Karta (z danymi karty – łączy ją albo odświeża); bez aplikacji Chrome wraca tu z ?bez-aplikacji=1
+  const appLink = () =>
+    pairLink().replace("aptkarta://", "intent://") +
+    `#Intent;scheme=aptkarta;package=pl.apt.karta.proto;S.browser_fallback_url=${encodeURIComponent(
+      `${location.origin}/moje-konto/karta?bez-aplikacji=1`,
+    )};end`;
+  const [noApp, setNoApp] = useState(() => {
+    try {
+      if (new URLSearchParams(location.search).has("bez-aplikacji")) {
+        localStorage.setItem("apt-app-missing", "1");
+        return true;
+      }
+      return localStorage.getItem("apt-app-missing") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const openApp = () => {
+    // telefon przeszedł do aplikacji – jest zainstalowana
+    const onHide = () => {
+      if (document.hidden) {
+        try {
+          localStorage.removeItem("apt-app-missing");
+        } catch {
+          /* bez zapisu */
+        }
+        setNoApp(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.setTimeout(() => document.removeEventListener("visibilitychange", onHide), 3000);
+    location.href = appLink();
+  };
+  // wejście w „Moja karta” na Androidzie z aplikacją do pobrania: zawsze przejście do aplikacji
+  const sentRef = useRef(false);
+  useEffect(() => {
+    if (!android || !appUrl || !keyQ.data || sentRef.current) return;
+    sentRef.current = true;
+    if (new URLSearchParams(location.search).has("bez-aplikacji")) {
+      history.replaceState(history.state, "", location.pathname);
+      return;
+    }
+    openApp();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [android, appUrl, keyQ.data]);
   // powiększony kod: ekran nie gaśnie (Wake Lock), tło białe na całym ekranie
   useEffect(() => {
     if (zoom !== "code" || !("wakeLock" in navigator)) return;
@@ -514,7 +543,7 @@ export function MyCardPage() {
 
         <section className="pv-sheet" aria-label={t("Kod do skanera")}>
           <div className="pv-handle" aria-hidden />
-          {android && valid && keyQ.data && !paired && appUrl && (
+          {android && keyQ.data && appUrl && noApp && (
             <div className="pv-app">
               {/* mały telefon: bez opisu, żeby kod do skanera został czytelny */}
               {(fit === null || fit >= 600) && (
@@ -523,18 +552,18 @@ export function MyCardPage() {
                   <IconNfc size={20} />
                 </span>
                 <span className="pv-app-text">
-                  <span className="pv-app-title">{t("Aplikacja APT Karta")}</span>
+                  <span className="pv-app-title">{t("Zainstaluj aplikację APT Karta")}</span>
                   <span className="pv-app-desc">{t("Karta przez NFC, także bez internetu")}</span>
                 </span>
               </div>
               )}
               <div className="pv-app-btns">
-                <a className="pv-app-btn" href={appUrl} download>
+                <a className="pv-app-btn is-main" href={appUrl} download>
                   {t("1. Pobierz aplikację")}
                 </a>
-                <a className="pv-app-btn is-main" href={pairLink()} onClick={markPaired}>
-                  {t("2. Połącz kartę")}
-                </a>
+                <button type="button" className="pv-app-btn" onClick={openApp}>
+                  {t("2. Otwórz aplikację")}
+                </button>
               </div>
             </div>
           )}
@@ -544,10 +573,10 @@ export function MyCardPage() {
                 <IconQrcode size={15} aria-hidden />
                 {t("Kod QR do skanera")}
               </span>
-              {android && valid && keyQ.data && !paired && !appUrl && (
-                <a className="pv-qr-token pv-qr-pair" href={pairLink()} onClick={markPaired}>
-                  {t("Połącz z aplikacją NFC")}
-                </a>
+              {android && keyQ.data && appUrl && !noApp && (
+                <button type="button" className="pv-qr-token pv-qr-pair" onClick={openApp}>
+                  {t("Otwórz w aplikacji")}
+                </button>
               )}
               <span className="pv-qr-token">{valid ? (code ?? "—") : status === "blocked" ? t("ZABLOKOWANA") : t("NIEWAŻNA")}</span>
             </div>
@@ -616,12 +645,6 @@ export function MyCardPage() {
         <Button fullWidth radius="lg" size="md" variant="default" onClick={() => setZoom(null)}>
           {t("Zamknij")}
         </Button>
-        {/* już połączona aplikacja NFC (np. po ponownej instalacji): połączenie jeszcze raz */}
-        {android && valid && keyQ.data && paired && (
-          <a className="pv-repair" href={pairLink()}>
-            {t("Połącz ponownie z aplikacją NFC")}
-          </a>
-        )}
       </Modal>
 
       {scan && (

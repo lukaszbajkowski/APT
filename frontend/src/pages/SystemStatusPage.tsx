@@ -603,6 +603,7 @@ interface AndroidRelease {
   version_name: string | null;
   size: number | null;
   uploaded_at: string | null;
+  source: "server" | "upload" | null;
 }
 
 /** Aplikacja „APT Karta” (Android, poza sklepem): wgrana wersja i wgranie nowej – telefony same proponują aktualizację. */
@@ -624,7 +625,7 @@ function AndroidAppRow({ phone }: { phone: boolean }) {
   const r = q.data;
   const info =
     r && r.version_code !== null
-      ? `Wersja ${r.version_name ?? r.version_code}${r.uploaded_at ? ` · wgrana ${formatDateTime(r.uploaded_at)}` : ""}`
+      ? `Wersja ${r.version_name ?? r.version_code} · ${r.source === "server" ? "z aktualizacji serwera" : r.uploaded_at ? `wgrana ${formatDateTime(r.uploaded_at)}` : "wgrana"}`
       : "Brak wgranej wersji";
   const button = (
     <FileButton accept=".apk,application/vnd.android.package-archive" onChange={(f) => f && up.mutate(f)}>

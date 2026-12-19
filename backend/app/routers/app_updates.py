@@ -40,14 +40,59 @@ class AndroidRelease(BaseModel):
     size: int | None = None
     sha256: str | None = None
     uploaded_at: str | None = None
+    # "server" – z aktualizacji serwera (repozytorium), "upload" – wgrana w „Stan systemu”
+    source: str | None = None
     url: str | None = None
 
 
-def _read_meta() -> AndroidRelease:
+# wersja wysyłana razem z kodem: trafia na serwer przy zwykłej aktualizacji (update.sh)
+BUNDLED = Path(__file__).resolve().parents[2] / "release" / APK_NAME
+_bundled_cache: dict[tuple[float, int], AndroidRelease] = {}
+
+
+def _bundled() -> AndroidRelease | None:
+    if not BUNDLED.exists():
+        return None
+    st = BUNDLED.stat()
+    key = (st.st_mtime, st.st_size)
+    if key not in _bundled_cache:
+        raw = BUNDLED.read_bytes()
+        try:
+            code, name = apk_version(raw)
+        except ValueError:
+            return None
+        _bundled_cache.clear()
+        _bundled_cache[key] = AndroidRelease(
+            version_code=code,
+            version_name=name,
+            size=len(raw),
+            sha256=hashlib.sha256(raw).hexdigest(),
+            source="server",
+        )
+    return _bundled_cache[key]
+
+
+def _uploaded() -> AndroidRelease | None:
     p = _dir() / "android.json"
     if not p.exists() or not (_dir() / APK_NAME).exists():
+        return None
+    return AndroidRelease(**json.loads(p.read_text()), source="upload")
+
+
+def _best() -> tuple[AndroidRelease | None, Path | None]:
+    b, u = _bundled(), _uploaded()
+    if u and (not b or (u.version_code or 0) >= (b.version_code or 0)):
+        return u, _dir() / APK_NAME
+    if b:
+        return b, BUNDLED
+    return None, None
+
+
+def _read_meta() -> AndroidRelease:
+    r, _ = _best()
+    if r is None:
         return AndroidRelease()
-    return AndroidRelease(**json.loads(p.read_text()), url=f"/api/app-updates/android/{APK_NAME}")
+    return r.model_copy(update={"url": f"/api/app-updates/android/{APK_NAME}"})
 
 
 def _strings(buf: bytes, off: int) -> list[str]:
@@ -119,8 +164,8 @@ def android_latest() -> AndroidRelease:
 
 @router.get(f"/android/{APK_NAME}")
 def android_download() -> FileResponse:
-    p = _dir() / APK_NAME
-    if not p.exists():
+    _, p = _best()
+    if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Brak wgranej wersji aplikacji.")
     return FileResponse(p, media_type="application/vnd.android.package-archive", filename=APK_NAME)
 

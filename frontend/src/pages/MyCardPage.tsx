@@ -10,6 +10,7 @@ import { useT } from "../lib/i18n";
 import { useIsPhone } from "../lib/device";
 import { reducedMotion } from "../lib/motion";
 import { playChime } from "../lib/sound";
+import { cardAppLink } from "../lib/cardApp";
 import { useLive } from "../lib/live";
 import { IconBan, IconLock, IconNfc, IconQrcode } from "@tabler/icons-react";
 
@@ -265,25 +266,16 @@ export function MyCardPage() {
     staleTime: 3600_000,
   });
   const appUrl = appQ.data?.version_code ? (appQ.data.url ?? "/api/app-updates/android/apt-karta.apk") : null;
-  const pairLink = () => {
-    let who: unknown = null;
-    let photo: string | null = null;
+
+  // otwarcie aplikacji APT Karta (z danymi karty – łączy ją albo odświeża); bez aplikacji Chrome wraca tu z ?bez-aplikacji=1
+  const appLink = () => cardAppLink(keyQ.data);
+  useEffect(() => {
     try {
-      who = JSON.parse(localStorage.getItem(STORE + "-who") || "null");
-      photo = localStorage.getItem(STORE + "-photo");
+      if (appQ.data) localStorage.setItem("apt-app-available", appUrl ? "1" : "0");
     } catch {
       /* bez zapisu */
     }
-    const json = JSON.stringify({ key: keyQ.data, who, photo, base: location.origin });
-    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return `aptkarta://pair?d=${b64}`;
-  };
-  // otwarcie aplikacji APT Karta (z danymi karty – łączy ją albo odświeża); bez aplikacji Chrome wraca tu z ?bez-aplikacji=1
-  const appLink = () =>
-    pairLink().replace("aptkarta://", "intent://") +
-    `#Intent;scheme=aptkarta;package=pl.apt.karta.proto;S.browser_fallback_url=${encodeURIComponent(
-      `${location.origin}/moje-konto/karta?bez-aplikacji=1`,
-    )};end`;
+  }, [appQ.data, appUrl]);
   const [noApp, setNoApp] = useState(() => {
     try {
       if (new URLSearchParams(location.search).has("bez-aplikacji")) {

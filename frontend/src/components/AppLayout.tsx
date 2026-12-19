@@ -65,6 +65,7 @@ import { ScreenErrorBoundary } from "./ErrorBoundary";
 import { SimulationBanner, SimulationMenu } from "./Simulation";
 import { DemoBanner } from "./Demo";
 import { SheetHandle } from "./Mobile";
+import { storedCardAppLink } from "../lib/cardApp";
 import { CallDock, CallHost, CallNotePrompt, CallScreen } from "./VoiceCall";
 import { Tour, startTour } from "./Tour";
 import { PageHelpButton, PageTourHint, TourCards } from "./TourCards";
@@ -280,6 +281,20 @@ const NavPrefContext = createContext<NavPref | undefined>(undefined);
 export const useNavPref = () => useContext(NavPrefContext);
 
 export function AppLayout() {
+  // Android z aplikacją APT Karta: dotknięcie „Moja karta” od razu otwiera aplikację (Chrome wymaga dotknięcia, samo wejście nie wystarczy)
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || new URL(a.href, location.href).pathname !== "/moje-konto/karta") return;
+      const link = storedCardAppLink();
+      if (!link) return;
+      e.preventDefault();
+      e.stopPropagation();
+      location.href = link;
+    };
+    document.addEventListener("click", on, true);
+    return () => document.removeEventListener("click", on, true);
+  }, []);
   // po wyświetleniu aplikacji pozostałe ekrany doczytują się w tle
   useEffect(() => preloadPages(), []);
   return (

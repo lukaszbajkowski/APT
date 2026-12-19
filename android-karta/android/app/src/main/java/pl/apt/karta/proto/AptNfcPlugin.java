@@ -343,9 +343,7 @@ public class AptNfcPlugin extends Plugin {
             Network active = connectivityManager.getActiveNetwork();
             if (active == null) return false;
             NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(active);
-            return caps != null
-                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
         }
         android.net.NetworkInfo info = connectivityManager.getActiveNetworkInfo();
         return info != null && info.isConnected();

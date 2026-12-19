@@ -3708,3 +3708,4 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 
 .pv-qr-pair { text-decoration: none; margin-left: auto; color: var(--pv-sheet-fg); white-space: nowrap; }
 .pv-qr-pair + .pv-qr-token { display: none; }
+.pv-repair { display: block; text-align: center; margin-top: var(--s-3); font-size: 14px; line-height: 20px; color: var(--mantine-color-dimmed); }

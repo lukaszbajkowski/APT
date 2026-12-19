@@ -62,7 +62,9 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [nativeOnline, setNativeOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
-  const isOnline = !forceOffline && nativeOnline;
+  // serwer odpowiedział w ostatnich 30 s – to pewniejsze niż stan sieci z Androida
+  const [serverAt, setServerAt] = useState(0);
+  const isOnline = !forceOffline && (nativeOnline || Date.now() - serverAt < 30_000);
   const [now, setNow] = useState(() => Date.now());
   const [code, setCode] = useState<string | null>(null);
   const [qrRefreshing, setQrRefreshing] = useState(false);
@@ -244,12 +246,13 @@ export function App() {
   // potwierdzenie odczytu z serwera APT iD (skan kodu QR albo NFC innym telefonem): pytamy co 3 s, gdy aplikacja jest na ekranie
   useEffect(() => {
     const base = localStorage.getItem("apt-proto-base");
-    if (!base || !code || !isOnline || !cardValid) return;
+    if (!base || !code || forceOffline || !cardValid) return;
     let stop = false;
     const tick = async () => {
       if (stop || document.visibilityState !== "visible") return;
       try {
         const r = await fetch(`${base}/api/employees/card-scan?code=${encodeURIComponent(code)}`);
+        setServerAt(Date.now());
         if (!r.ok) return;
         const d = (await r.json()) as { at: number | null; channel: "nfc" | "qr" | null };
         if (seenScan.current === undefined) seenScan.current = d.at;
@@ -267,7 +270,7 @@ export function App() {
       stop = true;
       window.clearInterval(h);
     };
-  }, [code, isOnline, cardValid, triggerScanSuccess]);
+  }, [code, forceOffline, cardValid, triggerScanSuccess]);
 
   // aktualizacja z serwera APT iD: przy starcie, po powrocie na ekran i co 6 godzin
   const [update, setUpdate] = useState<{ name: string; url: string } | null>(null);
@@ -289,6 +292,7 @@ export function App() {
     setUpdState("Sprawdzanie…");
     try {
       const [info, res] = await Promise.all([CapApp.getInfo(), fetch(`${base}/api/app-updates/android`)]);
+      setServerAt(Date.now());
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const r = (await res.json()) as { version_code: number | null; version_name: string | null; url: string | null };
       if (r.version_code && r.url && r.version_code > Number(info.build)) {

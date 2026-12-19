@@ -11,7 +11,7 @@ import { useIsPhone } from "../lib/device";
 import { reducedMotion } from "../lib/motion";
 import { playChime } from "../lib/sound";
 import { useLive } from "../lib/live";
-import { IconBan, IconCheck, IconLock } from "@tabler/icons-react";
+import { IconBan, IconLock, IconQrcode } from "@tabler/icons-react";
 
 /** Klucz karty w aplikacji – telefon liczy kod sam, więc karta działa też bez zasięgu. */
 interface CardKey {
@@ -109,8 +109,8 @@ export function MyCardPage() {
           department: t("Wydział"),
           number: t("Nr karty"),
           left: t("Nowy kod za {s} s"),
-          hint: t("Dotknij kodu, żeby go powiększyć"),
-          offline: t("Bez internetu – karta działa, kod jest ważny."),
+          hint: t("Dotknij kodu, aby powiększyć"),
+          offline: t("Brak internetu – karta działa"),
           retry: t("Sprawdź połączenie"),
           close: t("Zamknij"),
           zoomCode: t("Powiększ kod"),
@@ -217,64 +217,42 @@ export function MyCardPage() {
   const [zoom, setZoom] = useState<"code" | "card" | null>(null);
   // telefon: cała karta i kod na jednym ekranie – wysokość od miejsca pod paskiem górnym do dolnego menu
   const [fit, setFit] = useState<number | null>(null);
-  const [cardZoom, setCardZoom] = useState(1);
   const fitRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!phone) {
+      if (fitRef.current) fitRef.current.style.margin = "";
       setFit(null);
-      setCardZoom(1);
       return;
     }
     const on = () => {
       const el = fitRef.current;
-      const cardEl = cardRef.current;
       if (!el) return;
       const root = document.getElementById("root");
       const locked = !!document.documentElement.dataset.lock;
       const tab = (document.querySelector(".tabbar") as HTMLElement | null)?.offsetHeight ?? 0;
-      const pad = parseFloat(getComputedStyle(el.parentElement ?? el).paddingBottom) || 0;
+      // karta na całą szerokość i wysokość między paskami (jak w prototypie): bez marginesów strony
+      const main = el.closest(".mantine-AppShell-main") as HTMLElement | null;
+      const cs = main ? getComputedStyle(main) : null;
+      el.style.margin = "0";
+      const head = document.querySelector(".mantine-AppShell-header") as HTMLElement | null;
+      const gapTop = Math.max(0, el.getBoundingClientRect().top - (head?.getBoundingClientRect().bottom ?? 0));
+      const pb = cs ? parseFloat(cs.paddingBottom) || 0 : 0;
+      el.style.margin = `${-gapTop}px -${cs?.paddingRight ?? "0px"} ${-Math.max(0, pb - tab)}px -${cs?.paddingLeft ?? "0px"}`;
       let top = 0;
       for (let n: HTMLElement | null = el; n && n !== root; n = n.offsetParent as HTMLElement | null) top += n.offsetTop;
       const viewH = locked ? window.innerWidth : window.innerHeight;
-      const h = Math.floor(viewH - top - tab - pad - 12);
+      const h = Math.floor(viewH - top - tab);
       setFit(h);
       // to, co zostało pod spodem (marginesy układu, bezpieczny obszar) – odejmij, żeby strona się nie przewijała
       requestAnimationFrame(() => {
         const over = locked && root ? root.scrollHeight - root.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
         if (over > 1) setFit((f) => (f === h ? h - over : f));
       });
-      // karta mniejsza, gdy razem z kodem (min. 180 px) nie mieści się na ekranie – w poziomie obok kodu
-      if (cardEl) {
-        // wysokość bez pomniejszenia – mierzona wprost (Safari inaczej liczy element z „zoom”, a dzielenie wpadało w pętlę)
-        const prev = cardEl.style.zoom;
-        cardEl.style.zoom = "";
-        const natural = cardEl.offsetHeight || 1;
-        cardEl.style.zoom = prev;
-        // zawsze układ pionowy (karta nad kodem), także gdy telefon leży w poziomie
-        const room = h - Math.max(Math.min(180, h * 0.45), h * 0.55) - 12;
-        const next = Math.round(Math.min(1, Math.max(0.35, room / natural)) * 50) / 50;
-        setCardZoom((z) => (Math.abs(z - next) < 0.03 ? z : next));
-      }
     };
     on();
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, [phone, mine.data, keyQ.data]);
-  // powiększona karta: na pionowym telefonie obrócona, żeby zajęła cały ekran
-  const bigRef = useRef<HTMLSpanElement>(null);
-  const [big, setBig] = useState({ rotate: false, scale: 1 });
-  useLayoutEffect(() => {
-    if (zoom !== "card") return;
-    const el = bigRef.current;
-    if (!el) return;
-    const locked = !!document.documentElement.dataset.lock;
-    const w = el.offsetWidth, h = el.offsetHeight;
-    const vw = (locked ? window.innerHeight : window.innerWidth) * 0.92, vh = (locked ? window.innerWidth : window.innerHeight) * 0.8;
-    const rotate = vh > vw && w > h;
-    const scale = rotate ? Math.min(vh / w, vw / h) : Math.min(vw / w, vh / h);
-    if (rotate !== big.rotate || Math.abs(scale - big.scale) > 0.01) setBig({ rotate, scale });
-  });
   // powiększony kod: ekran nie gaśnie (Wake Lock), tło białe na całym ekranie
   useEffect(() => {
     if (zoom !== "code" || !("wakeLock" in navigator)) return;
@@ -324,7 +302,7 @@ export function MyCardPage() {
       if (!ev?.scan) return;
       setZoom(null);
       setScan(new Date().toLocaleTimeString("pl-PL"));
-      navigator.vibrate?.([60, 40, 120]);
+      navigator.vibrate?.([70, 50, 130]);
       playChime(0.7);
     };
     window.addEventListener("apt-card", on);
@@ -332,7 +310,7 @@ export function MyCardPage() {
   }, []);
   useEffect(() => {
     if (!scan) return;
-    const h = window.setTimeout(() => setScan(null), 5000);
+    const h = window.setTimeout(() => setScan(null), 3000);
     return () => window.clearTimeout(h);
   }, [scan]);
   // hologram: odblask na zdjęciu idzie za przechyleniem telefonu (iPhone pyta raz o zgodę – przy pierwszym dotknięciu karty)
@@ -343,22 +321,56 @@ export function MyCardPage() {
     const D = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
     D?.requestPermission?.().catch(() => undefined);
   };
+  const heroRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const glareRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!phone || reducedMotion()) return;
+    if (reducedMotion()) return;
+    const apply = (nx: number, ny: number) => {
+      const tilt = tiltRef.current;
+      const glare = glareRef.current;
+      if (!tilt || !glare) return;
+      tilt.style.transform = `rotateX(${(-ny * 7).toFixed(2)}deg) rotateY(${(nx * 9).toFixed(2)}deg) scale(1.03)`;
+      glare.style.opacity = "1";
+      glare.style.background = `radial-gradient(circle 160px at ${Math.round((nx * 0.5 + 0.5) * 100)}% ${Math.round((ny * 0.5 + 0.5) * 100)}%, rgba(255,255,255,0.28), transparent 70%)`;
+    };
     let base: [number, number] | null = null;
-    const on = (e: DeviceOrientationEvent) => {
+    const onTilt = (e: DeviceOrientationEvent) => {
       if (e.beta == null || e.gamma == null) return;
       if (!base) base = [e.beta, e.gamma];
-      const x = Math.max(-1, Math.min(1, (e.gamma - base[1]) / 25));
-      const y = Math.max(-1, Math.min(1, (e.beta - base[0]) / 25));
-      for (const el of document.querySelectorAll<HTMLElement>(".ui-pass")) {
-        el.style.setProperty("--gx", `${50 + x * 40}%`);
-        el.style.setProperty("--gy", `${30 + y * 40}%`);
-      }
+      apply(Math.max(-1, Math.min(1, (e.gamma - base[1]) / 25)), Math.max(-1, Math.min(1, (e.beta - base[0]) / 25)));
     };
-    window.addEventListener("deviceorientation", on);
-    return () => window.removeEventListener("deviceorientation", on);
-  }, [phone, motionAsked]);
+    const zone = heroRef.current;
+    const onMove = (e: PointerEvent) => {
+      if (!zone || e.pointerType === "touch") return;
+      const r = zone.getBoundingClientRect();
+      apply(Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)), Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)));
+    };
+    const onLeave = () => {
+      if (tiltRef.current) tiltRef.current.style.transform = "rotateX(0deg) rotateY(0deg) scale(1)";
+      if (glareRef.current) glareRef.current.style.opacity = "0";
+    };
+    if (phone) window.addEventListener("deviceorientation", onTilt);
+    zone?.addEventListener("pointermove", onMove);
+    zone?.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("deviceorientation", onTilt);
+      zone?.removeEventListener("pointermove", onMove);
+      zone?.removeEventListener("pointerleave", onLeave);
+    };
+  }, [phone, motionAsked, mine.data]);
+  // nowy kod co minutę: krótkie „odświeżenie” ramki kodu
+  const [refreshing, setRefreshing] = useState(false);
+  const prevCode = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevCode.current && code && prevCode.current !== code) {
+      setRefreshing(true);
+      const h = window.setTimeout(() => setRefreshing(false), 450);
+      prevCode.current = code;
+      return () => window.clearTimeout(h);
+    }
+    prevCode.current = code;
+  }, [code]);
   const d = mine.data ?? (mine.isError ? stored : null);
   const loading = (mine.isLoading && !d) || (keyQ.isLoading && !key);
   const head = phone ? null : <PageTitle title={t("Moja karta")} description={t("Pokaż kod przy skanerze kart.")} />;
@@ -373,10 +385,15 @@ export function MyCardPage() {
       );
     else
     return (
-      <Stack gap="md" className="ui-vcard-page">
+      <Stack gap="md" className="ui-vcard-page pv-page">
         {head}
-        <Skeleton className="ui-vcard" h={232} radius="lg" />
-        <Skeleton className="ui-vcard-code" h={268} radius="md" />
+        <div className="pv-root pv-skel">
+          <Skeleton className="pv-hero" radius={0} />
+          <div className="pv-sheet">
+            <Skeleton h={4} w={40} mx="auto" radius="xl" />
+            <Skeleton className="pv-qr" radius={20} />
+          </div>
+        </div>
       </Stack>
     );
 
@@ -384,136 +401,201 @@ export function MyCardPage() {
   const valid = status === "valid";
   const online = live.connected || (navigator.onLine && !mine.isError);
   const clock = new Date(now + (key?.offset ?? 0)).toLocaleTimeString("pl-PL");
-  const statusPill = (
-    <span className="ui-pass-pill" data-tone={valid ? "ok" : status === "blocked" ? "warn" : "bad"}>
-      <i aria-hidden />
-      {valid ? t("Karta ważna") : status === "blocked" ? t("Karta zablokowana") : t("Karta nieważna")}
-    </span>
-  );
-  const card = (
-    <>
-      {d.has_photo ? (
-        <img className="ui-pass-photo" src={withAcct(`/api/me/photo?v=${d.photo_version}`)} alt="" />
-      ) : (
-        <span className="ui-pass-initials" aria-hidden>
-          {d.first_name[0]}
-          {d.last_name[0]}
-        </span>
-      )}
-      <span className="ui-pass-glare" aria-hidden />
-      <span className="ui-pass-scrim" aria-hidden />
-      <span className="ui-pass-top">
-        <span className="ui-pass-pill" data-tone={online ? "ok" : "warn"}>
-          <i aria-hidden />
-          {online ? t("Online") : t("Brak internetu")}
-        </span>
-        {statusPill}
-      </span>
-      <span className="ui-pass-id">
-        <span className="ui-pass-org">{[d.agency, d.department].filter(Boolean).join(" · ") || t("Karta pracownika")}</span>
-        <span className="ui-pass-name">
-          {d.first_name} {d.last_name}
-        </span>
-        <span className="ui-pass-sub">
-          <span>{d.position ?? ""}</span>
-          <span className="ui-mono">
-            {t("Nr")} {d.number}
-          </span>
-        </span>
-      </span>
-    </>
-  );
-  const R = 9;
-  const C = 2 * Math.PI * R;
+  const initials = `${d.first_name[0] ?? ""}${d.last_name[0] ?? ""}`.toUpperCase();
+  const photo = d.has_photo ? withAcct(`/api/me/photo?v=${d.photo_version}`) : null;
   const urgent = left <= 10;
-  const ring = key && (
-    <span className="ui-pass-ring" data-urgent={urgent || undefined}>
-      <svg viewBox="0 0 24 24" aria-hidden>
-        <circle cx="12" cy="12" r={R} className="ui-pass-ring-bg" />
-        <circle cx="12" cy="12" r={R} className="ui-pass-ring-arc" strokeDasharray={C} strokeDashoffset={C * (1 - left / key.window)} />
-      </svg>
-      <span aria-live="off">{t("Nowy kod za {s} s", { s: left })}</span>
-    </span>
+  const C = 56.55;
+  const ring = (zoomed = false) =>
+    key && (
+      <span className={urgent ? "pv-ring-right is-urgent" : "pv-ring-right"}>
+        <svg viewBox="0 0 24 24" className="pv-ring-svg" aria-hidden>
+          <circle cx="12" cy="12" r="9" fill="none" className="pv-ring-bg" strokeWidth="3" />
+          <circle className="pv-ring-arc" cx="12" cy="12" r="9" fill="none" strokeWidth="3" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - left / key.window)} />
+        </svg>
+        <span key={zoomed ? undefined : left} className={zoomed ? undefined : "pv-sec-tick"}>
+          {left} s
+        </span>
+      </span>
+    );
+  const conn = (
+    <div className={online ? "pv-conn" : "pv-conn is-offline"}>
+      <span className="pv-conn-left">
+        <span className="pv-conn-dot" aria-hidden />
+        <span>{online ? t("Czas zsynchronizowany") : t("Brak internetu – karta działa")}</span>
+      </span>
+      <span className="pv-conn-chip">{online ? clock : t("Offline")}</span>
+    </div>
   );
-  const countdown = ring;
 
   return (
-    <div className="ui-vcard-page" ref={fitRef} style={fit ? { height: fit } : undefined} data-short={fit && fit < 480 ? "" : undefined}>
+    <div className="ui-vcard-page pv-page" ref={fitRef} style={fit ? { height: fit } : undefined}>
       {phone ? <h1 className="ui-sr-only">{t("Moja karta")}</h1> : head}
-      <button type="button" ref={cardRef} className="ui-vcard ui-pass" onPointerDown={askMotion} style={cardZoom < 1 ? { zoom: cardZoom } : undefined} aria-label={t("Powiększ kartę")} onClick={() => setZoom("card")}>
-        {card}
-      </button>
-      <section className="ui-vcard-code" aria-label={t("Kod do skanera")}>
-        {!valid ? (
-          <div className="ui-pass-off" data-tone={status === "blocked" ? "warn" : "bad"}>
-            {status === "blocked" ? <IconLock size={32} aria-hidden /> : <IconBan size={32} aria-hidden />}
-            <strong>{status === "blocked" ? t("Karta jest czasowo zablokowana") : t("Karta jest nieważna")}</strong>
-            <span>
-              {status === "blocked"
-                ? t("Wejście wstrzymane przez kadry, np. na czas urlopu. W razie pytań napisz do kadr.")
-                : t("Zatrudnienie zakończone – kod do skanera jest wyłączony.")}
+      <div className="pv-root">
+        <section className="pv-hero" ref={heroRef} aria-label={t("Dane pracownika")} onPointerDown={askMotion}>
+          <div className="pv-tilt" ref={tiltRef}>
+            {photo ? (
+              <img src={photo} alt="" className="pv-photo" />
+            ) : (
+              <div className="pv-initials" aria-hidden>
+                {initials}
+              </div>
+            )}
+            <div className="pv-glare" ref={glareRef} />
+            <div className="pv-shimmer" />
+            <div className="pv-scrim" />
+          </div>
+          <div className="pv-top">
+            <span className={online ? "pv-net" : "pv-net is-offline"}>
+              <span className="pv-net-dot" aria-hidden />
+              <span>{online ? t("Online") : t("Brak internetu")}</span>
+            </span>
+            <span className={valid ? "pv-valid" : status === "blocked" ? "pv-valid is-blocked" : "pv-valid is-invalid"}>
+              <span className="pv-valid-dot" aria-hidden />
+              {valid ? t("Karta ważna") : status === "blocked" ? t("Karta zablokowana") : t("Karta nieważna")}
             </span>
           </div>
-        ) : key && code ? (
-          <>
-            <button type="button" className="ui-vcard-qrbox" aria-label={t("Powiększ kod")} onClick={() => setZoom("code")}>
-              <QrSvg value={code} />
-            </button>
-            {ring}
-            <span className="ui-vcard-left ui-vcard-hint">{t("Dotknij kodu, żeby go powiększyć")}</span>
-          </>
-        ) : (
-          <span className="ui-vcard-left">{t("Nie udało się wczytać kodu. Połącz się z internetem i otwórz kartę jeszcze raz.")}</span>
-        )}
-        <div className="ui-pass-strip" data-tone={online ? "ok" : "warn"}>
-          <span>
-            <i aria-hidden />
-            {online ? t("Czas zsynchronizowany") : t("Brak internetu – karta działa")}
-          </span>
-          <span className="ui-mono">{clock}</span>
-        </div>
-      </section>
-      {!phone && <p className="ui-vcard-note">{t("Kod zmienia się co minutę, więc stare zrzuty ekranu nie zadziałają. Karta działa także bez zasięgu.")}</p>}
+          <div className="pv-identity">
+            <div className="pv-org">
+              {d.agency || t("Karta pracownika")}
+              {d.department ? ` · ${d.department}` : ""}
+            </div>
+            <div className="pv-name">
+              {d.first_name} {d.last_name}
+            </div>
+            <div className="pv-subrow">
+              <span>{d.position ?? ""}</span>
+              <span className="pv-num">
+                {t("Nr")} {d.number}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="pv-sheet" aria-label={t("Kod do skanera")}>
+          <div className="pv-handle" aria-hidden />
+          <div className="pv-qr">
+            <div className="pv-qr-top">
+              <span className="pv-qr-label">
+                <IconQrcode size={15} aria-hidden />
+                {t("Kod QR do skanera")}
+              </span>
+              <span className="pv-qr-token">{valid ? (code ?? "—") : status === "blocked" ? t("ZABLOKOWANA") : t("NIEWAŻNA")}</span>
+            </div>
+            {!valid ? (
+              <>
+                <div className={status === "blocked" ? "pv-qr-invalid is-blocked" : "pv-qr-invalid"}>
+                  {status === "blocked" ? <IconLock size={32} aria-hidden /> : <IconBan size={32} aria-hidden />}
+                  <div className="pv-qr-invalid-title">{status === "blocked" ? t("Karta jest czasowo zablokowana") : t("Karta jest nieważna")}</div>
+                  <div className="pv-qr-invalid-desc">
+                    {status === "blocked"
+                      ? t("Wejście wstrzymane przez kadry, np. na czas urlopu. W razie pytań napisz do kadr.")
+                      : t("Zatrudnienie zakończone – kod do skanera jest wyłączony.")}
+                  </div>
+                </div>
+                {conn}
+              </>
+            ) : key && code ? (
+              <>
+                <button type="button" className="pv-qr-tap" aria-label={t("Powiększ kod")} onClick={() => setZoom("code")}>
+                  <div className={refreshing ? "pv-qr-frame is-refreshing" : "pv-qr-frame"}>
+                    <QrSvg value={code} />
+                  </div>
+                </button>
+                <div className="pv-qr-bottom">
+                  <div className="pv-ring-pill">
+                    <span>{t("Dotknij kodu, aby powiększyć")}</span>
+                    {ring()}
+                  </div>
+                  {conn}
+                </div>
+              </>
+            ) : (
+              <div className="pv-qr-missing">{t("Nie udało się wczytać kodu. Połącz się z internetem i otwórz kartę jeszcze raz.")}</div>
+            )}
+          </div>
+        </section>
+      </div>
+
       <Modal
-        opened={zoom !== null}
+        opened={zoom === "code"}
         onClose={() => setZoom(null)}
         fullScreen
         portalProps={{ target: "#root" }}
-        aria-label={zoom === "code" ? t("Kod do skanera") : t("Karta pracownika")}
+        aria-label={t("Kod QR do skanera")}
         withCloseButton={false}
         transitionProps={{ duration: 0 }}
-        classNames={{ content: zoom === "code" ? "ui-vcard-zoom ui-vcard-zoom-code" : "ui-vcard-zoom", body: "ui-vcard-zoom-body" }}
+        classNames={{ content: "pv-zoom", body: "pv-zoom-body" }}
       >
-        {zoom === "code" && code && (
-          <button type="button" className="ui-vcard-zoom-tap" aria-label={t("Zamknij")} onClick={() => setZoom(null)}>
-            <QrSvg value={code} />
-            {countdown}
+        <div className="pv-zoom-top">
+          <span>{t("Pokaż przy skanerze")}</span>
+          <span className="ui-mono">
+            {t("Nr")} {d.number}
+          </span>
+        </div>
+        {code && (
+          <button type="button" className="pv-zoom-tap" aria-label={t("Zamknij")} onClick={() => setZoom(null)}>
+            <div className="pv-zoom-qr">
+              <QrSvg value={code} />
+            </div>
+            <div className="pv-ring-pill pv-zoom-pill">
+              <span className="ui-mono pv-zoom-code">{code}</span>
+              {ring(true)}
+            </div>
           </button>
         )}
-        {zoom === "card" && (
-          <button type="button" className="ui-vcard-zoom-tap" aria-label={t("Zamknij")} onClick={() => setZoom(null)}>
-            <span className="ui-vcard ui-pass ui-vcard-big" style={{ transform: `rotate(${big.rotate ? 90 : 0}deg) scale(${big.scale})` }} ref={bigRef}>
-              {card}
-            </span>
-          </button>
-        )}
-        <Button variant="default" className="ui-vcard-zoom-close" onClick={() => setZoom(null)}>
+        <Button fullWidth radius="lg" size="md" variant="default" onClick={() => setZoom(null)}>
           {t("Zamknij")}
         </Button>
       </Modal>
+
       {scan && (
-        <button type="button" className="ui-pass-ok" role="status" aria-live="assertive" onClick={() => setScan(null)}>
-          <span className="ui-pass-ok-mark" aria-hidden>
-            <IconCheck size={56} stroke={2.5} />
-          </span>
-          <span className="ui-pass-ok-title">{t("Karta zeskanowana poprawnie")}</span>
-          <span className="ui-pass-ok-desc">{t("Skaner przy wejściu potwierdził Twój kod.")}</span>
-          <span className="ui-pass-ok-who">
-            {d.first_name} {d.last_name} · <span className="ui-mono">{scan}</span>
-          </span>
-          <span className="ui-pass-ok-close">{t("Dotknij, żeby wrócić do karty")}</span>
-        </button>
+        <div className="pv-ok" role="status" aria-live="assertive" onClick={() => setScan(null)}>
+          <div className="pv-ok-top">
+            <span className="pv-ok-pill">{t("Odczyt kodu QR")}</span>
+            <span className="ui-mono">{scan}</span>
+          </div>
+          <div className="pv-ok-center">
+            <div className="pv-ok-circle">
+              <span className="pv-ok-ring1" aria-hidden />
+              <span className="pv-ok-ring2" aria-hidden />
+              {BURST.map((b) => (
+                <span key={b.id} className="pv-burst" style={{ "--tx": b.tx, "--ty": b.ty } as React.CSSProperties} aria-hidden />
+              ))}
+              <svg viewBox="0 0 36 36" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path className="pv-check" d="M8 19l7 7 13-14" />
+              </svg>
+            </div>
+            <div className="pv-up">
+              <div className="pv-ok-title">{t("Karta zeskanowana poprawnie")}</div>
+              <div className="pv-ok-desc">{t("Skaner przy bramce potwierdził Twój kod QR")}</div>
+            </div>
+            <div className="pv-ok-person pv-up">
+              <div className="pv-ok-avatar">{photo ? <img src={photo} alt="" /> : initials}</div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div className="pv-ok-name">
+                  {d.first_name} {d.last_name}
+                </div>
+                <div className="pv-ok-org">
+                  {d.agency ?? ""}
+                  {d.department ? ` · ${d.department}` : ""}
+                </div>
+                <div className="ui-mono pv-ok-nr">
+                  {t("Nr")} {d.number}
+                </div>
+              </div>
+            </div>
+          </div>
+          <button type="button" className="pv-ok-back pv-up" onClick={() => setScan(null)}>
+            {t("Wróć do karty")}
+          </button>
+        </div>
       )}
     </div>
   );
 }
+
+const BURST = Array.from({ length: 12 }, (_, i) => {
+  const a = (Math.PI * 2 * i) / 12;
+  const r = 70 + (i % 3) * 18;
+  return { id: i, tx: `${Math.round(Math.cos(a) * r)}px`, ty: `${Math.round(Math.sin(a) * r)}px` };
+});

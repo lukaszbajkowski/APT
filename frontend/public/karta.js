@@ -40,65 +40,44 @@
   var $ = function (id) {
     return document.getElementById(id);
   };
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  }
+  var status = who.card_status || "valid";
   document.title = lab("title", "Moja karta") + " – APT iD";
-  $("title").textContent = lab("title", "Moja karta");
-  $("state").textContent = lab("offline", "Bez internetu – karta działa, kod jest ważny.");
+  $("netT").textContent = lab("noNet", "Brak internetu");
+  $("connT").textContent = lab("offline", "Brak internetu – karta działa");
   $("retry").textContent = lab("retry", "Sprawdź połączenie");
-  $("hint").textContent = lab("hint", "Dotknij kodu, żeby go powiększyć");
+  $("hint").textContent = lab("hint", "Dotknij kodu, aby powiększyć");
   $("zclose").textContent = lab("close", "Zamknij");
   $("ztap").setAttribute("aria-label", lab("close", "Zamknij"));
-  $("card").setAttribute("aria-label", lab("zoomCard", "Powiększ kartę"));
   $("qrbox").setAttribute("aria-label", lab("zoomCode", "Powiększ kod"));
-
-  var status = who.card_status || "valid";
-  function cardNode() {
-    var f = document.createDocumentFragment();
-    if (photo) {
-      var img = el("img", "ph");
-      img.alt = "";
-      img.src = photo;
-      f.appendChild(img);
-    } else {
-      var ini = el("span", "ini", (who.first_name || " ")[0] + (who.last_name || " ")[0]);
-      ini.setAttribute("aria-hidden", "true");
-      f.appendChild(ini);
-    }
-    f.appendChild(el("span", "scrim"));
-    var tops = el("span", "tops");
-    var net = el("span", "pill warn");
-    net.appendChild(el("i"));
-    net.appendChild(document.createTextNode(lab("noNet", "Brak internetu")));
-    var st = el("span", "pill" + (status === "blocked" ? " warn" : status === "invalid" ? " bad" : ""));
-    st.appendChild(el("i"));
-    st.appendChild(document.createTextNode(lab(status, status === "blocked" ? "Karta zablokowana" : status === "invalid" ? "Karta nieważna" : "Karta ważna")));
-    tops.appendChild(net);
-    tops.appendChild(st);
-    f.appendChild(tops);
-    var id = el("span", "id");
-    id.appendChild(el("span", "org", [who.agency, who.department].filter(Boolean).join(" · ") || lab("kind", "Karta pracownika")));
-    id.appendChild(el("span", "nm", (who.first_name || "") + " " + (who.last_name || "")));
-    var sub = el("span", "sub");
-    sub.appendChild(el("span", "", who.position || ""));
-    sub.appendChild(el("span", "mono", "Nr " + (who.number || "")));
-    id.appendChild(sub);
-    f.appendChild(id);
-    return f;
+  var initials = ((who.first_name || " ")[0] + (who.last_name || " ")[0]).toUpperCase();
+  if (photo) {
+    var img = document.createElement("img");
+    img.className = "pv-photo";
+    img.alt = "";
+    img.src = photo;
+    $("ph").replaceWith(img);
+  } else {
+    var ini = document.createElement("div");
+    ini.className = "pv-initials";
+    ini.setAttribute("aria-hidden", "true");
+    ini.textContent = initials;
+    $("ph").replaceWith(ini);
   }
-  $("card").classList.add("pass");
-  $("card").appendChild(cardNode());
+  $("org").textContent = (who.agency || lab("kind", "Karta pracownika")) + (who.department ? " · " + who.department : "");
+  $("name").textContent = (who.first_name || "") + " " + (who.last_name || "");
+  $("pos").textContent = who.position || "";
+  $("num").textContent = "Nr " + (who.number || "");
+  $("zNum").textContent = "Nr " + (who.number || "");
+  $("validT").textContent = lab(status, status === "blocked" ? "Karta zablokowana" : status === "invalid" ? "Karta nieważna" : "Karta ważna");
   if (status !== "valid") {
+    $("valid").className = "pv-valid " + (status === "blocked" ? "is-blocked" : "is-invalid");
     $("off").hidden = false;
+    if (status === "blocked") $("off").className = "pv-qr-invalid is-blocked";
     $("offT").textContent = lab(status, status === "blocked" ? "Karta zablokowana" : "Karta nieważna");
     $("offD").textContent = lab(status + "Text", "");
-    ["qrbox", "left", "hint"].forEach(function (i) { $(i).hidden = true; });
-    document.querySelector(".bar").hidden = true;
-    $("state").textContent = lab("noNet", "Brak internetu");
+    $("qrbox").hidden = true;
+    $("ringRow").hidden = true;
+    $("token").textContent = status === "blocked" ? "ZABLOKOWANA" : "NIEWAŻNA";
   }
 
   function base32(b) {
@@ -124,19 +103,23 @@
     q.make();
     return q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
   }
-  var lastWin = -1, code = "", zoom = null;
+  function ringHtml(left) {
+    var C = 56.55;
+    return '<svg viewBox="0 0 24 24" class="pv-ring-svg" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" class="pv-ring-bg" stroke-width="3"/>' +
+      '<circle class="pv-ring-arc" cx="12" cy="12" r="9" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="' + C +
+      '" stroke-dashoffset="' + (C * (1 - left / key.window)).toFixed(2) + '"/></svg><span>' + left + " s</span>";
+  }
+  var lastWin = -1, code = "", zoomed = false;
   function render() {
     var at = (Date.now() + (key.offset || 0)) / 1000;
     var win = Math.floor(at / key.window);
     var left = Math.ceil(key.window - (at % key.window));
-    var txt = lab("left", "Nowy kod za {s} s").replace("{s}", left);
-    $("left").textContent = txt;
-    $("bar").style.width = (left / key.window) * 100 + "%";
-    if (zoom === "code") {
-      $("zleft").textContent = txt;
-      $("zbar").style.width = (left / key.window) * 100 + "%";
-    }
+    ["ring", "zring"].forEach(function (id) {
+      $(id).className = left <= 10 ? "pv-ring-right is-urgent" : "pv-ring-right";
+      $(id).innerHTML = ringHtml(left);
+    });
     if (win === lastWin) return;
+    var first = lastWin === -1;
     lastWin = win;
     hmac
       .then(function (k) {
@@ -145,58 +128,53 @@
       .then(function (mac) {
         code = key.prefix + "." + key.number + "." + base32(new Uint8Array(mac).slice(0, 5));
         $("qr").innerHTML = svg(code);
-        if (zoom === "code") $("zqr").innerHTML = svg(code);
+        $("zqr").innerHTML = svg(code);
+        $("zcode").textContent = code;
+        if (status === "valid") $("token").textContent = code;
+        if (!first) {
+          $("frame").classList.add("is-refreshing");
+          setTimeout(function () { $("frame").classList.remove("is-refreshing"); }, 450);
+        }
       });
   }
 
   var wake = null;
-  function open(kind) {
-    zoom = kind;
-    var z = $("zoom"), tap = $("ztap");
-    tap.textContent = "";
-    z.className = kind === "code" ? "zoom white" : "zoom";
-    z.setAttribute("aria-label", kind === "code" ? "Kod do skanera" : lab("kind", "Karta pracownika"));
-    if (kind === "code") {
-      var q = el("div", "qr");
-      q.id = "zqr";
-      q.setAttribute("role", "img");
-      q.setAttribute("aria-label", "Kod QR karty");
-      q.innerHTML = svg(code);
-      var bar = el("div", "bar");
-      bar.setAttribute("aria-hidden", "true");
-      var i = el("i");
-      i.id = "zbar";
-      bar.appendChild(i);
-      var l = el("span", "left");
-      l.id = "zleft";
-      tap.appendChild(q);
-      tap.appendChild(bar);
-      tap.appendChild(l);
-      if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
-    } else {
-      var c = el("span", "card pass");
-      c.appendChild(cardNode());
-      tap.appendChild(c);
-    }
-    z.hidden = false;
-    render();
+  function open() {
+    if (!code || status !== "valid") return;
+    zoomed = true;
+    $("zoom").hidden = false;
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
     $("zclose").focus();
   }
   function close() {
-    var was = zoom;
-    zoom = null;
+    zoomed = false;
     $("zoom").hidden = true;
     if (wake) wake.release().catch(function () {});
     wake = null;
-    (was === "code" ? $("qrbox") : $("card")).focus();
+    $("qrbox").focus();
   }
-  $("card").addEventListener("click", function () { open("card"); });
-  $("qrbox").addEventListener("click", function () { if (code && status === "valid") open("code"); });
+  $("qrbox").addEventListener("click", open);
   $("ztap").addEventListener("click", close);
   $("zclose").addEventListener("click", close);
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && zoom) close();
+    if (e.key === "Escape" && zoomed) close();
   });
+
+  // hologram jak w aplikacji: przechylenie telefonu
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce) {
+    var base = null;
+    window.addEventListener("deviceorientation", function (e) {
+      if (e.beta == null || e.gamma == null) return;
+      if (!base) base = [e.beta, e.gamma];
+      var nx = Math.max(-1, Math.min(1, (e.gamma - base[1]) / 25));
+      var ny = Math.max(-1, Math.min(1, (e.beta - base[0]) / 25));
+      $("tilt").style.transform = "rotateX(" + (-ny * 7).toFixed(2) + "deg) rotateY(" + (nx * 9).toFixed(2) + "deg) scale(1.03)";
+      $("glare").style.opacity = "1";
+      $("glare").style.background = "radial-gradient(circle 160px at " + Math.round((nx * 0.5 + 0.5) * 100) + "% " + Math.round((ny * 0.5 + 0.5) * 100) + "%, rgba(255,255,255,0.28), transparent 70%)";
+    });
+  }
+
   $("page").hidden = false;
   render();
   setInterval(render, 1000);

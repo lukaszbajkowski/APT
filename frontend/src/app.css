@@ -3709,3 +3709,15 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 .pv-qr-pair { text-decoration: none; margin-left: auto; color: var(--pv-sheet-fg); white-space: nowrap; }
 .pv-qr-pair + .pv-qr-token { display: none; }
 .pv-repair { display: block; text-align: center; margin-top: var(--s-3); font-size: 14px; line-height: 20px; color: var(--mantine-color-dimmed); }
+
+/* aplikacja APT Karta do pobrania: pobranie i połączenie karty na pierwszym planie (Android) */
+.pv-app { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--pv-qr-bg); border: 1px solid var(--pv-qr-border); }
+.pv-app-head { display: flex; align-items: center; gap: 12px; }
+.pv-app-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--mantine-primary-color-filled); color: #fff; }
+.pv-app-text { display: flex; flex-direction: column; min-width: 0; }
+.pv-app-title { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--pv-sheet-fg); }
+.pv-app-desc { font-size: 13px; line-height: 18px; color: var(--pv-sheet-muted); }
+.pv-app-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pv-app-btn { min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--pv-qr-border); background: var(--pv-sheet-bg); color: var(--pv-sheet-fg); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; }
+.pv-app-btn.is-main { background: var(--mantine-primary-color-filled); border-color: transparent; color: #fff; }
+.pv-app-btn:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }

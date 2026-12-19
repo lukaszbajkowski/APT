@@ -11,7 +11,7 @@ import { useIsPhone } from "../lib/device";
 import { reducedMotion } from "../lib/motion";
 import { playChime } from "../lib/sound";
 import { useLive } from "../lib/live";
-import { IconBan, IconLock, IconQrcode } from "@tabler/icons-react";
+import { IconBan, IconLock, IconNfc, IconQrcode } from "@tabler/icons-react";
 
 /** Klucz karty w aplikacji – telefon liczy kod sam, więc karta działa też bez zasięgu. */
 interface CardKey {
@@ -273,6 +273,14 @@ export function MyCardPage() {
     }
     window.setTimeout(() => setPaired(true), 1500);
   };
+  // aplikacja APT Karta (Android) do pobrania – wtedy pobranie i połączenie karty na pierwszym planie
+  const appQ = useQuery({
+    queryKey: ["app-android-latest"],
+    queryFn: () => api<{ version_code: number | null; url: string | null }>("/app-updates/android"),
+    enabled: android && !paired,
+    staleTime: 3600_000,
+  });
+  const appUrl = appQ.data?.version_code ? (appQ.data.url ?? "/api/app-updates/android/apt-karta.apk") : null;
   const pairLink = () => {
     let who: unknown = null;
     let photo: string | null = null;
@@ -506,13 +514,37 @@ export function MyCardPage() {
 
         <section className="pv-sheet" aria-label={t("Kod do skanera")}>
           <div className="pv-handle" aria-hidden />
+          {android && valid && keyQ.data && !paired && appUrl && (
+            <div className="pv-app">
+              {/* mały telefon: bez opisu, żeby kod do skanera został czytelny */}
+              {(fit === null || fit >= 600) && (
+              <div className="pv-app-head">
+                <span className="pv-app-icon" aria-hidden>
+                  <IconNfc size={20} />
+                </span>
+                <span className="pv-app-text">
+                  <span className="pv-app-title">{t("Aplikacja APT Karta")}</span>
+                  <span className="pv-app-desc">{t("Karta przez NFC, także bez internetu")}</span>
+                </span>
+              </div>
+              )}
+              <div className="pv-app-btns">
+                <a className="pv-app-btn" href={appUrl} download>
+                  {t("1. Pobierz aplikację")}
+                </a>
+                <a className="pv-app-btn is-main" href={pairLink()} onClick={markPaired}>
+                  {t("2. Połącz kartę")}
+                </a>
+              </div>
+            </div>
+          )}
           <div className="pv-qr">
             <div className="pv-qr-top">
               <span className="pv-qr-label">
                 <IconQrcode size={15} aria-hidden />
                 {t("Kod QR do skanera")}
               </span>
-              {android && valid && keyQ.data && !paired && (
+              {android && valid && keyQ.data && !paired && !appUrl && (
                 <a className="pv-qr-token pv-qr-pair" href={pairLink()} onClick={markPaired}>
                   {t("Połącz z aplikacją NFC")}
                 </a>

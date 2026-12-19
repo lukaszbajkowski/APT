@@ -37,6 +37,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { useIsPhone } from "../lib/device";
 import { OpenDemoLink } from "../components/Demo";
+import { Modal } from "../components/AptDrawer";
 
 function runState(run: Run | null | undefined, staleHours: number) {
   const stale = run
@@ -598,36 +599,48 @@ export function SystemStatusPage() {
   );
 }
 
-interface AndroidRelease {
-  version_code: number | null;
-  version_name: string | null;
-  size: number | null;
-  uploaded_at: string | null;
-  source: "server" | "upload" | null;
+interface AndroidVersion {
+  version_code: number;
+  version_name: string;
+  size: number;
+  added_at: string;
+  source: "server" | "upload";
+  latest: boolean;
+  stable: boolean;
+  delete_at: string | null;
 }
 
-/** Aplikacja „APT Karta” (Android, poza sklepem): wgrana wersja i wgranie nowej – telefony same proponują aktualizację. */
+/** Aplikacja „APT Karta” (Android, poza sklepem): wersje na serwerze, wersja stabilna i wgranie nowej. */
 function AndroidAppRow({ phone }: { phone: boolean }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["app-android"], queryFn: () => api<AndroidRelease>("/app-updates/android") });
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["app-android"], queryFn: () => api<AndroidVersion[]>("/app-updates/android/versions") });
+  const done = (r: AndroidVersion[]) => qc.setQueryData(["app-android"], r);
+  const fail = (e: unknown) => notifications.show({ color: "red", message: errorText(e) });
   const up = useMutation({
     mutationFn: (file: File) => {
       const f = new FormData();
       f.append("file", file);
-      return api<AndroidRelease>("/app-updates/android", { method: "POST", form: f });
+      return api<AndroidVersion[]>("/app-updates/android", { method: "POST", form: f });
     },
     onSuccess: (r) => {
-      qc.setQueryData(["app-android"], r);
-      notifications.show({ color: "teal", message: `Wgrano wersję ${r.version_name ?? r.version_code}. Telefony zaproponują aktualizację.` });
+      done(r);
+      notifications.show({ color: "teal", message: `Wgrano wersję ${r[0]?.version_name}. Telefony zaproponują aktualizację.` });
     },
-    onError: (e) => notifications.show({ color: "red", message: errorText(e) }),
+    onError: fail,
   });
-  const r = q.data;
-  const info =
-    r && r.version_code !== null
-      ? `Wersja ${r.version_name ?? r.version_code} · ${r.source === "server" ? "z aktualizacji serwera" : r.uploaded_at ? `wgrana ${formatDateTime(r.uploaded_at)}` : "wgrana"}`
-      : "Brak wgranej wersji";
-  const button = (
+  const stable = useMutation({
+    mutationFn: (code: number | null) =>
+      api<AndroidVersion[]>("/app-updates/android/stable", { method: "POST", body: { version_code: code } }),
+    onSuccess: done,
+    onError: fail,
+  });
+  const list = q.data ?? [];
+  const top = list.find((v) => v.latest);
+  const info = top
+    ? `Wersja ${top.version_name} · ${list.length === 1 ? "1 wersja na serwerze" : `${list.length} wersje na serwerze`}`
+    : "Brak wersji na serwerze";
+  const upload = (
     <FileButton accept=".apk,application/vnd.android.package-archive" onChange={(f) => f && up.mutate(f)}>
       {(props) => (
         <Button {...props} size="xs" variant="default" loading={up.isPending}>
@@ -636,12 +649,67 @@ function AndroidAppRow({ phone }: { phone: boolean }) {
       )}
     </FileButton>
   );
-  if (phone) return <ListRow title="Aplikacja APT Karta (Android)" description={info} trailing={button} />;
+  const what = (v: AndroidVersion) =>
+    [
+      `dodana ${formatDateTime(v.added_at)}`,
+      v.source === "server" ? "z aktualizacji serwera" : "wgrana ręcznie",
+      v.delete_at ? `usunięcie ${formatDateTime(v.delete_at)}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const dialog = (
+    <Modal opened={open} onClose={() => setOpen(false)} title="Wersje aplikacji APT Karta" size="lg">
+      <Stack gap="md">
+        <Text size="sm" c="dimmed">
+          Telefony dostają najnowszą wersję. Wersja stabilna zostaje na serwerze na stałe, pozostałe starsze serwer usuwa
+          tydzień po pojawieniu się nowszej.
+        </Text>
+        <Paper withBorder radius="md" className="ui-cases">
+          {list.map((v) => (
+            <div className="ui-st-row ui-err-row" key={v.version_code}>
+              <span className="ui-err-what">
+                <span>{`Wersja ${v.version_name}`}</span>
+                <span className="ui-cnt-dim">{what(v)}</span>
+              </span>
+              <span>
+                {v.latest && <StatusBadge tone="ok">Aktualna</StatusBadge>}{" "}
+                {v.stable && <StatusBadge tone="neutral">Stabilna</StatusBadge>}
+              </span>
+              <Button
+                size="xs"
+                variant="subtle"
+                loading={stable.isPending && stable.variables === (v.stable ? null : v.version_code)}
+                onClick={() => stable.mutate(v.stable ? null : v.version_code)}
+              >
+                {v.stable ? "Zdejmij oznaczenie" : "Oznacz jako stabilną"}
+              </Button>
+            </div>
+          ))}
+        </Paper>
+        <div>{upload}</div>
+      </Stack>
+    </Modal>
+  );
+  if (phone)
+    return (
+      <>
+        <ListRow title="Aplikacja APT Karta (Android)" description={info} onClick={() => setOpen(true)} />
+        {dialog}
+      </>
+    );
   return (
-    <div className="ui-st-row">
-      <span>Aplikacja APT Karta (Android)</span>
-      <span className="ui-cnt-dim">{info}</span>
-      <span className="ui-st-mailact">{button}</span>
+    <div className="ui-st-row ui-err-row">
+      <span className="ui-err-what">
+        <span>Aplikacja APT Karta (Android)</span>
+        <span className="ui-cnt-dim">{info}</span>
+      </span>
+      <span className="ui-st-mailact" style={{ gridColumn: "2 / -1" }}>
+        <Button size="xs" variant="default" onClick={() => setOpen(true)} disabled={!list.length}>
+          Wersje
+        </Button>
+        {upload}
+      </span>
+      {dialog}
     </div>
   );
 }

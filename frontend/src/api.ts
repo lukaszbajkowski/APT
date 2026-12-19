@@ -649,6 +649,7 @@ export const ACTION_LABELS: Record<string, string> = {
   card_blocked: "Blokada karty",
   card_unblocked: "Odblokowanie karty",
   app_release_uploaded: "Nowa wersja aplikacji APT Karta",
+  app_release_stable: "Wersja stabilna aplikacji APT Karta",
   password_reset_requested: "Prośba o reset hasła e-mailem",
   password_set_by_link: "Ustawienie hasła przez link z e-maila",
   password_link_sent: "Wysłanie linku do ustawienia hasła",

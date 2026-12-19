@@ -44,7 +44,8 @@ def test_android_release(admin_client, client, make_user):
         "/api/app-updates/android", files={"file": ("a.apk", _apk(), "application/octet-stream")}
     )
     assert r.status_code == 200, r.text
-    assert r.json()["version_code"] == 1 and r.json()["version_name"] == "1.0"
+    assert r.json()[0]["version_code"] == 1 and r.json()[0]["latest"] is True
+    assert _up(admin_client, _apk()).status_code == 409
     pub = client.get("/api/app-updates/android").json()
     assert pub["url"] == "/api/app-updates/android/apt-karta.apk"
     f = client.get(pub["url"])
@@ -65,6 +66,38 @@ def test_android_bundled_with_server_update(tmp_path, client, admin_client):
     (tmp_path / "release").mkdir()
     (tmp_path / "release" / "apt-karta.apk").write_bytes(_apk())
     r = client.get(URL).json()
-    assert r["version_code"] == 1 and r["source"] == "server"
+    assert r["version_code"] == 1
     assert client.get(r["url"]).content == _apk()
-    assert _up(admin_client, _apk()).json()["source"] == "upload"
+    assert admin_client.get(URL + "/versions").json()[0]["source"] == "server"
+
+
+def test_android_stable_and_cleanup(tmp_path, monkeypatch, admin_client, client):
+    """Starsze wersje znikają tydzień po nowszej; oznaczona jako stabilna zostaje."""
+    import json
+    from datetime import timedelta
+
+    from app.deps import utcnow
+    from app.routers import app_updates
+
+    monkeypatch.setattr(app_updates, "apk_version", lambda raw: (int(raw[:1]), f"1.{raw[:1].decode()}"))
+    for n in (b"1", b"2", b"3"):
+        assert _up(admin_client, n).status_code == 200
+    assert _up(admin_client, b"2").status_code == 409  # starsza niż najnowsza
+    r = admin_client.post(URL + "/stable", json={"version_code": 1}).json()
+    assert [v["version_code"] for v in r] == [3, 2, 1]
+    assert r[2]["stable"] and r[2]["delete_at"] is None and r[1]["delete_at"]
+    # wersje 2 i 3 dodane 10 dni temu – 2 po tygodniu od pojawienia się 3 znika, stabilna 1 zostaje
+    p = tmp_path / "apk" / "versions.json"
+    st = json.loads(p.read_text())
+    for v in st["versions"]:
+        if v["version_code"] > 1:
+            v["added_at"] = (utcnow() - timedelta(days=10)).isoformat()
+    p.write_text(json.dumps(st))
+    assert [v["version_code"] for v in admin_client.get(URL + "/versions").json()] == [3, 1]
+    assert not (tmp_path / "apk" / "versions" / "2.apk").exists()
+    assert admin_client.get(URL + "/versions/1.apk").content == b"1"
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    assert TestClient(app).get(URL + "/versions").status_code in (401, 403)

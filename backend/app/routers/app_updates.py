@@ -1,7 +1,10 @@
 """Aktualizacje aplikacji „APT Karta” (Android, poza sklepem).
 
-Administrator wgrywa plik .apk w „Stan systemu”; serwer odczytuje z niego numer wersji. Aplikacja na telefonie
-pyta o najnowszą wersję i pobiera plik – oba adresy są publiczne (sama aplikacja nie jest tajna).
+Nowa wersja przychodzi z aktualizacją serwera (`backend/release/apt-karta.apk`)
+albo jest wgrywana w „Stan systemu”; serwer odczytuje z pliku numer wersji i trzyma
+listę wersji. Telefony dostają najnowszą (adresy publiczne – aplikacja nie jest tajna).
+Wersja oznaczona jako stabilna zostaje na stałe; pozostałe starsze serwer usuwa
+tydzień po pojawieniu się nowszej.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ import io
 import json
 import struct
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -26,6 +30,10 @@ router = APIRouter(prefix="/api/app-updates", tags=["app-updates"])
 
 MAX_MB = 60
 APK_NAME = "apt-karta.apk"
+KEEP_DAYS = 7
+APK_TYPE = "application/vnd.android.package-archive"
+# wersja wysyłana razem z kodem: trafia na serwer przy zwykłej aktualizacji (update.sh)
+BUNDLED = Path(__file__).resolve().parents[2] / "release" / APK_NAME
 
 
 def _dir() -> Path:
@@ -39,60 +47,112 @@ class AndroidRelease(BaseModel):
     version_name: str | None = None
     size: int | None = None
     sha256: str | None = None
-    uploaded_at: str | None = None
-    # "server" – z aktualizacji serwera (repozytorium), "upload" – wgrana w „Stan systemu”
-    source: str | None = None
     url: str | None = None
 
 
-# wersja wysyłana razem z kodem: trafia na serwer przy zwykłej aktualizacji (update.sh)
-BUNDLED = Path(__file__).resolve().parents[2] / "release" / APK_NAME
-_bundled_cache: dict[tuple[float, int], AndroidRelease] = {}
+class AndroidVersion(BaseModel):
+    version_code: int
+    version_name: str
+    size: int
+    added_at: str
+    # "server" – z aktualizacji serwera (repozytorium), "upload" – wgrana w „Stan systemu”
+    source: str
+    latest: bool = False
+    stable: bool = False
+    delete_at: str | None = None  # kiedy serwer usunie plik (starsza, nie stabilna)
 
 
-def _bundled() -> AndroidRelease | None:
-    if not BUNDLED.exists():
+def _vdir() -> Path:
+    d = _dir() / "versions"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _load() -> dict:
+    p = _dir() / "versions.json"
+    st = json.loads(p.read_text()) if p.exists() else {"versions": [], "stable": None}
+    old = _dir() / "android.json"
+    if old.exists() and (_dir() / APK_NAME).exists():
+        # pierwsza wersja zapisu (jeden plik) – przeniesienie do listy wersji
+        m = json.loads(old.read_text())
+        if not any(v["version_code"] == m["version_code"] for v in st["versions"]):
+            (_dir() / APK_NAME).replace(_vdir() / f"{m['version_code']}.apk")
+            st["versions"].append(
+                {**m, "added_at": m.get("uploaded_at") or utcnow().isoformat(), "source": "upload"}
+            )
+        else:
+            (_dir() / APK_NAME).unlink()
+        old.unlink()
+        _save(st)
+    return st
+
+
+def _save(st: dict) -> None:
+    p = _dir() / "versions.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st))
+    tmp.replace(p)
+
+
+def _add(st: dict, raw: bytes, code: int, name: str, source: str) -> None:
+    (_vdir() / f"{code}.apk").write_bytes(raw)
+    st["versions"] = [v for v in st["versions"] if v["version_code"] != code]
+    st["versions"].append(
+        {
+            "version_code": code,
+            "version_name": name,
+            "size": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "added_at": utcnow().isoformat(),
+            "source": source,
+        }
+    )
+
+
+def _live(st: dict) -> list[dict]:
+    return [v for v in st["versions"] if not v.get("deleted_at")]
+
+
+def _delete_at(st: dict, v: dict) -> datetime | None:
+    if v["version_code"] == st.get("stable"):
         return None
-    st = BUNDLED.stat()
-    key = (st.st_mtime, st.st_size)
-    if key not in _bundled_cache:
+    newer = [
+        datetime.fromisoformat(n["added_at"]) for n in st["versions"] if n["version_code"] > v["version_code"]
+    ]
+    return min(newer) + timedelta(days=KEEP_DAYS) if newer else None
+
+
+def _sync() -> dict:
+    """Wersja z repozytorium trafia na listę raz; starsze nie stabilne znikają po tygodniu."""
+    st = _load()
+    changed = False
+    if BUNDLED.exists():
         raw = BUNDLED.read_bytes()
-        try:
-            code, name = apk_version(raw)
-        except ValueError:
-            return None
-        _bundled_cache.clear()
-        _bundled_cache[key] = AndroidRelease(
-            version_code=code,
-            version_name=name,
-            size=len(raw),
-            sha256=hashlib.sha256(raw).hexdigest(),
-            source="server",
-        )
-    return _bundled_cache[key]
+        digest = hashlib.sha256(raw).hexdigest()
+        if st.get("bundled_sha") != digest:
+            st["bundled_sha"] = digest
+            changed = True
+            try:
+                code, name = apk_version(raw)
+                if not any(v["version_code"] == code for v in st["versions"]):
+                    _add(st, raw, code, name, "server")
+            except ValueError:
+                pass
+    now = utcnow()
+    for v in _live(st):
+        at = _delete_at(st, v)
+        if at and at <= now:
+            (_vdir() / f"{v['version_code']}.apk").unlink(missing_ok=True)
+            v["deleted_at"] = now.isoformat()
+            changed = True
+    if changed:
+        _save(st)
+    return st
 
 
-def _uploaded() -> AndroidRelease | None:
-    p = _dir() / "android.json"
-    if not p.exists() or not (_dir() / APK_NAME).exists():
-        return None
-    return AndroidRelease(**json.loads(p.read_text()), source="upload")
-
-
-def _best() -> tuple[AndroidRelease | None, Path | None]:
-    b, u = _bundled(), _uploaded()
-    if u and (not b or (u.version_code or 0) >= (b.version_code or 0)):
-        return u, _dir() / APK_NAME
-    if b:
-        return b, BUNDLED
-    return None, None
-
-
-def _read_meta() -> AndroidRelease:
-    r, _ = _best()
-    if r is None:
-        return AndroidRelease()
-    return r.model_copy(update={"url": f"/api/app-updates/android/{APK_NAME}"})
+def _latest(st: dict) -> dict | None:
+    live = _live(st)
+    return max(live, key=lambda v: v["version_code"]) if live else None
 
 
 def _strings(buf: bytes, off: int) -> list[str]:
@@ -159,21 +219,82 @@ def apk_version(raw: bytes) -> tuple[int, str]:
 
 @router.get("/android", response_model=AndroidRelease)
 def android_latest() -> AndroidRelease:
-    return _read_meta()
+    v = _latest(_sync())
+    if v is None:
+        return AndroidRelease()
+    return AndroidRelease(
+        version_code=v["version_code"],
+        version_name=v["version_name"],
+        size=v["size"],
+        sha256=v["sha256"],
+        url=f"/api/app-updates/android/{APK_NAME}",
+    )
 
 
 @router.get(f"/android/{APK_NAME}")
 def android_download() -> FileResponse:
-    _, p = _best()
-    if p is None:
+    v = _latest(_sync())
+    if v is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Brak wgranej wersji aplikacji.")
-    return FileResponse(p, media_type="application/vnd.android.package-archive", filename=APK_NAME)
+    return FileResponse(
+        _vdir() / f"{v['version_code']}.apk",
+        media_type="application/vnd.android.package-archive",
+        filename=APK_NAME,
+    )
 
 
-@router.post("/android", response_model=AndroidRelease)
+@router.get("/android/versions", response_model=list[AndroidVersion])
+def android_versions(ctx: AdminAuth) -> list[AndroidVersion]:
+    st = _sync()
+    top = _latest(st)
+    out = []
+    for v in sorted(_live(st), key=lambda v: -v["version_code"]):
+        at = _delete_at(st, v)
+        out.append(
+            AndroidVersion(
+                version_code=v["version_code"],
+                version_name=v["version_name"],
+                size=v["size"],
+                added_at=v["added_at"],
+                source=v["source"],
+                latest=v is top,
+                stable=v["version_code"] == st.get("stable"),
+                delete_at=at.isoformat() if at else None,
+            )
+        )
+    return out
+
+
+@router.get("/android/versions/{code}.apk")
+def android_version_file(code: int, ctx: AdminAuth) -> FileResponse:
+    p = _vdir() / f"{code}.apk"
+    if not any(v["version_code"] == code for v in _live(_sync())) or not p.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Tej wersji nie ma już na serwerze.")
+    return FileResponse(
+        p, media_type="application/vnd.android.package-archive", filename=f"apt-karta-{code}.apk"
+    )
+
+
+class StableIn(BaseModel):
+    version_code: int | None
+
+
+@router.post("/android/stable", response_model=list[AndroidVersion])
+def android_stable(body: StableIn, ctx: AdminAuth, request: Request, db: DbSession) -> list[AndroidVersion]:
+    st = _sync()
+    if body.version_code is not None and not any(v["version_code"] == body.version_code for v in _live(st)):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Tej wersji nie ma już na serwerze.")
+    st["stable"] = body.version_code
+    _save(st)
+    audit(db, request, "app_release_stable", user=ctx.user, details={"code": body.version_code})
+    db.commit()
+    return android_versions(ctx)
+
+
+@router.post("/android", response_model=list[AndroidVersion])
 async def android_upload(
     ctx: AdminAuth, request: Request, db: DbSession, file: Annotated[UploadFile, File()]
-) -> AndroidRelease:
+) -> list[AndroidVersion]:
     limit = MAX_MB * 1024 * 1024
     raw = await file.read(limit + 1)
     if len(raw) > limit:
@@ -184,24 +305,17 @@ async def android_upload(
         code, name = apk_version(raw)
     except ValueError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-    old = _read_meta()
-    if old.version_code is not None and code < old.version_code:
+    st = _sync()
+    if any(v["version_code"] == code for v in st["versions"]):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=f"Wersja {name or code} jest już na serwerze.")
+    top = _latest(st)
+    if top and code < top["version_code"]:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail=f"Wgrana jest już nowsza wersja ({old.version_name or old.version_code}).",
+            detail=f"Na serwerze jest już nowsza wersja ({top['version_name'] or top['version_code']}).",
         )
-    d = _dir()
-    tmp = d / (APK_NAME + ".tmp")
-    tmp.write_bytes(raw)
-    tmp.replace(d / APK_NAME)
-    meta = {
-        "version_code": code,
-        "version_name": name,
-        "size": len(raw),
-        "sha256": hashlib.sha256(raw).hexdigest(),
-        "uploaded_at": utcnow().isoformat(),
-    }
-    (d / "android.json").write_text(json.dumps(meta))
+    _add(st, raw, code, name, "upload")
+    _save(st)
     audit(db, request, "app_release_uploaded", user=ctx.user, details={"version": name, "code": code})
     db.commit()
-    return _read_meta()
+    return android_versions(ctx)

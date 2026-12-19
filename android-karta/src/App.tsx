@@ -270,6 +270,13 @@ export function App() {
   // aktualizacja z serwera APT iD: przy starcie, po powrocie na ekran i co 6 godzin
   const [update, setUpdate] = useState<{ name: string; url: string } | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isNativeAndroid) return;
+    CapApp.getInfo()
+      .then((i) => setAppVersion(i.version))
+      .catch(() => undefined);
+  }, []);
   useEffect(() => {
     let last = 0;
     const check = async () => {
@@ -865,6 +872,7 @@ export function App() {
       )}
 
       <PrototypeDrawer
+        appVersion={appVersion}
         opened={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         profile={profile}

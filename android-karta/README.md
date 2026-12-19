@@ -105,3 +105,7 @@ Do Google Play potrzebny będzie osobny klucz, trzymany poza repozytorium.
    (serwer sam odczyta wersję; plik leży w katalogu danych, `data/apk`).
 3. Aplikacja na telefonie sprawdza wersję przy starcie, po powrocie na ekran i co 6 godzin; pokazuje „Dostępna aktualizacja”
    → „Zaktualizuj” → systemowe okno instalacji (za pierwszym razem zgoda na instalowanie aplikacji).
+
+Wersje na serwerze: „Stan systemu” → „Aplikacja APT Karta (Android)” → „Wersje”. Telefony dostają najnowszą;
+wersja oznaczona jako stabilna zostaje na stałe, pozostałe starsze serwer usuwa tydzień po pojawieniu się nowszej.
+Numer wersji widać w aplikacji w tytule panelu ustawień (ikona koła zębatego).

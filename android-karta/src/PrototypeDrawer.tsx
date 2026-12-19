@@ -35,6 +35,7 @@ import { AptNfc, isNativeAndroid, type NfcStatus, type NfcTagReadEvent } from ".
 export type CardAccessStatus = "valid" | "blocked" | "invalid";
 
 interface PrototypeDrawerProps {
+  appVersion?: string | null;
   opened: boolean;
   onClose: () => void;
   profile: CardProfile;
@@ -73,6 +74,7 @@ async function resizePhotoToDataUrl(file: File): Promise<string> {
 }
 
 export function PrototypeDrawer({
+  appVersion,
   opened,
   onClose,
   profile,
@@ -227,7 +229,7 @@ export function PrototypeDrawer({
   };
 
   return (
-    <Drawer opened={opened} onClose={onClose} position="bottom" size="88%" title="Prototyp APT Karta + NFC">
+    <Drawer opened={opened} onClose={onClose} position="bottom" size="88%" title={`APT Karta + NFC · wersja ${appVersion ?? "—"}`}>
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List grow mb="md">
           <Tabs.Tab value="nfc" leftSection={<IconNfc size={16} />}>

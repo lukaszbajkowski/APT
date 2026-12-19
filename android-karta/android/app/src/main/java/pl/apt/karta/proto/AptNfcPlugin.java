@@ -185,6 +185,15 @@ public class AptNfcPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Otwiera adres w przeglądarce (np. „Moja karta” w APT iD do połączenia karty). */
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(call.getString("url", "https://aptid.pl")));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
     /** Aktualizacja z serwera APT iD: pobranie .apk i systemowe okno „Zaktualizować aplikację?”. */
     @PluginMethod
     public void installUpdate(PluginCall call) {

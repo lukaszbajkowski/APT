@@ -734,18 +734,62 @@ _last_scan: dict[int, tuple[float, str]] = {}
 class CardScanOut(BaseModel):
     at: float | None
     channel: str | None
+    # stan i dane karty dla aplikacji „APT Karta” (to samo, co pracownik widzi na swojej karcie)
+    card_status: str = "valid"
+    first_name: str | None = None
+    last_name: str | None = None
+    number: str | None = None
+    agency: str | None = None
+    department: str | None = None
+    position: str | None = None
+    photo_version: str | None = None
 
 
-@router.get("/card-scan", response_model=CardScanOut)
-def card_scan_status(code: str) -> CardScanOut:
-    """Aplikacja z kartą pyta o ostatni odczyt; aktualny kod karty dowodzi, że to ta karta."""
+def _card_employee(code: str, db) -> Employee:
     from app import vcard
 
     parsed = vcard.parse(code)
     if parsed is None or not vcard.verify(*parsed):
         raise HTTPException(status.HTTP_410_GONE, detail="Kod nieważny.")
-    at, channel = _last_scan.get(parsed[0], (None, None))
-    return CardScanOut(at=at, channel=channel)
+    e = db.scalar(select(Employee).where(Employee.number == parsed[0]))
+    if e is None:
+        raise HTTPException(status.HTTP_410_GONE, detail="Kod nieważny.")
+    return e
+
+
+@router.get("/card-scan", response_model=CardScanOut)
+def card_scan_status(code: str, db: DbSession) -> CardScanOut:
+    """Aplikacja z kartą: ostatni odczyt, stan i dane karty (aktualny kod dowodzi, że to ta karta)."""
+    e = _card_employee(code, db)
+    at, channel = _last_scan.get(e.number, (None, None))
+    return CardScanOut(
+        at=at,
+        channel=channel,
+        card_status="invalid" if e.status.value == "terminated" else "blocked" if e.card_blocked else "valid",
+        first_name=e.first_name,
+        last_name=e.last_name,
+        number=format_number(e.number),
+        agency=e.agency.name if e.agency else None,
+        department=e.department.name if e.department else None,
+        position=e.position.name if e.position else None,
+        photo_version=str(e.photo.id) if e.photo else None,
+    )
+
+
+@router.get("/card-photo")
+def card_photo(code: str, db: DbSession) -> Response:
+    """Zdjęcie na kartę w aplikacji „APT Karta” (po aktualnym kodzie karty)."""
+    from app import photos, storage
+
+    e = _card_employee(code, db)
+    if e.photo is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Brak zdjęcia.")
+    path = photos.path_for(e.photo.file_name)
+    if not path.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Brak pliku zdjęcia.")
+    return Response(
+        storage.read(path), media_type=e.photo.content_type, headers={"Cache-Control": "no-store"}
+    )
 
 
 def _live_card(db, e: Employee, event: dict) -> None:

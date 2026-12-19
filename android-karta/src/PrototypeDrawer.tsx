@@ -36,6 +36,8 @@ export type CardAccessStatus = "valid" | "blocked" | "invalid";
 
 interface PrototypeDrawerProps {
   appVersion?: string | null;
+  paired?: boolean;
+  onDisconnect?: () => void;
   updateState?: string;
   onCheckUpdate?: () => void;
   opened: boolean;
@@ -77,6 +79,8 @@ async function resizePhotoToDataUrl(file: File): Promise<string> {
 
 export function PrototypeDrawer({
   appVersion,
+  paired,
+  onDisconnect,
   updateState,
   onCheckUpdate,
   opened,
@@ -238,9 +242,16 @@ export function PrototypeDrawer({
         <Text size="sm" c="dimmed">
           {updateState || "Aktualizacje sprawdzane przy starcie aplikacji"}
         </Text>
-        <Button size="xs" variant="default" onClick={onCheckUpdate}>
-          Sprawdź aktualizacje
-        </Button>
+        <Group gap="xs" wrap="nowrap">
+          <Button size="xs" variant="default" onClick={onCheckUpdate}>
+            Sprawdź aktualizacje
+          </Button>
+          {paired && (
+            <Button size="xs" variant="default" color="red" onClick={onDisconnect}>
+              Rozłącz kartę
+            </Button>
+          )}
+        </Group>
       </Group>
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List grow mb="md">

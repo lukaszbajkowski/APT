@@ -445,6 +445,7 @@ def test_virtual_card_code(hr, client, make_user):
     assert hr.get(f"/api/employees/by-card-code/{code(w)}?via=nfc").status_code == 200
     st = client.get(f"/api/employees/card-scan?code={code(w)}").json()
     assert st["channel"] == "nfc" and st["at"]
+    assert st["card_status"] == "valid" and st["first_name"] and st["number"]
     assert client.get(f"/api/employees/card-scan?code=APT2.{e['number']}.AAAAAAAA").status_code == 410
     with SessionLocal() as db:
         a = db.scalar(select(AuditLog).where(AuditLog.action == "card_scanned"))
@@ -469,6 +470,8 @@ def test_virtual_card_code(hr, client, make_user):
     )
     assert hr.get(f"/api/employees/by-card-code/{code(w)}").status_code == 423
     assert emp.get("/api/me/employee").json()["card_status"] == "blocked"
+    # aplikacja „APT Karta”: blokada widoczna po aktualnym kodzie, bez sesji
+    assert client.get(f"/api/employees/card-scan?code={code(w)}").json()["card_status"] == "blocked"
     hr.post(f"/api/employees/{e['id']}/card-block", json={"blocked": False})
     assert hr.get(f"/api/employees/by-card-code/{code(w)}").status_code == 200
     # zwolniony: bez klucza i bez ważnego kodu

@@ -55,6 +55,8 @@ export function App() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const [profile, setProfile] = useState<CardProfile>(() => readJson(PROFILE_STORE, DEFAULT_PROFILE));
   const [cardKey, setCardKey] = useState<CardKey>(() => readJson(KEY_STORE, DEFAULT_CARD_KEY));
+  // karta połączona z APT iD (albo karta testowa z panelu) – bez niej ekran startowy z instrukcją
+  const [paired, setPaired] = useState<boolean>(() => !!localStorage.getItem(KEY_STORE));
   const [hceEnabled, setHceEnabled] = useState<boolean>(() => readJson(HCE_STORE, true));
   const [cardStatus, setCardStatus] = useState<CardAccessStatus>(() => readJson(STATUS_STORE, "valid"));
   const [forceOffline, setForceOffline] = useState<boolean>(() => readJson(OFFLINE_STORE, false));
@@ -78,6 +80,8 @@ export function App() {
   } | null>(null);
   const scanTimerRef = useRef<number | null>(null);
   const checkUpdateRef = useRef<((force?: boolean) => Promise<void>) | null>(null);
+  const profileRef = useRef<CardProfile>(DEFAULT_PROFILE);
+  const saveProfileRef = useRef<((p: CardProfile) => void) | null>(null);
   const seenScan = useRef<number | null | undefined>(undefined);
 
   // Referencje do płynnego 60fps efektu 3D żyroskopu bez re-renderów Reacta
@@ -110,6 +114,7 @@ export function App() {
 
   const saveCardKey = useCallback((next: CardKey) => {
     setCardKey(next);
+    setPaired(true);
     try {
       localStorage.setItem(KEY_STORE, JSON.stringify(next));
     } catch {
@@ -164,6 +169,8 @@ export function App() {
   }, []);
 
   changeCardStatusRef.current = changeCardStatus;
+  profileRef.current = profile;
+  saveProfileRef.current = saveProfile;
   const toggleForceOffline = useCallback((offline: boolean) => {
     setForceOffline(offline);
     try {
@@ -184,7 +191,21 @@ export function App() {
     setHceEnabled(true);
     setCardStatus("valid");
     setForceOffline(false);
+    setPaired(false);
     notifications.show({ message: "Zresetowano pamięć prototypu." });
+  }, []);
+
+  // rozłączenie: karta znika z telefonu (np. przy oddaniu służbowego telefonu); NFC przestaje nadawać
+  const disconnect = useCallback(() => {
+    if (!window.confirm("Rozłączyć kartę? Zniknie z tego telefonu. Połączysz ją ponownie z „Moja karta” w APT iD.")) return;
+    for (const k of [PROFILE_STORE, KEY_STORE, STATUS_STORE, "apt-proto-photo-v"]) localStorage.removeItem(k);
+    void AptNfc.setPayload({ code: "", enabled: false, key: "" }).catch(() => undefined);
+    setProfile(DEFAULT_PROFILE);
+    setCardKey(DEFAULT_CARD_KEY);
+    setCardStatus("valid");
+    setPaired(false);
+    setDrawerOpen(false);
+    notifications.show({ message: "Karta rozłączona." });
   }, []);
 
   const refreshNfc = useCallback(async () => {
@@ -247,7 +268,7 @@ export function App() {
   // potwierdzenie odczytu z serwera APT iD (skan kodu QR albo NFC innym telefonem): pytamy co 3 s, gdy aplikacja jest na ekranie
   useEffect(() => {
     const base = localStorage.getItem("apt-proto-base");
-    if (!base || !code || forceOffline || !cardValid) return;
+    if (!base || !code || forceOffline || !paired) return;
     let stop = false;
     const tick = async () => {
       if (stop || document.visibilityState !== "visible") return;
@@ -255,7 +276,50 @@ export function App() {
         const r = await fetch(`${base}/api/employees/card-scan?code=${encodeURIComponent(code)}`);
         setServerAt(Date.now());
         if (!r.ok) return;
-        const d = (await r.json()) as { at: number | null; channel: "nfc" | "qr" | null };
+        const d = (await r.json()) as {
+          at: number | null;
+          channel: "nfc" | "qr" | null;
+          card_status?: CardAccessStatus;
+          first_name?: string | null;
+          last_name?: string | null;
+          number?: string | null;
+          agency?: string | null;
+          department?: string | null;
+          position?: string | null;
+          photo_version?: string | null;
+        };
+        // stan i dane karty z serwera: blokada przez kadry, zwolnienie, nowe nazwisko, stanowisko, zdjęcie
+        if (d.card_status) changeCardStatusRef.current?.(d.card_status);
+        if (d.first_name !== undefined) {
+          const prev = profileRef.current;
+          const next = {
+            ...prev,
+            first_name: d.first_name ?? "",
+            last_name: d.last_name ?? "",
+            number: d.number ?? prev.number,
+            agency: d.agency ?? "",
+            department: d.department ?? "",
+            position: d.position ?? "",
+          };
+          if (JSON.stringify(next) !== JSON.stringify(prev)) saveProfileRef.current?.(next);
+          const pv = d.photo_version ?? "";
+          if (pv !== (localStorage.getItem("apt-proto-photo-v") ?? "")) {
+            localStorage.setItem("apt-proto-photo-v", pv);
+            let photo: string | null = null;
+            if (pv) {
+              const ph = await fetch(`${base}/api/employees/card-photo?code=${encodeURIComponent(code)}`);
+              if (ph.ok) {
+                const blob = await ph.blob();
+                photo = await new Promise<string>((res) => {
+                  const fr = new FileReader();
+                  fr.onload = () => res(String(fr.result));
+                  fr.readAsDataURL(blob);
+                });
+              }
+            }
+            saveProfileRef.current?.({ ...profileRef.current, photoDataUrl: photo });
+          }
+        }
         if (seenScan.current === undefined) seenScan.current = d.at;
         else if (d.at && d.at !== seenScan.current) {
           seenScan.current = d.at;
@@ -271,7 +335,7 @@ export function App() {
       stop = true;
       window.clearInterval(h);
     };
-  }, [code, forceOffline, cardValid, triggerScanSuccess]);
+  }, [code, forceOffline, paired, triggerScanSuccess]);
 
   // aktualizacja z serwera APT iD: przy starcie, po powrocie na ekran i co 6 godzin
   const [update, setUpdate] = useState<{ name: string; url: string } | null>(null);
@@ -452,8 +516,8 @@ export function App() {
     if (!code) return;
     AptNfc.setPayload({
       code,
-      enabled: hceEnabled && cardValid,
-      ...(cardKey.mode !== "static" && cardKey.key
+      enabled: paired && hceEnabled && cardValid,
+      ...(paired && cardKey.mode !== "static" && cardKey.key
         ? { key: cardKey.key, prefix: cardKey.prefix, number: cardKey.number, window: cardKey.window, offset: cardKey.offset ?? 0 }
         : {}),
     })
@@ -579,6 +643,27 @@ export function App() {
           </button>
         </div>
       )}
+      {!paired ? (
+        <section className="onb" aria-label="Połącz kartę">
+          <button type="button" className="hero-icon-btn onb-gear" aria-label="Ustawienia" onClick={() => setDrawerOpen(true)}>
+            <IconSettings size={16} />
+          </button>
+          <div className="onb-icon" aria-hidden>
+            <IconNfc size={40} />
+          </div>
+          <h1 className="onb-title">Połącz kartę z APT iD</h1>
+          <p className="onb-text">Aplikacja pokaże Twoją kartę pracownika i nada kod przez NFC – także bez internetu.</p>
+          <ol className="onb-steps">
+            <li>Otwórz APT iD w Chrome na tym telefonie i zaloguj się.</li>
+            <li>Wejdź w „Moja karta”.</li>
+            <li>Dotknij „Połącz z aplikacją NFC”.</li>
+          </ol>
+          <button type="button" className="onb-btn" onClick={() => void AptNfc.openUrl({ url: `${localStorage.getItem("apt-proto-base") || "https://aptid.pl"}/moje-konto/karta` })}>
+            Otwórz APT iD
+          </button>
+        </section>
+      ) : (
+        <>
       {/* GÓRA: FULL-BLEED PORTRET + ŻYROSKOP 3D (STAŁA WYSOKOŚĆ) */}
       <section className="hero-zone" ref={heroZoneRef} aria-label="Dane pracownika">
         <div className="hero-tilt" ref={heroTiltRef}>
@@ -891,8 +976,12 @@ export function App() {
         </div>
       )}
 
+        </>
+      )}
       <PrototypeDrawer
         appVersion={appVersion}
+        paired={paired}
+        onDisconnect={disconnect}
         updateState={updState}
         onCheckUpdate={() => void checkUpdate(true)}
         opened={drawerOpen}

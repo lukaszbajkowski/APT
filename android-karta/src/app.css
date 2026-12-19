@@ -1030,3 +1030,40 @@ button, a, [role="button"] {
   font-weight: 600;
 }
 .upd-btn:disabled { opacity: 0.7; }
+
+/* ekran startowy bez połączonej karty – kolory jak hero karty (orzech) */
+.onb {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 48px) 24px calc(env(safe-area-inset-bottom, 0px) + 32px);
+  background: linear-gradient(160deg, #5C4636 0%, #403126 55%, #241B15 100%);
+  color: #ffffff;
+}
+.onb-gear { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 16px); right: 16px; }
+.onb-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.14);
+  color: #D9BFA3;
+}
+.onb-title { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; }
+.onb-text { margin: 0; font-size: 15px; line-height: 22px; color: rgba(255, 255, 255, 0.82); }
+.onb-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 22px; }
+.onb-btn {
+  margin-top: 8px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: #FCFBFA;
+  color: #1C1917;
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+}

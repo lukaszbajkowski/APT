@@ -243,6 +243,8 @@ export function MyCardPage() {
       const viewH = locked ? window.innerWidth : window.innerHeight;
       const h = Math.floor(viewH - top - tab);
       setFit(h);
+      // zdjęcie i kod dzielą miejsce w stałej proporcji (ok. 2 : 3) – na każdym telefonie ten sam układ, bez przewijania
+      el.style.setProperty("--pv-hero", `${Math.round(h * 0.4)}px`);
       // to, co zostało pod spodem (marginesy układu, bezpieczny obszar) – odejmij, żeby strona się nie przewijała
       requestAnimationFrame(() => {
         const over = locked && root ? root.scrollHeight - root.clientHeight : document.documentElement.scrollHeight - window.innerHeight;

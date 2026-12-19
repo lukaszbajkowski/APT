@@ -2956,6 +2956,7 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 :where(:root:not([data-device="phone"])) .pv-root { height: 760px; flex: none; border-radius: 24px; }
 .pv-skel .pv-hero { height: clamp(244px, 39dvh, 320px); }
 .pv-skel .pv-qr { flex: 1; }
+:where(:root[data-device="phone"]) :is(.pv-hero, .pv-skel .pv-hero) { height: var(--pv-hero, clamp(244px, 39dvh, 320px)); }
 /* GÓRNA STREFA PORTRETU — STAŁA WYSOKOŚĆ (nie przesuwa się przy żadnym stanie) */
 .pv-hero {
   position: relative;
@@ -3703,3 +3704,4 @@ button.ui-vcard { font: inherit; color: inherit; text-align: left; width: 100%; 
 :where(:root[data-motion="reduce"]) .pv-check { stroke-dashoffset: 0; }
 :where(:root[data-motion="reduce"]) .pv-up { opacity: 1; }
 :where(:root[data-motion="reduce"]) :is(.pv-burst, .pv-shimmer) { display: none; }
+:where(:root[data-device="phone"]) .pv-qr-frame { max-height: none; max-width: 100%; }

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import {
   useEffect,
   useState,
@@ -184,7 +185,9 @@ export function NetworkBanner() {
   const online = useOnline();
   const slow = useSyncExternalStore(slowStore.subscribe, slowStore.get);
   const chat = useSyncExternalStore(chatStore.subscribe, chatStore.get);
-  if (!online && chat > 0) return null;
+  // „Moja karta” ma własny stan sieci (plakietka i pasek pod kodem) – bez ogólnego komunikatu nad kartą
+  const card = useLocation().pathname.startsWith("/moje-konto/karta");
+  if (card || (!online && chat > 0)) return null;
   if (!online) {
     return (
       <Alert

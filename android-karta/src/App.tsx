@@ -74,6 +74,7 @@ export function App() {
     time: string;
   } | null>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const seenScan = useRef<number | null | undefined>(undefined);
 
   // Referencje do płynnego 60fps efektu 3D żyroskopu bez re-renderów Reacta
   const heroZoneRef = useRef<HTMLDivElement>(null);
@@ -120,7 +121,8 @@ export function App() {
         const d = new URL(url.replace("aptkarta://", "https://x/")).searchParams.get("d") || "";
         const b = atob(d.replace(/-/g, "+").replace(/_/g, "/"));
         const json = new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0)));
-        const obj = JSON.parse(json) as { photo?: string | null };
+        const obj = JSON.parse(json) as { photo?: string | null; base?: string };
+        if (obj.base) localStorage.setItem("apt-proto-base", obj.base);
         const parsed = parseAptImportJson(json);
         if (parsed.cardKey) saveCardKey({ ...DEFAULT_CARD_KEY, ...parsed.cardKey } as CardKey);
         if (parsed.profile) saveProfile({ ...DEFAULT_PROFILE, ...parsed.profile, photoDataUrl: obj.photo || null } as CardProfile);
@@ -236,6 +238,34 @@ export function App() {
     },
     [playSuccessChime],
   );
+
+  // potwierdzenie odczytu z serwera APT iD (skan kodu QR albo NFC innym telefonem): pytamy co 3 s, gdy aplikacja jest na ekranie
+  useEffect(() => {
+    const base = localStorage.getItem("apt-proto-base");
+    if (!base || !code || !isOnline || !cardValid) return;
+    let stop = false;
+    const tick = async () => {
+      if (stop || document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch(`${base}/api/employees/card-scan?code=${encodeURIComponent(code)}`);
+        if (!r.ok) return;
+        const d = (await r.json()) as { at: number | null; channel: "nfc" | "qr" | null };
+        if (seenScan.current === undefined) seenScan.current = d.at;
+        else if (d.at && d.at !== seenScan.current) {
+          seenScan.current = d.at;
+          triggerScanSuccess(d.channel === "nfc" ? "nfc" : "qr", code);
+        }
+      } catch {
+        /* bez sieci – spróbujemy za chwilę */
+      }
+    };
+    void tick();
+    const h = window.setInterval(tick, 3000);
+    return () => {
+      stop = true;
+      window.clearInterval(h);
+    };
+  }, [code, isOnline, cardValid, triggerScanSuccess]);
 
   // Wykrywanie stanu sieci online / offline (natywny Android ConnectivityManager + fallback Web)
   useEffect(() => {

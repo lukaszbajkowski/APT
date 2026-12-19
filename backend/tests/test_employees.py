@@ -441,6 +441,11 @@ def test_virtual_card_code(hr, client, make_user):
     assert hr.get(f"/api/employees/by-card-code/{code(w - 3)}").status_code == 410
     assert hr.get(f"/api/employees/by-card-code/APT2.{e['number']}.AAAAAAAA").status_code == 410
     assert hr.get("/api/employees/by-card-code/xyz").status_code == 410
+    # aplikacja „APT Karta” bez sesji: ostatni odczyt po aktualnym kodzie, kanał z ?via
+    assert hr.get(f"/api/employees/by-card-code/{code(w)}?via=nfc").status_code == 200
+    st = client.get(f"/api/employees/card-scan?code={code(w)}").json()
+    assert st["channel"] == "nfc" and st["at"]
+    assert client.get(f"/api/employees/card-scan?code=APT2.{e['number']}.AAAAAAAA").status_code == 410
     with SessionLocal() as db:
         a = db.scalar(select(AuditLog).where(AuditLog.action == "card_scanned"))
         assert a.details["source"] == "app"

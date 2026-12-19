@@ -266,7 +266,7 @@ export function MyCardPage() {
     } catch {
       /* bez zapisu */
     }
-    const json = JSON.stringify({ key: keyQ.data, who, photo });
+    const json = JSON.stringify({ key: keyQ.data, who, photo, base: location.origin });
     const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     return `aptkarta://pair?d=${b64}`;
   };

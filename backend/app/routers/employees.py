@@ -7,6 +7,7 @@ Uprawnienia (patrz specyfikacja, sekcja „Role i uprawnienia”):
 - Podgląd: wszyscy, tylko odczyt, jak kierownik bez edycji.
 """
 
+import time
 from datetime import date
 from typing import Annotated, Any, Literal
 
@@ -693,7 +694,7 @@ def get_by_card(code: str, ctx: Auth, request: Request, db: DbSession) -> Employ
 
 
 @router.get("/by-card-code/{code}", response_model=EmployeeOut)
-def get_by_card_code(code: str, ctx: Auth, request: Request, db: DbSession) -> EmployeeOut:
+def get_by_card_code(code: str, ctx: Auth, request: Request, db: DbSession, via: str = "qr") -> EmployeeOut:
     """Wyszukanie po kodzie z karty w aplikacji (zmienia się co minutę)."""
     from app import vcard
 
@@ -720,8 +721,31 @@ def get_by_card_code(code: str, ctx: Auth, request: Request, db: DbSession) -> E
     )
     db.commit()
     # otwarta karta na telefonie pracownika pokazuje „Karta zeskanowana poprawnie”
-    _live_card(db, e, {"t": "card", "scan": "qr"})
+    channel = "nfc" if via == "nfc" else "qr"
+    _last_scan[e.number] = (time.time(), channel)
+    _live_card(db, e, {"t": "card", "scan": channel})
     return to_out(e, ctx.user)
+
+
+# ostatni odczyt karty (w pamięci procesu, jak zdarzenia na żywo) – dla aplikacji „APT Karta” bez sesji
+_last_scan: dict[int, tuple[float, str]] = {}
+
+
+class CardScanOut(BaseModel):
+    at: float | None
+    channel: str | None
+
+
+@router.get("/card-scan", response_model=CardScanOut)
+def card_scan_status(code: str) -> CardScanOut:
+    """Aplikacja z kartą pyta o ostatni odczyt; aktualny kod karty dowodzi, że to ta karta."""
+    from app import vcard
+
+    parsed = vcard.parse(code)
+    if parsed is None or not vcard.verify(*parsed):
+        raise HTTPException(status.HTTP_410_GONE, detail="Kod nieważny.")
+    at, channel = _last_scan.get(parsed[0], (None, None))
+    return CardScanOut(at=at, channel=channel)
 
 
 def _live_card(db, e: Employee, event: dict) -> None:

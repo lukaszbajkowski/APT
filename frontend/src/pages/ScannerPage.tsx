@@ -188,7 +188,7 @@ export function ScannerPage() {
 
   useEffect(() => stop, [stop]);
 
-  const lookup = useCallback(async (code: string) => {
+  const lookup = useCallback(async (code: string, via?: "nfc") => {
     setLoading(true);
     setLookupError(null);
     setEmployee(null);
@@ -197,7 +197,7 @@ export function ScannerPage() {
       const app = /^APT2\./i.test(code.trim());
       const e = await api<Employee>(
         app
-          ? `/employees/by-card-code/${encodeURIComponent(code.trim())}`
+          ? `/employees/by-card-code/${encodeURIComponent(code.trim())}${via ? `?via=${via}` : ""}`
           : `/employees/by-number/${encodeURIComponent(code.trim())}`,
       );
       setFromApp(app);
@@ -427,7 +427,7 @@ export function ScannerPage() {
           if (text === last && Date.now() - lastAt < 3000) return;
           last = text;
           lastAt = Date.now();
-          lookup(text);
+          lookup(text, "nfc");
           return;
         }
       };
